@@ -1,6 +1,6 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyPluginAsync } from 'fastify';
 
-export const testRoutes = (fastify: FastifyInstance, _: unknown, done: () => void) => {
+export const testRoutes: FastifyPluginAsync = async (fastify) => {
   fastify.get('/', async (request, response) => {
     const visits = Number(await request.redis.get('visits'));
 
@@ -10,6 +10,4 @@ export const testRoutes = (fastify: FastifyInstance, _: unknown, done: () => voi
       visits,
     });
   });
-
-  done();
 };

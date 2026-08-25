@@ -1,1 +1,1 @@
-export * from './routes.rooms';
+export * from './rooms.routes';

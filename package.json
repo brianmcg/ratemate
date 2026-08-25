@@ -17,7 +17,6 @@
   "devDependencies": {
     "@types/cli-color": "^2.0.6",
     "@types/node": "^26.3.0",
-    "@types/pg": "^8.23.1",
     "cli-color": "^2.0.4",
     "dotenv": "^17.4.2",
     "drizzle-kit": "^0.31.10",
@@ -33,7 +32,7 @@
     "fastify": "^5.12.1",
     "fastify-plugin": "^6.0.0",
     "fastify-type-provider-zod": "^7.0.0",
-    "pg": "^8.23.0",
+    "postgres": "^3.4.9",
     "redis": "^6.2.1",
     "tsc": "^2.0.4",
     "zod": "^4.4.3"

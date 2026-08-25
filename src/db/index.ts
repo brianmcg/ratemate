@@ -1,6 +1,6 @@
-import { drizzle } from 'drizzle-orm/node-postgres';
-import { migrate } from 'drizzle-orm/node-postgres/migrator';
-import { Pool } from 'pg';
+import { drizzle } from 'drizzle-orm/postgres-js';
+import { migrate } from 'drizzle-orm/postgres-js/migrator';
+import postgres from 'postgres';
 import { env, Logger } from '@api/utils';
 import * as schema from '@api/db/schemas';
 
@@ -8,22 +8,21 @@ import * as schema from '@api/db/schemas';
 export let db: ReturnType<typeof drizzle<typeof schema>>;
 
 export const initDb = async () => {
-  const pool = new Pool({
-    connectionString: env.DATABASE_URL,
+  const client = postgres(env.DATABASE_URL, {
+    // eslint-disable-next-line @typescript-eslint/no-empty-function -- suppresses postgres.js's default console-logged NOTICE output (e.g. idempotent "already exists" notices on every boot)
+    onnotice() {},
   });
 
-  await pool
-    .connect()
-    .then((client) => {
+  await client`select 1`
+    .then(() => {
       Logger.info('INIT', 'Connected to database');
-      client.release();
     })
     .catch((error: unknown) => {
       Logger.error('INIT', `Failed to connect to database ${String(error)}}`);
       throw new Error(`Failed to connect to database ${String(error)}`);
     });
 
-  db = drizzle(pool, {
+  db = drizzle(client, {
     schema,
   });
 

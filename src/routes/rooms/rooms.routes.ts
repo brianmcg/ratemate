@@ -1,4 +1,4 @@
-import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
+import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
   idParametersSchema,
@@ -6,10 +6,10 @@ import {
   roomBodySchema,
   roomResponseSchema,
   roomUpdateBodySchema,
-} from './schema.rooms';
-import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './service.rooms';
+} from './rooms.schema';
+import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service';
 
-export const roomRoutes: FastifyPluginCallbackZod = (fastify, _options, done) => {
+export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
     '/',
     { schema: { response: { 200: z.array(roomResponseSchema) } } },
@@ -83,6 +83,4 @@ export const roomRoutes: FastifyPluginCallbackZod = (fastify, _options, done) =>
       return reply.code(204).send();
     },
   );
-
-  done();
 };
