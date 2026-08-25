@@ -1,7 +1,7 @@
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { env } from '@api/utils';
-import * as schema from '@api/db/schemas';
+import * as schema from '@api/db/schema';
 
 export type Database = PostgresJsDatabase<typeof schema>;
 

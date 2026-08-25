@@ -1,5 +1,5 @@
 {
   "dialect": "postgresql",
   "out": "./src/db/migrations",
-  "schema": "./src/db/schemas.ts"
+  "schema": "./src/db/schema/index.ts"
 }

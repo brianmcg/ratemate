@@ -1,7 +1,7 @@
 import { eq } from 'drizzle-orm';
 import type { RoomBody, RoomUpdateBody } from './rooms.schema';
 import type { Database } from '@api/db';
-import { rooms } from '@api/db/schemas';
+import { rooms } from '@api/db/schema';
 
 export const findAllRooms = (database: Database) => database.select().from(rooms);
 
