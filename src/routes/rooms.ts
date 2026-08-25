@@ -1,75 +1,45 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
 import { eq } from 'drizzle-orm';
+import { z } from 'zod';
 import { rooms } from '@api/db/schemas';
 
-type IdParameters = {
-  id: number;
-};
+const idParametersSchema = z.object({
+  id: z.coerce.number().int(),
+});
 
-type RoomBody = {
-  number: number;
-  beds: number;
-};
+const roomBodySchema = z
+  .object({
+    number: z.number().int(),
+    beds: z.number().int(),
+  })
+  .strict();
 
-type RoomUpdateBody = {
-  number?: number;
-  beds?: number;
-};
+const roomUpdateBodySchema = roomBodySchema
+  .partial()
+  .refine((body) => Object.keys(body).length > 0, {
+    message: 'At least one field must be provided',
+  });
 
-const idParametersSchema = {
-  type: 'object',
-  properties: {
-    id: { type: 'integer' },
-  },
-  required: ['id'],
-} as const;
+const roomResponseSchema = z.object({
+  id: z.number().int(),
+  number: z.number().int(),
+  beds: z.number().int(),
+  createdAt: z.date(),
+  updatedAt: z.date(),
+});
 
-const roomBodySchema = {
-  type: 'object',
-  properties: {
-    number: { type: 'integer' },
-    beds: { type: 'integer' },
-  },
-  required: ['number', 'beds'],
-  additionalProperties: false,
-} as const;
+const notFoundResponseSchema = z.object({
+  error: z.string(),
+});
 
-const roomUpdateBodySchema = {
-  type: 'object',
-  properties: {
-    number: { type: 'integer' },
-    beds: { type: 'integer' },
-  },
-  additionalProperties: false,
-  minProperties: 1,
-} as const;
-
-const roomResponseSchema = {
-  type: 'object',
-  properties: {
-    id: { type: 'integer' },
-    number: { type: 'integer' },
-    beds: { type: 'integer' },
-    createdAt: { type: 'string' },
-    updatedAt: { type: 'string' },
-  },
-} as const;
-
-const notFoundResponseSchema = {
-  type: 'object',
-  properties: {
-    error: { type: 'string' },
-  },
-} as const;
-
-export const roomRoutes = (fastify: FastifyInstance, _: unknown, done: () => void) => {
+export const roomRoutes: FastifyPluginCallbackZod = (fastify, _options, done) => {
   fastify.get(
     '/',
-    { schema: { response: { 200: { type: 'array', items: roomResponseSchema } } } },
+    { schema: { response: { 200: z.array(roomResponseSchema) } } },
     async (request) => request.db.select().from(rooms),
   );
 
-  fastify.get<{ Params: IdParameters }>(
+  fastify.get(
     '/:id',
     {
       schema: {
@@ -88,17 +58,21 @@ export const roomRoutes = (fastify: FastifyInstance, _: unknown, done: () => voi
     },
   );
 
-  fastify.post<{ Body: RoomBody }>(
+  fastify.post(
     '/',
     { schema: { body: roomBodySchema, response: { 201: roomResponseSchema } } },
     async (request, reply) => {
       const [room] = await request.db.insert(rooms).values(request.body).returning();
 
+      if (!room) {
+        throw new Error('Failed to create room');
+      }
+
       return reply.code(201).send(room);
     },
   );
 
-  fastify.patch<{ Params: IdParameters; Body: RoomUpdateBody }>(
+  fastify.patch(
     '/:id',
     {
       schema: {
@@ -122,12 +96,12 @@ export const roomRoutes = (fastify: FastifyInstance, _: unknown, done: () => voi
     },
   );
 
-  fastify.delete<{ Params: IdParameters }>(
+  fastify.delete(
     '/:id',
     {
       schema: {
         params: idParametersSchema,
-        response: { 404: notFoundResponseSchema },
+        response: { 204: z.void(), 404: notFoundResponseSchema },
       },
     },
     async (request, reply) => {

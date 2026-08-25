@@ -1,4 +1,5 @@
 import fastify from 'fastify';
+import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { middleware } from './modules/middleware';
 import { initDb } from '@api/db';
 import { roomRoutes, testRoutes } from '@api/routes';
@@ -11,6 +12,9 @@ export const main = async () => {
     bodyLimit: 1_000_000,
     trustProxy: true,
   });
+
+  server.setValidatorCompiler(validatorCompiler);
+  server.setSerializerCompiler(serializerCompiler);
 
   await initDb();
   await Redis.initialize();
