@@ -1,7 +1,7 @@
 import fastify from 'fastify';
 import { middleware } from './modules/middleware';
 import { initDb } from '@api/db';
-import { testRoutes } from '@api/routes';
+import { roomRoutes, testRoutes } from '@api/routes';
 import { env, Logger, Redis } from '@api/utils';
 
 const API_VERSION = 'v1';
@@ -25,6 +25,9 @@ export const main = async () => {
   // Routes
   server.register(testRoutes, {
     prefix: `/${API_VERSION}/test`,
+  });
+  server.register(roomRoutes, {
+    prefix: `/${API_VERSION}/rooms`,
   });
 
   server.listen({ host: env.HOST, port: env.PORT }, (error, address) => {
