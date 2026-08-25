@@ -1,10 +1,9 @@
+import fastify from "fastify";
+import { middleware } from "./modules/middleware";
 import { initDb } from "@api/db";
 import { testRoutes } from "@api/routes";
 import { env, Logger, Redis } from "@api/utils";
-import fastify from "fastify";
-import { middleware } from "./modules/middleware";
 
-// eslint-disable-next-line @typescript-eslint/naming-convention
 const API_VERSION = "v1";
 
 export const main = async () => {
@@ -40,4 +39,5 @@ export const main = async () => {
   return server;
 };
 
+// eslint-disable-next-line unicorn/prefer-top-level-await, unicorn/no-top-level-side-effects -- entry point runs under CommonJS, which has no top-level await
 main();

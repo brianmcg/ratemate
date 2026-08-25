@@ -1,6 +1,6 @@
-/* eslint-disable @typescript-eslint/naming-convention */
+/* eslint-disable @typescript-eslint/naming-convention -- env var keys are uppercase by convention */
 import { z } from "zod";
-// eslint-disable-next-line import/no-unassigned-import
+// eslint-disable-next-line import-x/no-unassigned-import -- loads dotenv's side effect of populating process.env
 import "dotenv/config";
 
 const envSchema = z.object({

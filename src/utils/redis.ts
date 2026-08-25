@@ -25,14 +25,14 @@ class Redis {
   }
 
   /**
-   *
-   * @param key Key of the value to set
-   * @param value Value to set
-   * @param options Options for the value to set
-   *
-   * @example
-   * await Redis.set("session:user_xxx", new Date().toISOString());
-   * await Redis.set("visits", "1");
+   Sets a value for the given key.
+   @param key Key of the value to set
+   @param value Value to set
+   @param options Options for the value to set
+
+   @example
+   await Redis.set("session:user_xxx", new Date().toISOString());
+   await Redis.set("visits", "1");
    */
   public static async set(key: RedisKey, value: string, options?: redis.SetOptions) {
     await this.redis.set(key, value, options);
@@ -47,22 +47,22 @@ class Redis {
   }
 
   /**
-   *
-   * @param key Key of the value to get
-   * @example
-   * const value = await Redis.get("session:user_xxx");
-   * const visits = await Redis.get("visits");
+   Gets the value for the given key.
+   @param key Key of the value to get
+   @example
+   const value = await Redis.get("session:user_xxx");
+   const visits = await Redis.get("visits");
    */
   public static async get<T = string>(key: RedisKey) {
     return this.redis.get(key) as T | undefined;
   }
 
   /**
-   *
-   * @param key Key of the value to delete
-   * @example
-   * await Redis.del("session:user_xxx");
-   * await Redis.del("visits");
+   Deletes the given key.
+   @param key Key of the value to delete
+   @example
+   await Redis.del("session:user_xxx");
+   await Redis.del("visits");
    */
   public static async del(key: RedisKey) {
     await this.redis.del(key);

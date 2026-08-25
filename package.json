@@ -5,56 +5,56 @@
   "main": "index.js",
   "repository": "https://github.com/Looskie/fastify-drizzle-quick-start.git",
   "author": "Cody Miller <50378828+Looskie@users.noreply.github.com>",
-  "license": "none",
+  "license": "UNLICENSED",
   "scripts": {
     "lint": "xo",
     "dev": "tsx watch --clear-screen=false src/index.ts",
     "prettier": "prettier --write .",
-    "migrate": "drizzle-kit generate:pg",
+    "migrate": "drizzle-kit generate",
     "build": "tsc -p tsconfig.json && tsc-alias -p tsconfig.json",
     "start": "node dist/index.js"
   },
   "devDependencies": {
     "@types/cli-color": "^2.0.6",
-    "@types/node": "^20.10.4",
-    "@types/pg": "^8.10.9",
-    "cli-color": "^2.0.3",
-    "dotenv": "^16.3.1",
-    "drizzle-kit": "^0.20.6",
-    "prettier": "^3.1.1",
-    "tsc-alias": "^1.8.8",
-    "tsx": "^3.12.7",
-    "typescript": "^5.3.3",
-    "xo": "^0.56.0"
+    "@types/node": "^26.3.0",
+    "@types/pg": "^8.23.1",
+    "cli-color": "^2.0.4",
+    "dotenv": "^17.4.2",
+    "drizzle-kit": "^0.31.10",
+    "prettier": "^3.9.6",
+    "tsc-alias": "^1.9.2",
+    "tsx": "^4.23.12",
+    "typescript": "^7.0.2",
+    "xo": "^4.0.0"
   },
   "dependencies": {
-    "@fastify/cors": "^8.4.2",
-    "drizzle-orm": "^0.29.1",
-    "fastify": "^4.25.0",
-    "fastify-plugin": "^4.5.1",
-    "pg": "^8.11.3",
-    "redis": "^4.6.11",
+    "@fastify/cors": "^11.3.0",
+    "drizzle-orm": "^0.45.2",
+    "fastify": "^5.12.1",
+    "fastify-plugin": "^6.0.0",
+    "pg": "^8.23.0",
+    "redis": "^6.2.1",
     "tsc": "^2.0.4",
-    "zod": "^3.22.4"
+    "zod": "^4.4.3"
   },
   "xo": {
     "rules": {
       "import/extensions": "off",
-      "@typescript-eslint/quotes": [
+      "@stylistic/quotes": [
         "error",
         "double"
       ],
-      "@typescript-eslint/indent": [
+      "@stylistic/indent": [
         "error",
         2
       ],
-      "@typescript-eslint/object-curly-spacing": [
+      "@stylistic/object-curly-spacing": [
         "error",
         "always"
       ],
       "n/prefer-global/process": "off",
       "@typescript-eslint/no-extraneous-class": "off",
-      "arrow-parens": [
+      "@stylistic/arrow-parens": [
         "error",
         "always"
       ],
