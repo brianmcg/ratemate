@@ -44,12 +44,39 @@ const roomUpdateBodySchema = {
   minProperties: 1,
 } as const;
 
+const roomResponseSchema = {
+  type: 'object',
+  properties: {
+    id: { type: 'integer' },
+    number: { type: 'integer' },
+    beds: { type: 'integer' },
+    createdAt: { type: 'string' },
+    updatedAt: { type: 'string' },
+  },
+} as const;
+
+const notFoundResponseSchema = {
+  type: 'object',
+  properties: {
+    error: { type: 'string' },
+  },
+} as const;
+
 export const roomRoutes = (fastify: FastifyInstance, _: unknown, done: () => void) => {
-  fastify.get('/', async (request) => request.db.select().from(rooms));
+  fastify.get(
+    '/',
+    { schema: { response: { 200: { type: 'array', items: roomResponseSchema } } } },
+    async (request) => request.db.select().from(rooms),
+  );
 
   fastify.get<{ Params: IdParameters }>(
     '/:id',
-    { schema: { params: idParametersSchema } },
+    {
+      schema: {
+        params: idParametersSchema,
+        response: { 200: roomResponseSchema, 404: notFoundResponseSchema },
+      },
+    },
     async (request, reply) => {
       const [room] = await request.db.select().from(rooms).where(eq(rooms.id, request.params.id));
 
@@ -63,7 +90,7 @@ export const roomRoutes = (fastify: FastifyInstance, _: unknown, done: () => voi
 
   fastify.post<{ Body: RoomBody }>(
     '/',
-    { schema: { body: roomBodySchema } },
+    { schema: { body: roomBodySchema, response: { 201: roomResponseSchema } } },
     async (request, reply) => {
       const [room] = await request.db.insert(rooms).values(request.body).returning();
 
@@ -73,7 +100,13 @@ export const roomRoutes = (fastify: FastifyInstance, _: unknown, done: () => voi
 
   fastify.patch<{ Params: IdParameters; Body: RoomUpdateBody }>(
     '/:id',
-    { schema: { params: idParametersSchema, body: roomUpdateBodySchema } },
+    {
+      schema: {
+        params: idParametersSchema,
+        body: roomUpdateBodySchema,
+        response: { 200: roomResponseSchema, 404: notFoundResponseSchema },
+      },
+    },
     async (request, reply) => {
       const [room] = await request.db
         .update(rooms)
@@ -91,7 +124,12 @@ export const roomRoutes = (fastify: FastifyInstance, _: unknown, done: () => voi
 
   fastify.delete<{ Params: IdParameters }>(
     '/:id',
-    { schema: { params: idParametersSchema } },
+    {
+      schema: {
+        params: idParametersSchema,
+        response: { 404: notFoundResponseSchema },
+      },
+    },
     async (request, reply) => {
       const [room] = await request.db
         .delete(rooms)
