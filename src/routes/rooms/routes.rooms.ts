@@ -6,8 +6,8 @@ import {
   roomBodySchema,
   roomResponseSchema,
   roomUpdateBodySchema,
-} from './schema';
-import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './service';
+} from './schema.rooms';
+import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './service.rooms';
 
 export const roomRoutes: FastifyPluginCallbackZod = (fastify, _options, done) => {
   fastify.get(

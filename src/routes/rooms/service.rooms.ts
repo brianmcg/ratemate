@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import type { RoomBody, RoomUpdateBody } from './schema';
+import type { RoomBody, RoomUpdateBody } from './schema.rooms';
 import type { db } from '@api/db';
 import { rooms } from '@api/db/schemas';
 
