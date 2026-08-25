@@ -1,4 +1,6 @@
-import { integer, pgTable, serial, timestamp, varchar } from 'drizzle-orm/pg-core';
+import { integer, pgTable, timestamp, uuid, varchar } from 'drizzle-orm/pg-core';
+
+const id = () => uuid('id').primaryKey().defaultRandom();
 
 export const timestamps = {
   createdAt: timestamp('created_at').notNull().defaultNow(),
@@ -9,13 +11,13 @@ export const timestamps = {
 };
 
 export const users = pgTable('users', {
-  id: serial('id').primaryKey(),
+  id: id(),
   email: varchar('email', { length: 256 }).notNull(),
   ...timestamps,
 });
 
 export const rooms = pgTable('rooms', {
-  id: serial('id').primaryKey(),
+  id: id(),
   number: integer('number').notNull(),
   beds: integer('beds').notNull(),
   ...timestamps,

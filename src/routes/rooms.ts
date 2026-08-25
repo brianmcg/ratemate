@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { rooms } from '@api/db/schemas';
 
 const idParametersSchema = z.object({
-  id: z.coerce.number().int(),
+  id: z.uuid(),
 });
 
 const roomBodySchema = z
@@ -21,7 +21,7 @@ const roomUpdateBodySchema = roomBodySchema
   });
 
 const roomResponseSchema = z.object({
-  id: z.number().int(),
+  id: z.uuid(),
   number: z.number().int(),
   beds: z.number().int(),
   createdAt: z.date(),
