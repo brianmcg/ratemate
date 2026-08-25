@@ -1,11 +1,13 @@
-import { drizzle } from 'drizzle-orm/postgres-js';
+import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 import { env, Logger } from '@api/utils';
 import * as schema from '@api/db/schemas';
 
+export type Database = PostgresJsDatabase<typeof schema>;
+
 // eslint-disable-next-line import-x/no-mutable-exports -- reassigned once `initDb` connects
-export let db: ReturnType<typeof drizzle<typeof schema>>;
+export let db: Database;
 
 export const initDb = async () => {
   const client = postgres(env.DATABASE_URL, {
