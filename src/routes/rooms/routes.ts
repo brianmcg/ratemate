@@ -1,42 +1,19 @@
 import type { FastifyPluginCallbackZod } from 'fastify-type-provider-zod';
-import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { rooms } from '@api/db/schemas';
-
-const idParametersSchema = z.object({
-  id: z.uuid(),
-});
-
-const roomBodySchema = z
-  .object({
-    number: z.number().int(),
-    beds: z.number().int(),
-  })
-  .strict();
-
-const roomUpdateBodySchema = roomBodySchema
-  .partial()
-  .refine((body) => Object.keys(body).length > 0, {
-    message: 'At least one field must be provided',
-  });
-
-const roomResponseSchema = z.object({
-  id: z.uuid(),
-  number: z.number().int(),
-  beds: z.number().int(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
-});
-
-const notFoundResponseSchema = z.object({
-  error: z.string(),
-});
+import {
+  idParametersSchema,
+  notFoundResponseSchema,
+  roomBodySchema,
+  roomResponseSchema,
+  roomUpdateBodySchema,
+} from './schema';
+import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './service';
 
 export const roomRoutes: FastifyPluginCallbackZod = (fastify, _options, done) => {
   fastify.get(
     '/',
     { schema: { response: { 200: z.array(roomResponseSchema) } } },
-    async (request) => request.db.select().from(rooms),
+    async (request) => findAllRooms(request.db),
   );
 
   fastify.get(
@@ -48,7 +25,7 @@ export const roomRoutes: FastifyPluginCallbackZod = (fastify, _options, done) =>
       },
     },
     async (request, reply) => {
-      const [room] = await request.db.select().from(rooms).where(eq(rooms.id, request.params.id));
+      const room = await findRoomById(request.db, request.params.id);
 
       if (!room) {
         return reply.code(404).send({ error: 'Room not found' });
@@ -62,11 +39,7 @@ export const roomRoutes: FastifyPluginCallbackZod = (fastify, _options, done) =>
     '/',
     { schema: { body: roomBodySchema, response: { 201: roomResponseSchema } } },
     async (request, reply) => {
-      const [room] = await request.db.insert(rooms).values(request.body).returning();
-
-      if (!room) {
-        throw new Error('Failed to create room');
-      }
+      const room = await createRoom(request.db, request.body);
 
       return reply.code(201).send(room);
     },
@@ -82,11 +55,7 @@ export const roomRoutes: FastifyPluginCallbackZod = (fastify, _options, done) =>
       },
     },
     async (request, reply) => {
-      const [room] = await request.db
-        .update(rooms)
-        .set(request.body)
-        .where(eq(rooms.id, request.params.id))
-        .returning();
+      const room = await updateRoom(request.db, request.params.id, request.body);
 
       if (!room) {
         return reply.code(404).send({ error: 'Room not found' });
@@ -105,10 +74,7 @@ export const roomRoutes: FastifyPluginCallbackZod = (fastify, _options, done) =>
       },
     },
     async (request, reply) => {
-      const [room] = await request.db
-        .delete(rooms)
-        .where(eq(rooms.id, request.params.id))
-        .returning();
+      const room = await deleteRoom(request.db, request.params.id);
 
       if (!room) {
         return reply.code(404).send({ error: 'Room not found' });
