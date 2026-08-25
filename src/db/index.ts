@@ -1,19 +1,13 @@
-import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import type { FastifyInstance } from 'fastify';
+import fp from 'fastify-plugin';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
-import postgres from 'postgres';
-import { env, Logger } from '@api/utils';
-import * as schema from '@api/db/schemas';
+import { Logger } from '@api/utils';
+import { createDbClient } from '@api/db/client';
 
-export type Database = PostgresJsDatabase<typeof schema>;
+export type { Database } from '@api/db/client';
 
-// eslint-disable-next-line import-x/no-mutable-exports -- reassigned once `initDb` connects
-export let db: Database;
-
-export const initDb = async () => {
-  const client = postgres(env.DATABASE_URL, {
-    // eslint-disable-next-line @typescript-eslint/no-empty-function -- suppresses postgres.js's default console-logged NOTICE output (e.g. idempotent "already exists" notices on every boot)
-    onnotice() {},
-  });
+export const dbPlugin = fp(async (fastify: FastifyInstance) => {
+  const { client, db } = createDbClient();
 
   await client`select 1`
     .then(() => {
@@ -23,10 +17,6 @@ export const initDb = async () => {
       Logger.error('INIT', `Failed to connect to database ${String(error)}}`);
       throw new Error(`Failed to connect to database ${String(error)}`);
     });
-
-  db = drizzle(client, {
-    schema,
-  });
 
   await migrate(db, {
     migrationsFolder: './src/db/migrations',
@@ -38,4 +28,17 @@ export const initDb = async () => {
       Logger.error('INIT', `Failed to migrate database ${String(error)}`);
       throw new Error(`Failed to migrate database ${String(error)}`);
     });
-};
+
+  fastify.decorate('db', db);
+
+  fastify.decorateRequest('db', {
+    getter() {
+      return this.server.db;
+    },
+  });
+
+  fastify.addHook('onClose', async () => {
+    await client.end();
+    Logger.info('INIT', 'Closed database connection');
+  });
+});

@@ -1,16 +1,16 @@
 import type { Database } from './db';
-import type { Redis } from './utils';
+import type { RedisClient } from './utils';
 
 declare module 'fastify' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
   interface FastifyInstance {
     db: Database;
-    redis: typeof Redis;
+    redis: RedisClient;
   }
 
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
   interface FastifyRequest {
     db: Database;
-    redis: typeof Redis;
+    redis: RedisClient;
   }
 }

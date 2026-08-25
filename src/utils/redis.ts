@@ -1,27 +1,17 @@
+import type { FastifyInstance } from 'fastify';
+import fp from 'fastify-plugin';
 import * as redis from 'redis';
+import type { RedisClientType } from 'redis';
 import { env, Logger } from '@api/utils';
 
 type RedisPrefixes = 'session' | 'visits';
 type RedisKey = `${RedisPrefixes}:${string | number}` | RedisPrefixes;
 
-class Redis {
-  public static redis: ReturnType<typeof redis.createClient>;
+class RedisClient {
+  private readonly client: RedisClientType;
 
-  public static async initialize() {
-    this.redis = redis.createClient({
-      url: env.REDIS_URL,
-    });
-
-    this.redis.on('error', (error) => {
-      Logger.error('INIT', 'Failed to connect to redis ' + String(error));
-      throw new Error('Failed to connect to redis');
-    });
-
-    this.redis.on('connect', () => {
-      Logger.info('INIT', 'Connected to redis');
-    });
-
-    await this.redis.connect();
+  constructor(client: RedisClientType) {
+    this.client = client;
   }
 
   /**
@@ -31,42 +21,86 @@ class Redis {
    @param options Options for the value to set
 
    @example
-   await Redis.set("session:user_xxx", new Date().toISOString());
-   await Redis.set("visits", "1");
+   await redisClient.set("session:user_xxx", new Date().toISOString());
+   await redisClient.set("visits", "1");
    */
-  public static async set(key: RedisKey, value: string, options?: redis.SetOptions) {
-    await this.redis.set(key, value, options);
+  async set(key: RedisKey, value: string, options?: redis.SetOptions) {
+    await this.client.set(key, value, options);
   }
 
-  public static async incr(key: RedisKey) {
-    await this.redis.incr(key);
+  async incr(key: RedisKey) {
+    await this.client.incr(key);
   }
 
-  public static async decr(key: RedisKey) {
-    await this.redis.decr(key);
+  async decr(key: RedisKey) {
+    await this.client.decr(key);
   }
 
   /**
    Gets the value for the given key.
    @param key Key of the value to get
    @example
-   const value = await Redis.get("session:user_xxx");
-   const visits = await Redis.get("visits");
+   const value = await redisClient.get("session:user_xxx");
+   const visits = await redisClient.get("visits");
    */
-  public static async get<T = string>(key: RedisKey) {
-    return this.redis.get(key) as T | undefined;
+  async get<T = string>(key: RedisKey) {
+    return this.client.get(key) as T | undefined;
   }
 
   /**
    Deletes the given key.
    @param key Key of the value to delete
    @example
-   await Redis.del("session:user_xxx");
-   await Redis.del("visits");
+   await redisClient.del("session:user_xxx");
+   await redisClient.del("visits");
    */
-  public static async del(key: RedisKey) {
-    await this.redis.del(key);
+  async del(key: RedisKey) {
+    await this.client.del(key);
+  }
+
+  async close() {
+    await this.client.quit();
   }
 }
 
-export { Redis, type RedisPrefixes };
+// A factory rather than a module-level singleton: each Fastify instance owns
+// its own connection, opened and closed with that instance's lifecycle (see
+// redisPlugin). A shared singleton would leak across instances that build
+// and close their own app, as an integration test suite would.
+const createRedisClient = async () => {
+  const client = redis.createClient({
+    url: env.REDIS_URL,
+  });
+
+  client.on('error', (error) => {
+    Logger.error('INIT', 'Failed to connect to redis ' + String(error));
+    throw new Error('Failed to connect to redis');
+  });
+
+  client.on('connect', () => {
+    Logger.info('INIT', 'Connected to redis');
+  });
+
+  await client.connect();
+
+  return new RedisClient(client);
+};
+
+const redisPlugin = fp(async (fastify: FastifyInstance) => {
+  const redisClient = await createRedisClient();
+
+  fastify.decorate('redis', redisClient);
+
+  fastify.decorateRequest('redis', {
+    getter() {
+      return this.server.redis;
+    },
+  });
+
+  fastify.addHook('onClose', async () => {
+    await redisClient.close();
+    Logger.info('INIT', 'Closed redis connection');
+  });
+});
+
+export { redisPlugin, RedisClient, type RedisPrefixes };

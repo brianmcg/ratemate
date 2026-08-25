@@ -1,9 +1,8 @@
 import fastify from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
-import { middleware } from './modules/middleware';
-import { initDb } from '@api/db';
+import { dbPlugin } from '@api/db';
 import { roomRoutes, testRoutes } from '@api/routes';
-import { env, Logger, Redis } from '@api/utils';
+import { env, Logger, redisPlugin } from '@api/utils';
 
 const API_VERSION = 'v1';
 
@@ -16,10 +15,8 @@ export const main = async () => {
   server.setValidatorCompiler(validatorCompiler);
   server.setSerializerCompiler(serializerCompiler);
 
-  await initDb();
-  await Redis.initialize();
-
-  server.register(middleware);
+  server.register(dbPlugin);
+  server.register(redisPlugin);
   server.register(import('@fastify/cors'), {
     maxAge: 600,
     origin: true,
@@ -32,6 +29,20 @@ export const main = async () => {
   });
   server.register(roomRoutes, {
     prefix: `/${API_VERSION}/rooms`,
+  });
+
+  const shutdown = async (signal: string) => {
+    Logger.info('SHUTDOWN', `Received ${signal}, closing server`);
+    await server.close();
+    // eslint-disable-next-line unicorn/no-process-exit -- graceful shutdown after server.close() has resolved, not CLI-style abrupt exit
+    process.exit(0);
+  };
+
+  process.on('SIGTERM', () => {
+    void shutdown('SIGTERM');
+  });
+  process.on('SIGINT', () => {
+    void shutdown('SIGINT');
   });
 
   server.listen({ host: env.HOST, port: env.PORT }, (error, address) => {
