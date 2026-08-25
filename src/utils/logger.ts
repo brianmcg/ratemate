@@ -1,4 +1,4 @@
-import clc from "cli-color";
+import clc from 'cli-color';
 
 class Logger {
   public static info(prefix: string, message: string) {

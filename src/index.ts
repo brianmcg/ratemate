@@ -1,10 +1,10 @@
-import fastify from "fastify";
-import { middleware } from "./modules/middleware";
-import { initDb } from "@api/db";
-import { testRoutes } from "@api/routes";
-import { env, Logger, Redis } from "@api/utils";
+import fastify from 'fastify';
+import { middleware } from './modules/middleware';
+import { initDb } from '@api/db';
+import { testRoutes } from '@api/routes';
+import { env, Logger, Redis } from '@api/utils';
 
-const API_VERSION = "v1";
+const API_VERSION = 'v1';
 
 export const main = async () => {
   const server = fastify({
@@ -16,7 +16,7 @@ export const main = async () => {
   await Redis.initialize();
 
   server.register(middleware);
-  server.register(import("@fastify/cors"), {
+  server.register(import('@fastify/cors'), {
     maxAge: 600,
     origin: true,
     credentials: true,
@@ -29,11 +29,11 @@ export const main = async () => {
 
   server.listen({ host: env.HOST, port: env.PORT }, (error, address) => {
     if (error) {
-      Logger.error("INIT", error.message);
+      Logger.error('INIT', error.message);
       throw new Error(error.message);
     }
 
-    Logger.info("INIT", `Server listening at ${address}`);
+    Logger.info('INIT', `Server listening at ${address}`);
   });
 
   return server;

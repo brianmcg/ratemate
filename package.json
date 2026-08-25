@@ -42,7 +42,7 @@
       "import/extensions": "off",
       "@stylistic/quotes": [
         "error",
-        "double"
+        "single"
       ],
       "@stylistic/indent": [
         "error",
@@ -52,6 +52,7 @@
         "error",
         "always"
       ],
+      "@stylistic/object-curly-newline": "off",
       "n/prefer-global/process": "off",
       "@typescript-eslint/no-extraneous-class": "off",
       "@stylistic/arrow-parens": [

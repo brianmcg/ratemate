@@ -2,7 +2,6 @@
 
 Quick start for Fastify, TypeScript, ESlint, Prettier and DrizzleORM
 
-
 ## Quick Start
 
 ### Comes equipped with
@@ -20,7 +19,6 @@ Quick start for Fastify, TypeScript, ESlint, Prettier and DrizzleORM
 - [Docker](https://docs.docker.com/get-docker/)
 - [Yarn](https://yarnpkg.com/getting-started/install)
 - [NodeJS](https://nodejs.org/en/download/)
-
 
 ### Getting Started
 

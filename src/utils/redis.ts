@@ -1,7 +1,7 @@
-import * as redis from "redis";
-import { env, Logger } from "@api/utils";
+import * as redis from 'redis';
+import { env, Logger } from '@api/utils';
 
-type RedisPrefixes = "session" | "visits";
+type RedisPrefixes = 'session' | 'visits';
 type RedisKey = `${RedisPrefixes}:${string | number}` | RedisPrefixes;
 
 class Redis {
@@ -12,13 +12,13 @@ class Redis {
       url: env.REDIS_URL,
     });
 
-    this.redis.on("error", (error) => {
-      Logger.error("INIT", "Failed to connect to redis " + String(error));
-      throw new Error("Failed to connect to redis");
+    this.redis.on('error', (error) => {
+      Logger.error('INIT', 'Failed to connect to redis ' + String(error));
+      throw new Error('Failed to connect to redis');
     });
 
-    this.redis.on("connect", () => {
-      Logger.info("INIT", "Connected to redis");
+    this.redis.on('connect', () => {
+      Logger.info('INIT', 'Connected to redis');
     });
 
     await this.redis.connect();
