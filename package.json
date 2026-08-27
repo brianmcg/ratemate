@@ -28,6 +28,8 @@
   },
   "dependencies": {
     "@fastify/cors": "^11.3.0",
+    "@fastify/helmet": "^13.1.1",
+    "@fastify/rate-limit": "^11.2.0",
     "cli-color": "^2.0.4",
     "dotenv": "^17.4.2",
     "drizzle-orm": "^0.45.2",

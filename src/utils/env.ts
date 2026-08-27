@@ -47,6 +47,10 @@ const envSchema = z.object({
   // frontend running locally in development.
   CORS_ORIGINS: z.string().default('http://localhost:3000').transform(parseList),
   TRUST_PROXY: z.string().default('false').transform(parseTrustProxy),
+  // Requests allowed per client per window. Counted in Redis, so the allowance
+  // is shared across replicas rather than granted once per process.
+  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
+  RATE_LIMIT_WINDOW: z.string().default('1 minute'),
 });
 
 export const env = envSchema.parse(process.env);

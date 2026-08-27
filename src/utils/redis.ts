@@ -5,7 +5,7 @@ import type { RedisClientType } from 'redis';
 import { env } from './env';
 import { Logger } from './logger';
 
-type RedisPrefixes = 'session' | 'visits';
+type RedisPrefixes = 'session' | 'visits' | 'ratelimit';
 type RedisKey = `${RedisPrefixes}:${string | number}` | RedisPrefixes;
 
 class RedisClient {
@@ -62,6 +62,30 @@ class RedisClient {
     await this.client.del(key);
   }
 
+  /**
+   Increments a counter inside a fixed window, starting the window on the first
+   increment, and reports how much of the window is left.
+   @param key Key of the counter
+   @param windowMs Length of the window in milliseconds
+   @example
+   const { current, ttl } = await redisClient.incrementInWindow("ratelimit:1.2.3.4", 60_000);
+   */
+  async incrementInWindow(key: RedisKey, windowMs: number) {
+    // A single round trip. PEXPIRE ... NX sets the deadline only when the key
+    // has none, so the window stays anchored to the first request rather than
+    // sliding forward on every one.
+    const replies = await this.client
+      .multi()
+      .incr(key)
+      .pExpire(key, windowMs, 'NX')
+      .pTTL(key)
+      .exec();
+
+    const [current, , ttl] = replies as unknown as [number, number, number];
+
+    return { current, ttl };
+  }
+
   async close() {
     // A graceful close waits for a server reply, which never arrives if the
     // connection is already down -- that would hang shutdown indefinitely.
@@ -81,6 +105,11 @@ class RedisClient {
 const createRedisClient = async () => {
   const client = redis.createClient({
     url: env.REDIS_URL,
+    // Reject commands issued while disconnected instead of queueing them until
+    // the connection returns. The queue is unbounded and has no deadline, so a
+    // redis outage would otherwise hang every request that touches it -- which,
+    // with rate limiting in front of the whole app, means every request.
+    disableOfflineQueue: true,
   });
 
   // The redis client emits 'error' for every socket failure, including ones it
