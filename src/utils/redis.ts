@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
 import * as redis from 'redis';
 import type { RedisClientType } from 'redis';
-import { env, Logger } from '@api/utils';
+import { env } from './env';
+import { Logger } from './logger';
 
 type RedisPrefixes = 'session' | 'visits';
 type RedisKey = `${RedisPrefixes}:${string | number}` | RedisPrefixes;
@@ -37,14 +38,17 @@ class RedisClient {
   }
 
   /**
-   Gets the value for the given key.
+   Gets the value for the given key, or undefined if the key is not set. Redis
+   values are always strings; parse into a richer type at the call site. The
+   underlying client reports a missing key as null, normalised here to undefined
+   so the declared type matches the value callers actually receive.
    @param key Key of the value to get
    @example
    const value = await redisClient.get("session:user_xxx");
-   const visits = await redisClient.get("visits");
+   const visits = Number(await redisClient.get("visits"));
    */
-  async get<T = string>(key: RedisKey) {
-    return this.client.get(key) as T | undefined;
+  async get(key: RedisKey): Promise<string | undefined> {
+    return (await this.client.get(key)) ?? undefined;
   }
 
   /**

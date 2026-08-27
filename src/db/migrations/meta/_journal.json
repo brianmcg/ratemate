@@ -15,6 +15,13 @@
       "when": 1787700147756,
       "tag": "0001_salty_gateway",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1787859600231,
+      "tag": "0002_daily_mentallo",
+      "breakpoints": true
     }
   ]
 }

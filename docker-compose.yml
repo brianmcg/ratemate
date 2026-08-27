@@ -1,14 +1,28 @@
 services:
   postgres:
-    image: postgres
+    # Pinned to a major version: the named volume below holds a data directory
+    # that only the matching major can read, so an unpinned `latest` would fail
+    # to start the day it rolls over to 19.
+    image: postgres:18
     environment:
       POSTGRES_USER: user
       POSTGRES_PASSWORD: password
       POSTGRES_DB: postgres
     ports:
       - '5432:5432'
+    volumes:
+      # Mounted at /var/lib/postgresql, not .../data: the 18+ images keep the
+      # cluster in a major-versioned subdirectory of this path, and mounting
+      # the inner data dir directly makes the container refuse to start.
+      - postgres-data:/var/lib/postgresql
 
   redis:
-    image: redis
+    image: redis:8
     ports:
       - '6379:6379'
+
+volumes:
+  # Without this the database lives in the container's writable layer and is
+  # lost whenever the container is recreated (`docker compose down`, an image
+  # change). Redis is deliberately left ephemeral -- it is a cache here.
+  postgres-data:
