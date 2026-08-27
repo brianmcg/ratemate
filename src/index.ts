@@ -47,17 +47,20 @@ export const main = async () => {
     void shutdown('SIGINT');
   });
 
-  server.listen({ host: env.HOST, port: env.PORT }, (error, address) => {
-    if (error) {
-      Logger.error('INIT', error.message);
-      throw new Error(error.message);
-    }
+  // Awaited rather than given a callback, so a boot failure (an unreachable
+  // database, a port already bound) rejects this promise and is reported once,
+  // by the handler below, instead of throwing inside a callback where it
+  // escapes as an uncaught exception.
+  const address = await server.listen({ host: env.HOST, port: env.PORT });
 
-    Logger.info('INIT', `Server listening at ${address}`);
-  });
+  Logger.info('INIT', `Server listening at ${address}`);
 
   return server;
 };
 
 // eslint-disable-next-line unicorn/prefer-top-level-await, unicorn/no-top-level-side-effects -- entry point runs under CommonJS, which has no top-level await
-main();
+main().catch((error: unknown) => {
+  Logger.error('INIT', `Failed to start server: ${String(error)}`);
+  // eslint-disable-next-line unicorn/no-process-exit -- reports the failure to whatever supervises the process, rather than crashing with a raw stack
+  process.exit(1);
+});

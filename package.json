@@ -8,10 +8,12 @@
   "license": "UNLICENSED",
   "scripts": {
     "lint": "xo",
-    "dev": "tsx watch --clear-screen=false src/index.ts",
+    "dev": "yarn db:migrate && tsx watch --clear-screen=false src/index.ts",
     "prettier": "prettier --write .",
-    "migrate": "drizzle-kit generate",
-    "build": "tsc -p tsconfig.json && tsc-alias -p tsconfig.json",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "tsx src/db/migrate.ts",
+    "db:migrate:dist": "node dist/db/migrate.js",
+    "build": "tsc -p tsconfig.json && tsc-alias -p tsconfig.json && node -e \"require('fs').cpSync('src/db/migrations','dist/db/migrations',{recursive:true})\"",
     "start": "node dist/index.js"
   },
   "devDependencies": {
