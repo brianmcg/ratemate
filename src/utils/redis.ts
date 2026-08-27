@@ -92,7 +92,7 @@ const createRedisClient = async () => {
   });
 
   client.on('connect', () => {
-    Logger.info('INIT', 'Connected to redis');
+    Logger.info('REDIS', 'Connected');
   });
 
   await client.connect();
@@ -113,7 +113,7 @@ const redisPlugin = fp(async (fastify: FastifyInstance) => {
 
   fastify.addHook('onClose', async () => {
     await redisClient.close();
-    Logger.info('INIT', 'Closed redis connection');
+    Logger.info('SHUTDOWN', 'Closed redis connection');
   });
 });
 

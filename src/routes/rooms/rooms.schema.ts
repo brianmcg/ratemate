@@ -6,8 +6,8 @@ export const idParametersSchema = z.object({
 
 export const roomBodySchema = z
   .object({
-    number: z.number().int(),
-    beds: z.number().int(),
+    number: z.number().int().positive(),
+    beds: z.number().int().positive(),
   })
   .strict();
 
@@ -26,8 +26,8 @@ export const roomResponseSchema = z.object({
   id: z.uuid(),
   number: z.number().int(),
   beds: z.number().int(),
-  createdAt: z.date(),
-  updatedAt: z.date(),
+  createdAt: z.iso.datetime(),
+  updatedAt: z.iso.datetime(),
 });
 
 export const notFoundResponseSchema = z.object({

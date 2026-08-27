@@ -7,3 +7,5 @@ export const rooms = pgTable('rooms', {
   beds: integer('beds').notNull(),
   ...timestamps,
 });
+
+export type Room = typeof rooms.$inferSelect;

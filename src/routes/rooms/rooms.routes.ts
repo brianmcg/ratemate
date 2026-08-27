@@ -9,6 +9,16 @@ import {
   roomUpdateBodySchema,
 } from './rooms.schema';
 import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service';
+import type { Room } from '@api/db/schema';
+
+// Drizzle hands timestamps back as Date objects, but the wire carries ISO
+// strings. Converting here keeps the response contract honest without pushing
+// a presentation concern down into the service layer.
+const toRoomResponse = (room: Room) => ({
+  ...room,
+  createdAt: room.createdAt.toISOString(),
+  updatedAt: room.updatedAt.toISOString(),
+});
 
 export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
@@ -19,7 +29,11 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
         response: { 200: z.array(roomResponseSchema) },
       },
     },
-    async (request) => findAllRooms(request.db, request.query),
+    async (request) => {
+      const roomList = await findAllRooms(request.db, request.query);
+
+      return roomList.map((room) => toRoomResponse(room));
+    },
   );
 
   fastify.get(
@@ -37,7 +51,7 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
         return reply.code(404).send({ error: 'Room not found' });
       }
 
-      return room;
+      return toRoomResponse(room);
     },
   );
 
@@ -47,7 +61,7 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
     async (request, reply) => {
       const room = await createRoom(request.db, request.body);
 
-      return reply.code(201).send(room);
+      return reply.code(201).send(toRoomResponse(room));
     },
   );
 
@@ -67,7 +81,7 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
         return reply.code(404).send({ error: 'Room not found' });
       }
 
-      return room;
+      return toRoomResponse(room);
     },
   );
 

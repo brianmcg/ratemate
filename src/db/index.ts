@@ -33,6 +33,6 @@ export const dbPlugin = fp(async (fastify: FastifyInstance) => {
 
   fastify.addHook('onClose', async () => {
     await client.end();
-    Logger.info('INIT', 'Closed database connection');
+    Logger.info('SHUTDOWN', 'Closed database connection');
   });
 });
