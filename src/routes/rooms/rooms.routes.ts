@@ -4,6 +4,7 @@ import {
   idParametersSchema,
   notFoundResponseSchema,
   roomBodySchema,
+  roomListQuerySchema,
   roomResponseSchema,
   roomUpdateBodySchema,
 } from './rooms.schema';
@@ -12,8 +13,13 @@ import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from '
 export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
     '/',
-    { schema: { response: { 200: z.array(roomResponseSchema) } } },
-    async (request) => findAllRooms(request.db),
+    {
+      schema: {
+        querystring: roomListQuerySchema,
+        response: { 200: z.array(roomResponseSchema) },
+      },
+    },
+    async (request) => findAllRooms(request.db, request.query),
   );
 
   fastify.get(

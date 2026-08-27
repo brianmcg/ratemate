@@ -3,21 +3,50 @@ import { z } from 'zod';
 // eslint-disable-next-line import-x/no-unassigned-import -- loads dotenv's side effect of populating process.env
 import 'dotenv/config';
 
-const parseOriginList = (value: string) =>
+// Read straight from process.env rather than through `env`: it decides how the
+// schema below is built, so it has to be known before that schema is parsed.
+const isProduction = process.env.NODE_ENV === 'production';
+
+const parseList = (value: string) =>
   value
     .split(',')
-    .map((origin) => origin.trim())
+    .map((item) => item.trim())
     .filter(Boolean);
 
+// Connection strings fall back to the local docker-compose services in
+// development, so the repo runs with no .env at all. In production there is no
+// default: a missing or misspelled variable has to fail at boot rather than
+// quietly connecting to localhost and looking healthy.
+const connectionString = (developmentDefault: string) =>
+  isProduction ? z.url() : z.url().default(developmentDefault);
+
+// Which proxies, if any, may set X-Forwarded-For. Defaults to trusting none:
+// with a blanket `true` any client can spoof its own address, which matters as
+// soon as anything logs or rate-limits by IP. Accepts 'true', 'false', or a
+// comma-separated list of trusted addresses/subnets.
+const parseTrustProxy = (value: string): boolean | string[] => {
+  if (value === 'true') {
+    return true;
+  }
+
+  if (value === 'false') {
+    return false;
+  }
+
+  return parseList(value);
+};
+
 const envSchema = z.object({
-  DATABASE_URL: z.string().default('postgres://user:password@127.0.0.1:5432/postgres'),
-  REDIS_URL: z.string().default('redis://127.0.0.1:6379/'),
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  DATABASE_URL: connectionString('postgres://user:password@127.0.0.1:5432/postgres'),
+  REDIS_URL: connectionString('redis://127.0.0.1:6379/'),
   PORT: z.coerce.number().default(8080),
   HOST: z.string().default('127.0.0.1'),
   // Comma-separated allowlist of origins permitted to send credentialed
   // cross-origin requests. Set this per environment; the default covers a
   // frontend running locally in development.
-  CORS_ORIGINS: z.string().default('http://localhost:3000').transform(parseOriginList),
+  CORS_ORIGINS: z.string().default('http://localhost:3000').transform(parseList),
+  TRUST_PROXY: z.string().default('false').transform(parseTrustProxy),
 });
 
 export const env = envSchema.parse(process.env);

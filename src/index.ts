@@ -9,7 +9,7 @@ const API_VERSION = 'v1';
 export const main = async () => {
   const server = fastify({
     bodyLimit: 1_000_000,
-    trustProxy: true,
+    trustProxy: env.TRUST_PROXY,
   });
 
   server.setValidatorCompiler(validatorCompiler);

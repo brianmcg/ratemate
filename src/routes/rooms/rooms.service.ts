@@ -1,9 +1,15 @@
-import { eq } from 'drizzle-orm';
-import type { RoomBody, RoomUpdateBody } from './rooms.schema';
+import { asc, eq } from 'drizzle-orm';
+import type { RoomBody, RoomListQuery, RoomUpdateBody } from './rooms.schema';
 import type { Database } from '@api/db';
 import { rooms } from '@api/db/schema';
 
-export const findAllRooms = (database: Database) => database.select().from(rooms);
+export const findAllRooms = (database: Database, { limit, offset }: RoomListQuery) =>
+  database
+    .select()
+    .from(rooms)
+    .orderBy(asc(rooms.createdAt), asc(rooms.id))
+    .limit(limit)
+    .offset(offset);
 
 export const findRoomById = async (database: Database, id: string) => {
   const [room] = await database.select().from(rooms).where(eq(rooms.id, id));
