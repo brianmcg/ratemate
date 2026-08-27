@@ -17,9 +17,10 @@ export const main = async () => {
 
   server.register(dbPlugin);
   server.register(redisPlugin);
+
   server.register(import('@fastify/cors'), {
     maxAge: 600,
-    origin: true,
+    origin: env.CORS_ORIGINS,
     credentials: true,
   });
 
@@ -27,6 +28,7 @@ export const main = async () => {
   server.register(testRoutes, {
     prefix: `/${API_VERSION}/test`,
   });
+
   server.register(roomRoutes, {
     prefix: `/${API_VERSION}/rooms`,
   });

@@ -59,7 +59,14 @@ class RedisClient {
   }
 
   async close() {
-    await this.client.quit();
+    // A graceful close waits for a server reply, which never arrives if the
+    // connection is already down -- that would hang shutdown indefinitely.
+    // When the client isn't ready, tear the socket down directly instead.
+    if (this.client.isReady) {
+      await this.client.close();
+    } else {
+      this.client.destroy();
+    }
   }
 }
 
@@ -72,9 +79,12 @@ const createRedisClient = async () => {
     url: env.REDIS_URL,
   });
 
-  client.on('error', (error) => {
-    Logger.error('INIT', 'Failed to connect to redis ' + String(error));
-    throw new Error('Failed to connect to redis');
+  // The redis client emits 'error' for every socket failure, including ones it
+  // recovers from on its own by reconnecting. Throwing here would escape as an
+  // uncaught exception and take the whole process down, so this only logs; a
+  // failed initial connection is surfaced by the connect() below rejecting.
+  client.on('error', (error: unknown) => {
+    Logger.error('REDIS', `Connection error: ${String(error)}`);
   });
 
   client.on('connect', () => {
