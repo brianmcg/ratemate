@@ -7,31 +7,24 @@ import rateLimit, {
 import { env } from './env.js';
 import type { RedisClient } from './redis.js';
 
-// Derived from the plugin rather than redeclared, so the signature cannot drift
-// out of step with the version installed.
+// Derived from the plugin, so the signatures cannot drift from the version
+// installed.
 type IncrementCallback = Parameters<FastifyRateLimitStore['incr']>[1];
 type ChildParameters = Parameters<FastifyRateLimitStore['child']>[0];
 
-// What the plugin actually constructs a store with: its own options, plus --
-// for a store built by child() -- the route under `routeInfo`. The published
-// type for child() says RouteOptions, which is not what arrives at runtime, so
-// this names the field the plugin's own RedisStore reads.
+// The published type for child() says RouteOptions, which is not what arrives.
+// The route is under `routeInfo`, as the plugin's own RedisStore reads it.
 type StoreParameters = FastifyRateLimitOptions & {
   routeInfo?: { method?: string; url?: string };
 };
 
-// Empty for the global limit, so every route without an override goes on
-// sharing one allowance per client. Only a route that declares its own
-// rateLimit config reaches child(), and that is exactly the route that needs a
-// counter of its own.
+// Empty for the global limit, so unoverridden routes share one allowance.
+// Only a route with its own rateLimit config reaches child().
 const namespaceFor = ({ routeInfo }: StoreParameters) =>
   routeInfo ? `${routeInfo.method ?? ''}${routeInfo.url ?? ''}-` : '';
 
-// The plugin's own Redis store is built for ioredis -- it calls defineCommand,
-// which node-redis does not have -- so the counter lives here instead, on the
-// connection the app already owns. The client is captured in a closure because
-// the plugin constructs the store itself and passes through only its own
-// options, so there is no way to hand it one.
+// The plugin's own Redis store calls ioredis' defineCommand, which node-redis
+// lacks. The client is closed over because the plugin constructs the store.
 const createRedisStore = (redisClient: RedisClient) =>
   class RedisRateLimitStore {
     private readonly namespace: string;
@@ -51,11 +44,9 @@ const createRedisStore = (redisClient: RedisClient) =>
         });
     }
 
-    // A route with its own max/timeWindow needs its own key. One shared counter
-    // is wrong in both directions: unrelated traffic spends the stricter route's
-    // allowance, and because the window is anchored by PEXPIRE ... NX, whichever
-    // route incremented first fixes the deadline for every other -- silently
-    // collapsing a 15-minute login window to the global minute.
+    // An overridden route MUST get its own key. Sharing one lets unrelated
+    // traffic spend its allowance, and PEXPIRE NX fixes the window to whichever
+    // route incremented first.
     child(routeOptions: ChildParameters) {
       return new RedisRateLimitStore(routeOptions);
     }
@@ -66,13 +57,8 @@ export const rateLimitPlugin = fp(async (fastify: FastifyInstance) => {
     max: env.RATE_LIMIT_MAX,
     timeWindow: env.RATE_LIMIT_WINDOW,
     store: createRedisStore(fastify.redis),
-    // Counting in Redis rather than in-process, so the limit is shared by every
-    // replica instead of each one granting the full allowance separately.
-    //
-    // Fails open: if Redis is unreachable the request is served unlimited
-    // rather than rejected, matching the rest of the app's treatment of Redis
-    // as non-essential. Flip this to false if you would rather shed traffic
-    // than lose the limit.
+    // Fails open: an unreachable Redis serves traffic unlimited. Set false to
+    // shed traffic instead.
     skipOnError: true,
   });
 });

@@ -1,6 +1,5 @@
-// Response shapes the suites assert against. Declared rather than inferred
-// from a `json()` that defaults to `any`, so a test that reads a field the API
-// stopped returning fails to compile instead of comparing undefined.
+// Declared, not inferred: json() defaults to `any`, so an untyped read of a
+// dropped field silently compares undefined.
 export type RoomResponse = {
   id: string;
   number: number;

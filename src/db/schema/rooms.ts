@@ -9,10 +9,8 @@ export const rooms = pgTable(
     beds: integer('beds').notNull(),
     ...timestamps,
   },
-  // A room number identifies a room, so two rows cannot share one. Held in the
-  // database rather than checked before inserting, for the same reason
-  // users.email is: a check-then-insert races another request between the two
-  // statements, and the constraint holds whatever code path does the writing.
+  // Held in the database, not checked before inserting: a check-then-insert
+  // races another request between the two statements.
   (table) => [uniqueIndex('rooms_number_unique').on(table.number)],
 );
 

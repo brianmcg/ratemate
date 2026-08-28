@@ -1,7 +1,4 @@
-// The describe() and test() functions from node:test both return promises the
-// runner owns; awaiting them is not how the API is used, so the rule is off for
-// this file rather than every call being prefixed with void.
-/* eslint-disable @typescript-eslint/no-floating-promises -- see above */
+/* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
@@ -14,9 +11,7 @@ describe('error contract', () => {
   before(async () => {
     app = await startTestApp();
 
-    // Registered here rather than in the app: a route that throws is the only
-    // way to reach the 5xx branch without breaking a real dependency. Routes
-    // can be added until the instance is ready, which inject() triggers.
+    // The only way to reach the 5xx branch without breaking a dependency.
     app.get('/__throws', async () => {
       throw new Error('connection string postgres://user:hunter2@db:5432 exploded');
     });
@@ -72,8 +67,8 @@ describe('error contract', () => {
     assert.match(body.message, /number/v);
   });
 
-  // The regression this contract exists for: the default handler returned
-  // error.message, which for a driver failure is the failing SQL.
+  // Regression: the default handler returned error.message, which for a driver
+  // failure is the failing SQL.
   test('a 5xx leaks nothing from the thrown error', async () => {
     const response = await app.inject({ url: '/__throws' });
     const body = response.json<ErrorResponse>();

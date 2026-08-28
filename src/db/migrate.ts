@@ -3,10 +3,8 @@ import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { logger } from '@api/utils/index.js';
 import { createDbClient } from '@api/db/client.js';
 
-// Resolved from this file rather than the working directory, so the compiled
-// build finds the migrations copied next to it in dist/db/migrations. A
-// cwd-relative './src/db/migrations' only works when the process happens to be
-// started from the repo root with the sources present.
+// Resolved from this file, not the cwd, so the compiled build finds
+// dist/db/migrations.
 const migrationsFolder = path.join(import.meta.dirname, 'migrations');
 
 const run = async () => {
@@ -25,9 +23,7 @@ try {
 } catch (error: unknown) {
   logger.fatal({ err: error }, 'failed to apply migrations');
 
-  // Sets exitCode rather than calling process.exit(): the connection is
-  // already closed by run()'s finally, so the process ends on its own once
-  // pino's transport has drained. An abrupt exit here would race that worker
-  // and lose the reason the deploy step failed.
+  // Sets exitCode rather than exiting: an abrupt exit races pino's transport
+  // and loses the reason the step failed.
   process.exitCode = 1;
 }

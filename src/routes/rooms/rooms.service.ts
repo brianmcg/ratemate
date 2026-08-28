@@ -4,16 +4,13 @@ import type { Database } from '@api/db/index.js';
 import { type Room, rooms } from '@api/db/schema/index.js';
 import { httpError } from '@api/utils/index.js';
 
-// Postgres' unique_violation. Matched together with the constraint name rather
-// than on the code alone, so a second unique index added to rooms later cannot
-// be reported as a duplicate number.
+// Matched with the constraint name, so a second unique index on rooms is not
+// reported as a duplicate number.
 const UNIQUE_VIOLATION = '23505';
 const NUMBER_CONSTRAINT = 'rooms_number_unique';
 
 const isDuplicateNumber = (error: unknown) => {
-  // Drizzle wraps a driver failure in DrizzleQueryError and hangs the
-  // PostgresError -- which is what carries the code and the constraint -- off
-  // `cause`. The error itself is checked too, so this holds either way.
+  // Drizzle wraps the PostgresError, which carries the code, under `cause`.
   const candidates = error instanceof Error ? [error.cause, error] : [error];
 
   return candidates.some((candidate) => {
@@ -23,11 +20,8 @@ const isDuplicateNumber = (error: unknown) => {
   });
 };
 
-// Translated here, at the statement that can raise it, rather than in the
-// route: the alternative is letting a driver error code travel up so HTTP
-// wiring can interpret it, which leaks further than this does. Left unhandled
-// it reaches the error handler as an unrecognised failure and answers 500,
-// which is wrong -- a duplicate number is something the caller sent.
+// Translated here, not in the route, so a driver error code does not travel up
+// to HTTP wiring. Unhandled it answers 500.
 const asConflict = async <T>(work: Promise<T>, number: number | undefined): Promise<T> => {
   try {
     return await work;
@@ -40,9 +34,7 @@ const asConflict = async <T>(work: Promise<T>, number: number | undefined): Prom
   }
 };
 
-// Returns the page alongside the total, so a caller can tell whether more rows
-// exist without fetching another page to find out. Both run concurrently: they
-// are independent, and the count is the slower of the two.
+// The total lets a caller tell a short page from the last one.
 export const findAllRooms = async (
   database: Database,
   { limit, offset }: RoomListQuery,

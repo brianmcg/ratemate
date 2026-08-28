@@ -1,16 +1,11 @@
-// The describe() and test() functions from node:test both return promises the
-// runner owns; awaiting them is not how the API is used, so the rule is off for
-// this file rather than every call being prefixed with void.
-/* eslint-disable @typescript-eslint/no-floating-promises -- see above */
+/* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { RedisClientType } from 'redis';
 import { RedisClient } from '@api/utils/index.js';
 
-// A stub rather than a real connection: the point is what the wrapper does
-// with a reply shape redis would not normally produce, which cannot be
-// provoked from a working server. The double assertion is confined here --
-// node-redis' type is far too wide to implement, and only multi() is reached.
+// A reply shape redis would not produce cannot be provoked from a working
+// server. The double assertion is confined here; only multi() is reached.
 const clientReturning = (replies: unknown) =>
   ({
     multi: () => ({
@@ -38,10 +33,7 @@ describe('RedisClient.incrementInWindow', () => {
     });
   });
 
-  // Note that exec() is typed `any`, so nothing here is checked at compile
-  // time. These
-  // shapes would previously have been asserted into numbers and produced NaN
-  // inside the rate limiter -- a limiter that silently stops limiting.
+  // Nothing here is checked at compile time: exec() is typed `any`.
   for (const [label, replies] of [
     ['a string counter', ['7', 1, 59_000]],
     ['a null ttl', [7, 1, null]],

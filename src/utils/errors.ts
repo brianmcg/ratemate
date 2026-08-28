@@ -2,14 +2,8 @@ import { STATUS_CODES } from 'node:http';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
-// One shape for every error the API returns, whatever produced it: a thrown
-// route error, a schema validation failure, an unrouted URL, or an unhandled
-// exception from a driver. Matches the shape Fastify already uses for
-// validation and not-found, so this standardises on the framework's convention
-// rather than inventing a fourth.
-//
-// requestId is the same value the logs carry as reqId, so an error a user
-// reports can be traced to the line that recorded it.
+// One shape for every error, matching what Fastify already returns for
+// validation and not-found. requestId is the logs' reqId.
 export const errorResponseSchema = z.object({
   statusCode: z.number().int(),
   error: z.string(),
@@ -17,9 +11,8 @@ export const errorResponseSchema = z.object({
   requestId: z.string(),
 });
 
-// Errors a route raises deliberately. Carrying statusCode is how Fastify
-// recognises an error as an HTTP status rather than a crash, so these reach
-// the handler below already knowing what they are.
+// Deliberate errors MUST be raised through this: statusCode is how Fastify
+// tells an HTTP status from a crash.
 export const httpError = (statusCode: number, message: string): FastifyError => {
   const error = new Error(message) as FastifyError;
   error.statusCode = statusCode;
@@ -32,14 +25,8 @@ export const errorHandler = (error: FastifyError, request: FastifyRequest, reply
   const statusCode = error.statusCode ?? 500;
 
   if (statusCode >= 500) {
-    // Logged in full, answered with nothing. Fastify's default hands the
-    // caller error.message, which for a driver failure is the failing SQL --
-    // table and column names included. That is the server's business, and the
-    // log already has it along with the stack and the reqId.
-    //
-    // Deliberately not relaxed in development: an environment-dependent
-    // response is one more way for dev and production to disagree, and the
-    // detail is a log line away either way.
+    // A 5xx MUST NOT return error.message: for a driver failure it is the
+    // failing SQL. This MUST NOT be relaxed in development.
     request.log.error({ err: error }, 'request failed');
 
     return reply.code(statusCode).send({
@@ -50,9 +37,7 @@ export const errorHandler = (error: FastifyError, request: FastifyRequest, reply
     });
   }
 
-  // 4xx messages describe what the caller sent, not how the server works --
-  // a validation error naming the offending field is the point of returning
-  // one -- so these pass through.
+  // A 4xx message describes what the caller sent, so it passes through.
   request.log.info({ err: error }, 'request rejected');
 
   return reply.code(statusCode).send({

@@ -12,9 +12,8 @@ import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from '
 import { errorResponseSchema, httpError } from '@api/utils/index.js';
 import type { Room } from '@api/db/schema/index.js';
 
-// Drizzle hands timestamps back as Date objects, but the wire carries ISO
-// strings. Converting here keeps the response contract honest without pushing
-// a presentation concern down into the service layer.
+// Drizzle returns Date; the wire carries ISO strings. Converted here to keep
+// presentation out of the service.
 const toRoomResponse = (room: Room) => ({
   ...room,
   createdAt: room.createdAt.toISOString(),

@@ -1,7 +1,4 @@
-// The describe() and test() functions from node:test both return promises the
-// runner owns; awaiting them is not how the API is used, so the rule is off for
-// this file rather than every call being prefixed with void.
-/* eslint-disable @typescript-eslint/no-floating-promises -- see above */
+/* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
@@ -46,7 +43,7 @@ describe('rooms routes', () => {
     assert.equal(body.number, 101);
     assert.equal(body.beds, 2);
     assert.match(body.id, /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/v);
-    // Serialised as ISO strings, not the Date objects drizzle returns.
+    // ISO strings, not the Date objects drizzle returns.
     assert.equal(typeof body.createdAt, 'string');
     assert.equal(new Date(body.createdAt).toISOString(), body.createdAt);
   });
@@ -105,7 +102,7 @@ describe('rooms routes', () => {
     const body = response.json<RoomResponse>();
     assert.equal(body.beds, 4);
     assert.equal(body.number, 303, 'number should be untouched');
-    // $onUpdate() should have moved updatedAt past createdAt.
+    // $onUpdate() moves updatedAt past createdAt.
     assert.ok(new Date(body.updatedAt) >= new Date(body.createdAt));
   });
 
@@ -153,8 +150,7 @@ describe('rooms routes', () => {
     );
   });
 
-  // The point of returning it: a caller holding page two has no other way to
-  // know whether a page three exists.
+  // A caller on page two cannot otherwise know a page three exists.
   test('the total counts every row, not just the page returned', async () => {
     await createRoom({ number: 1, beds: 1 });
     await createRoom({ number: 2, beds: 1 });
@@ -173,8 +169,8 @@ describe('rooms routes', () => {
     assert.deepEqual(response.json<RoomListResponse>(), { items: [], total: 0 });
   });
 
-  // Enforced by a unique index rather than a read-then-write, so two concurrent
-  // creates cannot both pass a check and then both insert.
+  // A unique index, not a read-then-write: two concurrent creates cannot both
+  // pass a check and then insert.
   test('rejects a duplicate room number with 409, not 500', async () => {
     await createRoom({ number: 101, beds: 2 });
 

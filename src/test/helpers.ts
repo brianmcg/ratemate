@@ -7,12 +7,11 @@ import { createDbClient } from '@api/db/client.js';
 import { rooms, users } from '@api/db/schema/index.js';
 import { env, logger } from '@api/utils/index.js';
 
-// Resolved from this file so it works whether the suite runs from source or a
-// build, the same reasoning as src/db/migrate.ts.
+// Resolved from this file, so source and build both work.
 const migrationsFolder = path.join(import.meta.dirname, '..', 'db', 'migrations');
 
-// CREATE DATABASE has no IF NOT EXISTS, so this checks first. Connects to the
-// maintenance database, since a database cannot be created from inside itself.
+// CREATE DATABASE has no IF NOT EXISTS, and cannot run from inside the
+// database it creates.
 const ensureDatabase = async () => {
   const url = new URL(env.DATABASE_URL);
   const name = url.pathname.slice(1);
@@ -30,8 +29,7 @@ const ensureDatabase = async () => {
     const [existing] = await admin`select 1 from pg_database where datname = ${name}`;
 
     if (!existing) {
-      // An identifier cannot be a bind parameter. The name comes from
-      // DATABASE_URL, which the operator sets, not from a request.
+      // An identifier cannot be a bind parameter. The name is operator-set.
       await admin.unsafe(`create database "${name}"`);
     }
   } finally {
@@ -39,9 +37,8 @@ const ensureDatabase = async () => {
   }
 };
 
-// Idempotent, and called by each suite's before() hook rather than a global
-// setup step, so a single test file can be run on its own. Tests run with
-// --test-concurrency=1 so two files cannot migrate at once.
+// Called per suite so a single file can run alone. --test-concurrency=1 keeps
+// two files from migrating at once.
 export const setupDatabase = async () => {
   await ensureDatabase();
 
@@ -54,18 +51,15 @@ export const setupDatabase = async () => {
   }
 };
 
-// A fresh instance per suite: buildApp opens its own pool and the caller closes
-// it, which is the property the db/redis factories exist to provide.
+// A fresh instance per suite, which is what the db/redis factories provide.
 export const startTestApp = async (): Promise<AppInstance> => {
   await setupDatabase();
   return buildApp();
 };
 
-// The limiter counts in redis, keyed by client address, so its state outlives
-// an app instance and is shared by every suite -- one file's requests would
-// otherwise spend another file's allowance, making failures depend on the
-// order files happen to run in. Cleared with a raw client rather than through
-// RedisClient, which deliberately exposes only what the app itself calls.
+// Limiter state outlives an app instance and is shared by every suite, so one
+// file would spend another's allowance. Uses a raw client because RedisClient
+// exposes only what the app calls.
 const resetRateLimits = async () => {
   const client = createClient({ url: env.REDIS_URL, disableOfflineQueue: true });
   await client.connect();
@@ -81,8 +75,7 @@ const resetRateLimits = async () => {
   }
 };
 
-// Between tests rather than after, so a failing test leaves its rows for
-// inspection but cannot leak them into the next one.
+// Between tests, so a failing test leaves its rows but cannot leak them.
 export const resetState = async (app: AppInstance) => {
   await app.db.delete(rooms);
   await app.db.delete(users);

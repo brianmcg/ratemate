@@ -1,24 +1,19 @@
-// The describe() and test() functions from node:test both return promises the
-// runner owns; awaiting them is not how the API is used, so the rule is off for
-// this file rather than every call being prefixed with void.
-/* eslint-disable @typescript-eslint/no-floating-promises -- see above */
+/* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { checkPostgres, checkRedis } from './health.service.js';
 import type { Database } from '@api/db/index.js';
 import type { RedisClient } from '@api/utils/index.js';
 
-// Stubs rather than real connections: the behaviour under test is a dependency
-// that accepts the work and then never answers, which cannot be provoked from a
-// working server. The live round trip is covered by health.test.ts.
+// A dependency that accepts work and never answers cannot be provoked from a
+// working server. health.test.ts covers the live round trip.
 const neverSettles = async () =>
   new Promise<never>(() => {
     // Deliberately never resolves or rejects.
   });
 
-// Mirrors what postgres.js hands back: a promise carrying cancel(). It has to
-// be returned synchronously, because the caller reads cancel() off the query
-// before awaiting it.
+// Mirrors postgres.js: a promise carrying cancel(). It MUST be returned
+// synchronously, because the caller reads cancel() before awaiting.
 const stubDatabase = (onCancel: () => void) =>
   ({
     // eslint-disable-next-line @typescript-eslint/promise-function-async -- the query object must be returned synchronously, not wrapped in another promise
@@ -28,10 +23,8 @@ const stubDatabase = (onCancel: () => void) =>
 const stubRedis = (ping: () => Promise<void>) => ({ ping }) as unknown as RedisClient;
 
 describe('health service', () => {
-  // The regression this exists for. Racing alone answered on time and let the
-  // query run on, holding its pooled connection through the outage. Awaiting a
-  // cancellable query alone answered only once the cancellation was delivered
-  // -- over the same connection already in trouble. It has to do both.
+  // Regression: racing alone left the query running; awaiting alone waited on
+  // a cancellation crossing the same broken connection.
   test('a postgres check that never answers is cancelled and reports down', async () => {
     let wasCancelled = false;
     const database = stubDatabase(() => {

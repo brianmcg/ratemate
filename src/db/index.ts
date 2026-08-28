@@ -4,16 +4,12 @@ import { createDbClient } from '@api/db/client.js';
 
 export type { Database } from '@api/db/client.js';
 
-// Deliberately does not run migrations. Applying them here means every replica
-// migrates as it boots -- a race when several start together -- and every app
-// instance an integration suite builds re-runs the migrator. `yarn db:migrate`
-// (src/db/migrate.ts) owns that instead, as a step that runs once before the
-// app starts.
+// This plugin MUST NOT run migrations: every replica would migrate as it
+// boots. `yarn db:migrate` owns that as a one-shot step.
 export const dbPlugin = fp(async (fastify: FastifyInstance) => {
   const { client, db } = createDbClient();
 
-  // Thrown, not logged: the caller reports the failure, so logging it here too
-  // would print the same problem twice.
+  // Thrown, not logged: the caller reports it.
   try {
     await client`select 1`;
   } catch (error: unknown) {

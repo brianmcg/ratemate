@@ -2,9 +2,8 @@ import { z } from 'zod';
 
 export const dependencyStatusSchema = z.enum(['up', 'down']);
 
-// Status values: 'ok' is everything reachable, 'degraded' is serving with
-// something non-essential down, 'error' is cannot serve -- take this instance
-// out of rotation.
+// 'degraded' serves with a non-essential dependency down; 'error' cannot
+// serve.
 export const readyResponseSchema = z.object({
   status: z.enum(['ok', 'degraded', 'error']),
   postgres: dependencyStatusSchema,
