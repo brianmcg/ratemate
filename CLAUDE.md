@@ -1,79 +1,145 @@
 # CLAUDE.md
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Fastify + DrizzleORM (Postgres) + Redis API starter. TypeScript, ESM, `@api/*` aliased to `src/*`.
 
-Requires Node `24.19.0` (pinned in `.nvmrc`, and Yarn `1.22.22` (pinned in `package.json`'s `packageManager`, which corepack reads), run `nvm use` before anything else — `yarn install` fails on older Node 24.x because of a transitive `xo` dependency's engine requirement). Run `corepack enable` once per Node version if `yarn` isn't found after switching.
+Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `nvm use` before anything else — `yarn install` fails on older Node 24.x. Run `corepack enable` once per Node version if `yarn` isn't found.
 
-- `yarn install` — install dependencies
-- `cp .env.example .env` — optional in development (every variable has a working default for the docker-compose services), but `.env.example` is the list of what the app reads, and `DATABASE_URL`/`REDIS_URL` are required under `NODE_ENV=production`
-- `docker-compose up -d` — start Postgres (5432) and Redis (6379) locally. Both images are pinned to a major version (`postgres:18`, `redis:8`). Postgres persists to the named `postgres-data` volume, mounted at `/var/lib/postgresql` rather than `/var/lib/postgresql/data` — the 18+ images keep the cluster in a major-versioned subdirectory and refuse to start if the inner data dir is mounted directly. Redis is deliberately left ephemeral (it's a cache here), so `docker compose down` resets it. `docker compose down -v` also drops the Postgres volume
-- `yarn dev` — apply pending migrations, then run the dev server with hot reload (`tsx watch` on `src/index.ts`)
-- `yarn lint` — lint with XO (config in `xo.config.js`, a flat-config array; XO also supports a `package.json` `xo` key, which this repo used until the config moved to its own file)
-- `yarn prettier` — format the whole repo with Prettier (writes)
-- `yarn format:check` — check formatting without writing (`prettier --check`), exits non-zero on an unformatted file. This is the one to run in CI; `yarn prettier` rewrites files and would pass regardless
-- `yarn db:generate` — _generate_ a Drizzle migration from `src/db/schema/` into `src/db/migrations` (`drizzle-kit generate`, config in `drizzle.config.json`). It does not apply anything
-- `yarn db:migrate` — _apply_ pending migrations (`src/db/migrate.ts`). `yarn dev` runs this for you; deployments run it as a step before `yarn start`, using `yarn db:migrate:dist` against the compiled build
-- `yarn typecheck` — type-check without emitting (`tsc --noEmit`); `yarn build` also type-checks, but emits while doing it
-- `yarn build` — type-check and compile to `dist` (`tsc`, then `tsc-alias` to rewrite `@api/*` path aliases, then copy `src/db/migrations` into `dist/db/migrations` — the SQL is a runtime asset `tsc` won't copy, and without it a `dist`-only deployment can't migrate)
-- `yarn start` — run the compiled production server from `dist/index.js`
+## Project map
 
-- `yarn test` — run the suite (Node's built-in runner through `tsx`, no test framework dependency). Requires `docker-compose up -d`; it creates and migrates its own `fastify_drizzle_test` database on first run, so the development database is never touched. Override with `TEST_DATABASE_URL`
-- `yarn test:watch` — the same, re-running on change
+- `src/app.ts` — `buildApp()`: registers plugins, mounts routes under `/v1`. No side effects on import.
+- `src/index.ts` — entry point: signal handlers and `listen()`. The only module with import-time side effects.
+- `src/db/schema/` — Drizzle tables, one per file; `columns.ts` has shared `id()`/`timestamps`; `index.ts` barrels.
+- `src/db/client.ts` — `createDbClient()` factory.
+- `src/db/index.ts` — `dbPlugin`, decorates `fastify.db`/`request.db`.
+- `src/db/migrate.ts`, `src/db/migrations/` — one-shot migration runner and generated SQL.
+- `src/routes/` — route modules + barrel. `routes/health/` is mounted outside `/v1`.
+- `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`; barrelled at `@api/utils`.
+- `src/test/` — `helpers.ts` (`startTestApp`, `resetState`), `types.ts` (response shapes).
+- `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db` and `redis`.
 
-## CI
+## Commands
 
-`.github/workflows/ci.yml` runs on push to `main` and on every pull request: `typecheck`, `lint`, `format:check`, `test`, `build`, in that order — cheapest first, each a separate step so the failing gate is named in the UI rather than buried in one log.
+| Command                | What it does                                                                                                                                                    |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `yarn install`         | Install dependencies                                                                                                                                            |
+| `cp .env.example .env` | Optional in dev (everything defaults to the docker-compose services); `.env.example` is the list of what the app reads                                          |
+| `docker-compose up -d` | Start Postgres (5432) and Redis (6379). Required before `yarn test`                                                                                             |
+| `yarn dev`             | Apply migrations, then dev server with hot reload                                                                                                               |
+| `yarn lint`            | Lint with XO                                                                                                                                                    |
+| `yarn prettier`        | Format the repo (writes)                                                                                                                                        |
+| `yarn format:check`    | Check formatting without writing — **this is the CI one**; `yarn prettier` rewrites and would always pass                                                       |
+| `yarn typecheck`       | `tsc --noEmit`                                                                                                                                                  |
+| `yarn db:generate`     | _Generate_ a migration from `src/db/schema/`. Applies nothing                                                                                                   |
+| `yarn db:migrate`      | _Apply_ pending migrations                                                                                                                                      |
+| `yarn db:migrate:dist` | Same, against the compiled build — deployments run this before `yarn start`                                                                                     |
+| `yarn build`           | Type-check, compile to `dist`, rewrite path aliases, copy migrations in                                                                                         |
+| `yarn start`           | Run the compiled server from `dist/index.js`                                                                                                                    |
+| `yarn test`            | Node's built-in runner via `tsx`. Creates and migrates its own `fastify_drizzle_test` database, so dev data is never touched. Override with `TEST_DATABASE_URL` |
+| `yarn test:watch`      | The same, re-running on change                                                                                                                                  |
 
-Postgres and Redis run as service containers pinned to the same majors as `docker-compose.yml` (`postgres:18`, `redis:8`) with the same credentials as the development defaults in `src/utils/env.ts`, which is what lets `yarn test` run there with no configuration. Both declare health options — without them the job races the containers and fails intermittently on a connection refused that has nothing to do with the change. The suite creates and migrates its own `fastify_drizzle_test` database, so there is no database setup step.
+## When writing imports
 
-Node comes from `.nvmrc` via `node-version-file`, so CI cannot drift from local; `corepack enable` runs before `setup-node` so the Yarn on PATH is the one `packageManager` pins. Install is `--frozen-lockfile`, which fails rather than quietly resolving a different tree when `yarn.lock` is out of step.
+- Every relative import needs an explicit `.js` extension; directory imports MUST name `/index.js` (`./utils/index.js`, not `./utils`). Same for `@api/*` — `@api/utils/index.js`. Omitting it fails to compile with TS2835.
+- Order: relative imports first, then `@api/...` (pinned to the internal group in `xo.config.js`).
+- Import shared utils from `@api/utils`, not deep paths.
 
-Add a gate by adding a script and a step; keep them ordered cheapest-first. Anything added to CI should be runnable locally with the same command.
+## When adding a route or resource
 
-## Testing
+- Follow `src/routes/rooms/` as the template: `rooms.schema.ts` (Zod, passed straight to each route's `schema` option — params and body are typed automatically, no manual generics), `rooms.service.ts` (Drizzle queries), `rooms.routes.ts` (HTTP wiring only), `index.ts` re-exporting the routes.
+- A flat file is fine for something with no schema or DB logic.
+- Re-export from `routes/index.ts` and register in `src/app.ts` with its own prefix.
+- Services take the db instance as a parameter — never import a module-level one.
 
-`src/**/*.test.ts`, run by `node:test` through `tsx` — no Jest or Vitest, and no new dependency. Tests are excluded from the build by `tsconfig.build.json` (which `yarn build` uses); `tsconfig.json` stays inclusive so `yarn typecheck` and the editor still check them.
+## When returning an error
 
-- **Route tests use `app.inject()`**, not a listening server: no port is bound, nothing races another test for one, and no network is involved. This is what `src/app.ts` existing separately from `src/index.ts` buys — importing the app must never start anything.
-- **`src/test/helpers.ts`** owns setup. `startTestApp()` creates the test database if absent (`CREATE DATABASE` has no `IF NOT EXISTS`, so it checks `pg_database` first, connected to the maintenance database), migrates it, and returns a fresh app. Each suite gets its own instance and closes it in `after()`, which is the property the db/redis factories exist to provide.
-- **`resetState(app)`** runs in `beforeEach` and clears both tables _and_ the redis rate-limit keys. The limiter counts in redis keyed by client address, so its state outlives an app instance and is shared by every suite — without clearing it one file spends another file's allowance and failures depend on the order files run in. This was found by mutation testing: breaking the health exemption failed 15 tests across three files instead of 1.
-- **Serialised** (`--test-concurrency=1`): suites migrate the same database in `before()`, and two files doing that at once would race.
-- **`LOG_LEVEL=silent`** in the test script, which is why that variable is in the env schema.
-- Assert against typed shapes from `src/test/types.ts` via `response.json<T>()` — `json()` defaults to `any`, and an untyped read of a field the API stopped returning silently compares `undefined`.
+- Throw `httpError(status, message)`. Do NOT hand-build with `reply.code(...).send(...)` — the shape drifts.
+- 5xx never returns its own message: a driver error's message is the failing SQL, table and column names included. It goes to `request.log.error`; the client gets generic status text. This is deliberately not relaxed in development.
+- Declare `errorResponseSchema` for any error status a route documents.
 
-When adding a test, prefer `inject()` over anything that listens, and check a new suite still passes when run alone (`yarn test` filters with `--test-name-pattern`).
+## When changing the schema or writing a migration
 
-## Architecture
+- A new table is its own file in `src/db/schema/`, re-exported from `schema/index.ts`.
+- `yarn db:generate`, then `yarn db:migrate`. Migrations are generated files — do NOT hand-edit them.
+- Primary keys use the shared `id()` helper (uuid), not `serial` — so IDs aren't enumerable ahead of auth.
+- Spread the shared `timestamps` object. `updatedAt` uses `$onUpdate()`, so it only refreshes on writes issued through Drizzle, not raw SQL.
+- `users.email` is unique via a functional index on `lower(email)`, not a column constraint — any lookup by email MUST compare on `lower(email)` to be case-insensitive and hit that index.
 
-Fastify + DrizzleORM (Postgres) + Redis starter, written in TypeScript with the `@api/*` path alias mapped to `src/*` (declared in `tsconfig.json`, rewritten at build time by `tsc-alias`).
+## When accessing the database or Redis
 
-**Modules**: the package is ESM (`"type": "module"` in `package.json`), and `tsconfig.json` uses `module`/`moduleResolution: "nodenext"`. Every relative import must carry an explicit `.js` extension, and a directory import must name `/index.js` — `from './utils/index.js'`, not `from './utils'`. This looks wrong in a TypeScript file and is not: TypeScript never rewrites a module specifier (what you write is emitted verbatim), and Node's ESM resolver does no extension guessing or directory resolution, so the specifier has to be the path that works at runtime — the compiled filename. TypeScript maps `./env.js` back to `./env.ts` when type-checking. The same applies to `@api/*` imports, since `tsc-alias` only substitutes the prefix: write `@api/utils/index.js`. Omitting an extension fails to compile with TS2835, so this is enforced, not merely convention. Top-level `await` and `import.meta.dirname` are available and preferred over the CommonJS workarounds they replace.
+- Use `request.db` / `request.redis` in routes, `fastify.db` / `fastify.redis` in plugins.
+- Both are per-instance factories, not singletons — a shared singleton leaks across instances that are built and closed independently, which is what integration suites do. Do not reintroduce one.
+- Import the `Database` type rather than writing `typeof db`; there is no module-level `db`.
+- `RedisClient` exposes only what the app uses (`incrementInWindow`/`ping`/`close`). Keys are typed through `RedisPrefixes` — add a namespace when you add the method that writes it.
 
-- **App builder** (`src/app.ts`): `buildApp()` constructs the Fastify instance, registers `dbPlugin`, `redisPlugin`, `rateLimitPlugin`, `@fastify/helmet` and `@fastify/cors`, and mounts route modules under a versioned prefix (`/v1/...`). Routes are added here one `await server.register(routes, { prefix })` call at a time. It deliberately does **not** listen, install signal handlers, or run anything on import — so a test can `const app = await buildApp()`, drive it through `app.inject()` with no port bound and no network, and `app.close()` afterwards. Keep it that way: anything with a side effect belongs in `index.ts`. Registrations are awaited so a plugin that fails to load rejects at the line that registered it rather than surfacing later out of `listen()`; that is also why the repo needs no `@typescript-eslint/no-floating-promises` exemption. The return type is inferred, not annotated `FastifyInstance` — `loggerInstance` parameterises the instance with pino's `Logger` — and `AppInstance` is exported for anything needing to name it.
-- **Entry point** (`src/index.ts`): imports `buildApp()`, installs the `SIGTERM`/`SIGINT` handlers, and listens. This is the only module with import-time side effects. The `SIGTERM`/`SIGINT` handlers call `server.close()` (firing every plugin's `onClose` hook, e.g. closing the DB/Redis connections) before exiting — this is what makes shutdown actually graceful in production (a container orchestrator sends `SIGTERM` before killing a container). It is bounded by `SHUTDOWN_TIMEOUT_MS` (default 10s) with an `unref()`ed timer: `server.close()` waits for in-flight requests and every `onClose` hook, so a request that never completes would otherwise hang the process until the orchestrator SIGKILLs it, losing the graceful shutdown at the moment it matters. On timeout the process logs and exits 1. Verified by holding an incomplete request open: `close()` never resolved and the timer forced the exit on schedule.
-- **Database** (`src/db/`): `schema/` defines Drizzle pg-core tables, one table per file (`schema/users.ts`, `schema/rooms.ts`), with `schema/columns.ts` holding the shared `id()` helper and `timestamps` object and `schema/index.ts` barrel-exporting all of it — this is the single source of truth for the schema, and `drizzle.config.json`'s `schema` field points at `schema/index.ts`. Add a new table as its own file in this directory and re-export it from `schema/index.ts`. `client.ts` exports `createDbClient()`, a **factory** (not a module-level singleton) that opens a fresh `postgres` connection (`drizzle-orm/postgres-js`, not `pg`/`node-postgres`) and builds the `drizzle()` instance — deliberately a factory so each Fastify instance owns its own connection, since a shared singleton would leak across instances built/closed independently (e.g. by an integration test suite). `index.ts` is `dbPlugin`, a `fastify-plugin`-wrapped plugin that calls the factory, decorates `fastify.db` via `fastify.decorate()`, exposes `request.db` via `fastify.decorateRequest('db', { getter() { return this.server.db; } })` (a getter, not an `onRequest` hook, since the connection is constant for that instance's lifetime), and registers an `onClose` hook that closes the connection. `createDbClient`'s `postgres()` client passes an `onnotice` that routes NOTICE output to `logger.debug` — postgres.js otherwise `console.log()`s each one as a raw object, outside pino and outside the log level (`pg` never surfaced these at all). Sent to `debug` rather than dropped: silent at the default level, but visible with the rest of the structured output at `LOG_LEVEL=debug`, since not every notice is the idempotent "already exists" kind — deprecated syntax and transaction anomalies arrive this way too. `dbPlugin` deliberately does **not** run migrations: doing that at boot means every replica migrates as it starts (a race when several come up together) and every app instance an integration suite builds re-runs the migrator. `src/db/migrate.ts` owns applying them instead, as a one-shot step (`yarn db:migrate`) — it resolves the migrations folder from `import.meta.dirname` (ESM has no `__dirname`), not the working directory, so the compiled copy finds `dist/db/migrations`. An integration suite therefore has to migrate its test database itself rather than relying on app boot. Migrations are generated files — don't hand-edit them, regenerate with `yarn db:generate` after changing `schema/`. Every table should spread the shared `timestamps` object — `updatedAt` uses Drizzle's `$onUpdate()`, so it only auto-refreshes on updates issued through Drizzle, not raw SQL. Primary keys use the shared `id()` helper (`uuid` with `defaultRandom()`), not `serial` — chosen deliberately so record IDs aren't sequentially guessable/enumerable ahead of adding auth. `users.email` is unique via a functional index on `lower(email)` (`users_email_lower_unique`) rather than a plain column constraint, so casing variants of one address can't both register whatever code does the writing — any lookup by email must therefore compare on `lower(email)` to be case-insensitive and use that index. Import the `Database` type (re-exported from both `client.ts` and `index.ts`) rather than writing `typeof db` — there's no module-level `db` to reference anymore.
-- **Redis** (`src/utils/redis.ts`): mirrors the database's factory/plugin split in one file — `RedisClient` is an instance-based class (`incrementInWindow`/`ping`/`close`, not static methods) exposing only what the app calls rather than a general Redis facade — the generic `get`/`set`/`incr`/`decr`/`del` wrappers were removed once nothing used them, `createRedisClient()` is the factory that connects a client and wraps it in a `RedisClient`, and `redisPlugin` is the `fastify-plugin`-wrapped plugin that calls the factory, decorates `fastify.redis`/`request.redis` the same way `dbPlugin` does, and closes the connection in its own `onClose` hook. Same rationale as the database: a factory instead of a static singleton so each Fastify instance owns its own connection. `createRedisClient` passes `disableOfflineQueue: true` so commands issued while disconnected reject immediately instead of joining an unbounded queue with no deadline — without it a Redis outage hangs every request that touches Redis, which (because rate limiting fronts every route) means every request. Keys are typed through `RedisKey`/`RedisPrefixes` (`` `${prefix}:${string|number}` | prefix ``), currently just `'ratelimit'` — add a namespace when adding the method that writes it, rather than passing arbitrary strings.
-- **Security headers**: `@fastify/helmet` is registered in `src/app.ts` with its defaults and no configuration. Most of what it sets only matters for browser-rendered HTML, so on JSON responses the active ones are `X-Content-Type-Options: nosniff` and (behind TLS terminated at the app) HSTS. Its `Cross-Origin-Resource-Policy: same-origin` does not conflict with the CORS allowlist — CORP governs no-cors loads, CORS governs `fetch()`. The default `Content-Security-Policy` will block Swagger UI's inline styles/scripts, so configure it if API docs are added.
-- **Rate limiting** (`src/utils/rate-limit.ts`): `rateLimitPlugin` wraps `@fastify/rate-limit` and applies to every route, tuned by `RATE_LIMIT_MAX`/`RATE_LIMIT_WINDOW`. It must be registered _after_ `redisPlugin`, since it reads the client that plugin decorates. The counter is kept in Redis rather than in process memory so replicas share one allowance instead of each granting the full amount; the plugin's own Redis store is unusable here because it calls ioredis' `defineCommand`, which node-redis lacks, so a small store implements `incr`/`child` against `RedisClient.incrementInWindow` (a fixed window: `INCR`, then `PEXPIRE ... NX` so the deadline is set once and does not slide, then `PTTL`). `child()` returns a **new** store keyed with the route's method and URL, not `this`: the plugin calls it only for a route carrying its own `config.rateLimit` object, so routes without an override go on sharing one allowance per client while an override gets a counter of its own. Sharing one key across both is wrong in each direction — unrelated traffic spends the stricter route's allowance, and because `PEXPIRE ... NX` anchors the window, whichever route incremented first fixes the deadline for every other, silently collapsing a 15-minute login window to the global minute. It is configured `skipOnError: true`, so a Redis outage serves traffic unlimited rather than rejecting it — flip that if shedding traffic is preferable to losing the limit. Note that `skipOnError` also means a broken store fails **silently**, which is why `rate-limit.test.ts` asserts a 429 actually happens rather than only that the health probes are exempt.
-- **Request augmentation types** (`src/fastify.d.ts`): augments both `FastifyInstance` and `FastifyRequest` with `db: Database` and `redis: RedisClient`, which is what keeps `fastify.db`/`request.db` (and `redis`) type-safe wherever they're decorated — extend this file if the app gains more shared services.
-- **Errors** (`src/utils/errors.ts`): every error leaves through one `setErrorHandler`, with `setNotFoundHandler` covering unrouted URLs, both installed on the root instance in `src/app.ts` so route plugins inherit them. One shape for all of them — `{ statusCode, error, message, requestId }`, matching the shape Fastify already produced for validation and not-found rather than inventing another. `requestId` is the same value the logs carry as `reqId`, so an error a user quotes can be traced to the line that recorded it. **5xx never returns its own message**: Fastify's default hands the caller `error.message`, which for a driver failure is the failing SQL with table and column names in it — that now goes to `request.log.error` and the client gets a generic status text. This is deliberately not relaxed in development: an environment-dependent response body is one more way for dev and production to disagree, and the detail is a log line away either way. 4xx messages do pass through, since they describe what the caller sent (a validation error naming the offending field is the point of returning one). Raise a deliberate error with `httpError(status, message)` and **throw** it — do not hand-build a body with `reply.code(...).send(...)`, or the shape drifts again. Declare `errorResponseSchema` for any error status a route documents.
-- **Health** (`src/routes/health/`): two endpoints, split by what the caller does with the answer rather than by which component they test. `GET /health/live` returns 200 unconditionally and checks **nothing** — a liveness failure tells an orchestrator to kill and restart the container, and a restart cures nothing that is wrong with a database, so making it depend on one turns a recoverable outage into every replica cycling at once. `GET /health/ready` answers whether this instance should receive traffic, checking Postgres and Redis concurrently with a 2s bound (a probe blocked on a dead dependency would otherwise sit in `server.close()`'s shutdown budget). The two are **not** weighted equally, matching how the app already treats them: the rate limiter runs `skipOnError`, so Redis being down degrades a feature rather than stopping the app serving — it reports `status: "degraded"` on a **200**, because failing readiness would pull out an instance that still works. Postgres is load-bearing and alone decides the status code: `status: "error"` on a **503**. Both routes set `config: { rateLimit: false }` — probes come from a few sources at a fixed interval and would otherwise share the per-IP allowance with real traffic, and a throttled probe returns 429, which reads as unhealthy. Mounted at `/health`, outside the `/v1` prefix: operational surface, not API surface, so a prober's URL does not change when the API gains a `/v2`. Add a new dependency check in `health.service.ts` and decide deliberately whether it is essential (fails readiness) or not (degrades only).
-- **Routes** (`src/routes/`): each module exports an async Fastify plugin function (`FastifyPluginAsync`/`FastifyPluginAsyncZod`, e.g. `async (fastify) => {...}`, no `done()` callback); `routes/index.ts` re-exports all of them (barrel), and `src/app.ts` registers each with its own URL prefix. A resource with real CRUD/DB logic gets its own folder, with each file named `<resource>.<kind>.ts` so they're easy to find/fuzzy-search in an editor: `rooms/rooms.schema.ts` (Zod schemas + inferred types, passed straight into each route's `schema` option via `fastify-type-provider-zod`, wired up in `src/app.ts` with `setValidatorCompiler`/`setSerializerCompiler` — `request.params`/`request.body` are typed automatically, no manual generics needed), `rooms/rooms.service.ts` (Drizzle queries, taking the db instance as a parameter rather than importing the singleton, so it stays request-scoped like everywhere else), `rooms/rooms.routes.ts` (HTTP wiring only, calling the service) — with `rooms/index.ts` re-exporting `rooms.routes.ts` (kept as plain `index.ts`, so directory-import resolution keeps `export * from './rooms/index.js'` working in the top-level barrel unchanged). Follow `rooms/` as the template for a new resource; a single flat file is fine for something with no schema or DB logic.
-- **Env** (`src/utils/env.ts`): all runtime config is validated/defaulted through a single Zod schema (`DATABASE_URL`, `REDIS_URL`, `PORT`, `HOST`, `LOG_LEVEL`, `SHUTDOWN_TIMEOUT_MS`, `RATE_LIMIT_MAX`/`RATE_LIMIT_WINDOW`, `CORS_ORIGINS` — a comma-separated allowlist of origins allowed to send credentialed cross-origin requests, parsed into a string array and passed straight to `@fastify/cors` — and `TRUST_PROXY`, which becomes Fastify's `trustProxy` and decides which proxies may set `X-Forwarded-For`: `'false'` (the default) to trust none, `'true'` to trust any, or a comma-separated list of addresses/subnets. Leave it false unless a proxy you control always fronts the app — a blanket `true` lets any client choose its own apparent IP, which is the identity both the logs and the rate limiter key on) and exported as the parsed `env` object — read config through `env`, not `process.env`, elsewhere in the app. Connection strings default to the local docker-compose services in development but are required under `NODE_ENV=production`, so a missing or misspelled variable fails at boot instead of quietly falling back to localhost. Keep `.env.example` in step when adding a variable.
-- **Logging** (`src/utils/logger.ts`): a single Pino instance, handed to Fastify as `loggerInstance` (not `logger: true`) so the standalone migration script — which runs outside Fastify and has no `fastify.log` — writes through the same configuration. Inside the app prefer the nearest handle: `request.log` in a route (its lines carry the `reqId`, so they correlate with Fastify's automatic `incoming request`/`request completed` pair and its `responseTime`), `fastify.log` in a plugin, and the exported `logger` only outside the Fastify lifecycle. Pino takes structured data as the _first_ argument — `logger.error({ err }, 'message')`, not string interpolation — and `err` is serialized specially, so pass the error rather than `String(error)`. Level comes from `LOG_LEVEL`. Production emits NDJSON on stdout for a collector to parse; development routes through `pino-pretty` (a devDependency, so the transport is only configured when `NODE_ENV !== 'production'`).
-- **Exiting after a log**: `pino-pretty` runs as a worker thread, and `logger.flush(cb)` does **not** invoke its callback in that setup — an exit code set only inside that callback is silently lost and a failed boot reports success. Set `process.exitCode` first, then exit. `src/db/migrate.ts` needs no `process.exit()` at all: its connection is closed by then, so setting `process.exitCode` and letting the process end lets the transport drain.
-- **Barrel exports**: `src/utils/index.ts` re-exports `env`, `logger` (the Pino instance), the error surface (`errorHandler`, `notFoundHandler`, `httpError`, `errorResponseSchema`), `rateLimitPlugin`, `redisPlugin`, and `RedisClient`/`RedisPrefixes` — import shared utils via `@api/utils` rather than deep paths.
+## When registering a plugin or changing startup and shutdown
 
-## Writing
+- `src/app.ts` MUST NOT listen, install signal handlers, or run anything on import — that is what lets tests drive it through `inject()`. Side effects belong in `src/index.ts`.
+- Register `rateLimitPlugin` _after_ `redisPlugin`; it reads the client that plugin decorates.
+- Await every `register()` so a failing plugin rejects at its own line rather than out of `listen()`.
+- Shutdown is bounded by `SHUTDOWN_TIMEOUT_MS` (default 10s) with an `unref()`ed timer: `server.close()` waits on in-flight requests and every `onClose` hook, so one hung request would otherwise hold the process until SIGKILL.
+- Adding a shared service means extending `src/fastify.d.ts` too.
+
+## When writing tests
+
+- Route tests use `app.inject()`. The suite MUST NOT bind a port.
+- `startTestApp()` from `src/test/helpers.ts` creates the test database if absent, migrates it, and returns a fresh app. Close it in `after()`.
+- `resetState(app)` in `beforeEach` clears tables **and** the Redis rate-limit keys. The limiter's state outlives an app instance and is shared by every suite — without clearing it one file spends another's allowance and failures depend on file order.
+- The suite is serialised (`--test-concurrency=1`) because suites migrate the same database in `before()`.
+- Assert against typed shapes from `src/test/types.ts` via `response.json<T>()` — `json()` defaults to `any`, so an untyped read of a dropped field silently compares `undefined`.
+- `tsconfig.build.json` excludes tests from `dist`. `tsconfig.json` stays inclusive, so `yarn typecheck` and the editor still check them.
+- Check a new suite still passes when run alone (`--test-name-pattern`).
+
+## When adding or reading configuration
+
+- Read config through the exported `env` object, never `process.env`.
+- A new variable goes in the Zod schema in `src/utils/env.ts` _and_ in `.env.example`.
+- `DATABASE_URL`/`REDIS_URL` are required under `NODE_ENV=production`, so a typo fails at boot instead of falling back to localhost.
+- `CORS_ORIGINS` is a comma-separated allowlist of origins allowed to send credentialed cross-origin requests.
+- `TRUST_PROXY` defaults to `'false'`. Leave it unless a proxy you control always fronts the app — a blanket `'true'` lets any client choose its own apparent IP, which is the identity both the logs and the rate limiter key on.
+
+## When adding logging or exiting the process
+
+- Prefer the nearest handle: `request.log` in a route (carries `reqId`), `fastify.log` in a plugin, the exported `logger` only outside the Fastify lifecycle.
+- Pino takes structured data _first_: `logger.error({ err }, 'message')`, not string interpolation. Pass the error itself, not `String(error)` — `err` is serialized specially.
+- `LOG_LEVEL` sets the level. Production emits NDJSON on stdout; development routes through `pino-pretty`, a devDependency that MUST NOT be reachable in a production build.
+- Set `process.exitCode` before exiting. Under `pino-pretty` (a worker thread) `logger.flush(cb)` never invokes its callback, so an exit code set only inside it is silently lost and a failed boot reports success.
+
+## When changing rate limiting
+
+- The counter lives in Redis so replicas share one allowance. The plugin's own Redis store is unusable here (it calls ioredis' `defineCommand`, which node-redis lacks), hence the small store in `src/utils/rate-limit.ts`.
+- `child()` MUST return a **new** store keyed by method and URL, never `this`. Sharing one key is wrong both ways: unrelated traffic spends the stricter route's allowance, and because the window is anchored with `PEXPIRE ... NX`, whichever route incremented first fixes the deadline for all — silently collapsing a 15-minute login window to the global minute.
+- `skipOnError: true` means a Redis outage serves traffic unlimited, and a broken store fails **silently** — so tests MUST assert a real 429, not just that probes are exempt.
+- Set `config: { rateLimit: false }` on probe routes; a throttled probe returns 429, which reads as unhealthy.
+
+## When adding a health check
+
+- `/health/live` returns 200 and checks **nothing**. A liveness failure tells the orchestrator to restart the container, and a restart cures nothing wrong with a database — making it depend on one turns a recoverable outage into every replica cycling at once.
+- `/health/ready` checks dependencies concurrently with a 2s bound.
+- Add new checks in `health.service.ts` and decide deliberately: essential (fails readiness — `status: "error"`, 503, as Postgres does) or not (`status: "degraded"` on a **200**, as Redis does, since the rate limiter runs `skipOnError` and the instance still works).
+
+## When adding API docs or changing security headers
+
+- `@fastify/helmet` runs with defaults. On JSON responses the live ones are `X-Content-Type-Options: nosniff` and HSTS.
+- Its default CSP will block Swagger UI's inline styles and scripts — configure CSP if you add API docs.
+- `Cross-Origin-Resource-Policy: same-origin` does not conflict with the CORS allowlist: CORP governs no-cors loads, CORS governs `fetch()`.
+
+## When modifying CI or the docker-compose services
+
+- `.github/workflows/ci.yml` runs `typecheck`, `lint`, `format:check`, `test`, `build` — cheapest first, each its own step so the failing gate is named in the UI.
+- A new gate is a script _plus_ a step, and MUST be runnable locally with the same command.
+- Service containers MUST stay pinned to the same majors as `docker-compose.yml` (`postgres:18`, `redis:8`) and MUST declare health options — without them the job races the containers and fails on a spurious connection refused.
+- Postgres persists to a volume mounted at `/var/lib/postgresql`, **not** `/var/lib/postgresql/data`: the 18+ images keep the cluster in a major-versioned subdirectory and refuse to start if the inner data dir is mounted directly.
+
+## When editing lint or formatter config
+
+- Linting is XO, not ESLint directly; overrides live in `xo.config.js`. XO 4's stylistic rules are under `@stylistic/*`, not `@typescript-eslint/*`.
+- `@api/*` is pinned to the internal import group via `settings["import-x/internal-regex"]`. Without it the group depends on whether the alias resolved, so the CLI and the editor disagree about ordering on the same file.
+- `.prettierrc` matches XO's formatting rules. Prettier is the explicit `editor.defaultFormatter` because the XO extension also formats, and two formatters fight.
+
+## When writing commits, comments, or docs
 
 - Sentences MUST be short.
 - Obligations MUST use RFC 2119 keywords: MUST, SHOULD, MAY.
 - Commit subjects MUST be imperative. A body MUST carry only a fact the diff cannot show; otherwise omit it.
 - Comments MUST clarify code that is otherwise unclear. Comments MUST NOT narrate.
-
-## Conventions
-
-- Linting is XO, not ESLint directly (`yarn lint` runs `xo`); repo-specific rule overrides are in `xo.config.js` (single quotes, 2-space indent, always-spaced object braces, always-parenthesized arrow args). XO 4's stylistic rules (quotes/indent/curly-spacing/arrow-parens) live under the `@stylistic/*` namespace, not `@typescript-eslint/*`.
-- Import order is `import-x/order`. `@api/*` is pinned to the _internal_ group by `settings["import-x/internal-regex"]` in `xo.config.js`, which puts it **after** relative imports — write `./thing.js` first, then `@api/...`. Without that setting the group depends on whether the path alias resolved: the CLI resolves it through `eslint-import-resolver-typescript` and sorts it last, while an editor that does not resolve it sees a bare `@api/...` specifier, calls it an external package, and demands the opposite order. That is why `yarn lint` once passed while the editor reported `import-x/order` on the same file. The regex settles the classification without depending on resolution.
-- Prettier config (`.prettierrc`) matches XO's formatting rules (single quotes, semicolons, trailing commas, 100 print width) — run `yarn prettier` rather than hand-formatting.
-- `.vscode/settings.json` turns on format-on-save with the Prettier extension (`esbenp.prettier-vscode`, recommended in `.vscode/extensions.json` alongside the XO one). The extension uses the workspace's own Prettier and `.prettierrc`, so saving a file produces exactly what `yarn format:check` expects, and `.prettierignore` still keeps it off `src/db/migrations`. Prettier is set as the explicit `editor.defaultFormatter` because the XO extension can format too, and two formatters on the same file fight.
+- Comments MUST begin with a capital letter; XO's `capitalized-comments` rejects otherwise.
