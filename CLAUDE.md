@@ -12,6 +12,7 @@ Requires Node `24.19.0` (pinned in `.nvmrc`, run `nvm use` before anything else 
 - `yarn prettier` — format the whole repo with Prettier
 - `yarn db:generate` — _generate_ a Drizzle migration from `src/db/schema/` into `src/db/migrations` (`drizzle-kit generate`, config in `drizzle.config.json`). It does not apply anything
 - `yarn db:migrate` — _apply_ pending migrations (`src/db/migrate.ts`). `yarn dev` runs this for you; deployments run it as a step before `yarn start`, using `yarn db:migrate:dist` against the compiled build
+- `yarn typecheck` — type-check without emitting (`tsc --noEmit`); `yarn build` also type-checks, but emits while doing it
 - `yarn build` — type-check and compile to `dist` (`tsc`, then `tsc-alias` to rewrite `@api/*` path aliases, then copy `src/db/migrations` into `dist/db/migrations` — the SQL is a runtime asset `tsc` won't copy, and without it a `dist`-only deployment can't migrate)
 - `yarn start` — run the compiled production server from `dist/index.js`
 
