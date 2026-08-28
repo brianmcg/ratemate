@@ -1,14 +1,17 @@
 import type { FastifyPluginAsync } from 'fastify';
 
 export const testRoutes: FastifyPluginAsync = async (fastify) => {
-  fastify.get('/', async (request, response) => {
-    const visits = Number((await request.redis.get('visits')) ?? 0);
+  // Returned rather than sent through the reply: in an async handler the two
+  // styles do not mix, and every other route here returns its payload.
+  fastify.get('/', async (request) => {
+    // One INCR, not a get followed by an incr -- reading and incrementing
+    // separately lets two concurrent requests both read the same count and
+    // report it twice. The reply therefore counts this visit.
+    const visits = await request.redis.incr('visits');
 
-    await request.redis.incr('visits');
-
-    response.send({
+    return {
       hello: 'world',
       visits,
-    });
+    };
   });
 };

@@ -29,12 +29,20 @@ class RedisClient {
     await this.client.set(key, value, options);
   }
 
-  async incr(key: RedisKey) {
-    await this.client.incr(key);
+  /**
+   Increments the value for the given key and returns the new value. Returning
+   it lets a caller read and increment in one atomic step, rather than issuing a
+   separate get that another request can interleave with.
+   @param key Key of the counter
+   @example
+   const visits = await redisClient.incr("visits");
+   */
+  async incr(key: RedisKey): Promise<number> {
+    return this.client.incr(key);
   }
 
-  async decr(key: RedisKey) {
-    await this.client.decr(key);
+  async decr(key: RedisKey): Promise<number> {
+    return this.client.decr(key);
   }
 
   /**
