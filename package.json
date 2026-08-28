@@ -47,7 +47,6 @@
   },
   "xo": {
     "rules": {
-      "import/extensions": "off",
       "@stylistic/quotes": [
         "error",
         "single"
