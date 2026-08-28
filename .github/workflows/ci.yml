@@ -1,0 +1,99 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Read-only: nothing here publishes, comments or pushes.
+permissions:
+  contents: read
+
+# A newer push to the same branch makes an in-flight run obsolete. main is
+# excluded from cancellation so its history of results stays complete.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # The same images docker-compose.yml runs locally, pinned to the same major
+    # versions, so a failure here is reproducible with `docker compose up -d`.
+    # Credentials match the development defaults in src/utils/env.ts, which is
+    # what lets `yarn test` run with no configuration.
+    #
+    # The health options matter: without them the job races the containers and
+    # fails intermittently on a connection refused that has nothing to do with
+    # the change being tested.
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: password
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U user -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+      redis:
+        image: redis:8
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    steps:
+      - uses: actions/checkout@v4
+
+      # Before setup-node, so the yarn on PATH is the one packageManager pins.
+      - name: Enable corepack
+        run: corepack enable
+
+      # node-version-file rather than a literal: .nvmrc is the single source of
+      # truth, so CI cannot drift from what developers run locally.
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+
+      # --frozen-lockfile fails rather than silently resolving a different tree
+      # when yarn.lock is out of step with package.json.
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      # Ordered cheapest first, so an obvious failure reports in seconds rather
+      # than after the suite has run. Each is a separate step so the failing
+      # gate is named in the UI instead of buried in one log.
+      - name: Typecheck
+        run: yarn typecheck
+
+      - name: Lint
+        run: yarn lint
+
+      # prettier --check, not --write: the writing script would rewrite files
+      # inside this container and pass regardless.
+      - name: Check formatting
+        run: yarn format:check
+
+      # Creates and migrates its own fastify_drizzle_test database against the
+      # postgres service above; no setup step needed here.
+      - name: Test
+        run: yarn test
+
+      # Last because it is the slowest and the least likely to fail alone --
+      # but it does typecheck against tsconfig.build.json, which excludes the
+      # tests, so it can still catch what `yarn typecheck` does not.
+      - name: Build
+        run: yarn build
