@@ -1,6 +1,6 @@
 import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
-import { env } from '@api/utils/index.js';
+import { env, logger } from '@api/utils/index.js';
 import * as schema from '@api/db/schema/index.js';
 
 export type Database = PostgresJsDatabase<typeof schema>;
@@ -11,8 +11,20 @@ export type Database = PostgresJsDatabase<typeof schema>;
 // and close their own app, as an integration test suite would.
 export const createDbClient = () => {
   const client = postgres(env.DATABASE_URL, {
-    // eslint-disable-next-line @typescript-eslint/no-empty-function -- suppresses postgres.js's default console-logged NOTICE output (e.g. idempotent "already exists" notices on every boot)
-    onnotice() {},
+    // Postgres sends NOTICE for things that are not errors -- most often the
+    // idempotent "relation already exists, skipping" a migration emits on
+    // every boot. Without a handler postgres.js console.log()s each one as a
+    // raw object, outside pino and outside the log level, which is why this
+    // was previously an empty function that dropped them.
+    //
+    // Routed to debug instead: silent at the default level, but visible with
+    // the rest of the structured output at LOG_LEVEL=debug. Not all notices
+    // are noise -- deprecated syntax, truncated identifiers and transaction
+    // anomalies arrive this way too, and discarding them meant they could not
+    // be seen even when deliberately debugging.
+    onnotice(notice) {
+      logger.debug({ notice }, 'postgres notice');
+    },
   });
 
   const db = drizzle(client, {
