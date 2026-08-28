@@ -1,17 +1,27 @@
 import clc from 'cli-color';
 
-class Logger {
-  public static info(prefix: string, message: string) {
-    console.log(`[${clc.cyan(prefix)}] ${message}`);
-  }
+type Colour = (text: string) => string;
 
-  public static error(prefix: string, message: string) {
-    console.error(`[${clc.red(prefix)}] ${message}`);
-  }
+const format = (colour: Colour, prefix: string, message: string) =>
+  `[${colour(prefix)}] ${message}`;
 
-  public static success(prefix: string, message: string) {
-    console.log(`[${clc.green(prefix)}] ${message}`);
-  }
-}
+// An object rather than a class with only static methods: there is nothing to
+// instantiate and no state to carry, and a module is already a namespace.
+// Lowercase because it is now a value rather than a type -- PascalCase was
+// right for the class and is not for this.
+export const logger = {
+  info(prefix: string, message: string) {
+    console.log(format(clc.cyan, prefix, message));
+  },
 
-export { Logger };
+  // Errors go to stderr, not stdout: anything separating the two streams -- a
+  // shell redirect, a container runtime, a log collector filtering by stream
+  // -- needs them on the error stream to tell them from normal output.
+  error(prefix: string, message: string) {
+    console.error(format(clc.red, prefix, message));
+  },
+
+  success(prefix: string, message: string) {
+    console.log(format(clc.green, prefix, message));
+  },
+};

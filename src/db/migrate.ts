@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
-import { Logger } from '@api/utils';
+import { logger } from '@api/utils';
 import { createDbClient } from '@api/db/client';
 
 // Resolved from this file rather than the working directory, so the compiled
@@ -15,7 +15,7 @@ const run = async () => {
 
   try {
     await migrate(db, { migrationsFolder });
-    Logger.info('MIGRATE', 'Applied pending migrations');
+    logger.info('MIGRATE', 'Applied pending migrations');
   } finally {
     await client.end();
   }
@@ -23,7 +23,7 @@ const run = async () => {
 
 // eslint-disable-next-line unicorn/prefer-top-level-await -- this runs under CommonJS, which has no top-level await
 run().catch((error: unknown) => {
-  Logger.error('MIGRATE', `Failed to apply migrations: ${String(error)}`);
+  logger.error('MIGRATE', `Failed to apply migrations: ${String(error)}`);
   // eslint-disable-next-line unicorn/no-process-exit -- a migration runner is a one-shot script; a non-zero exit is how a deploy step reports failure
   process.exit(1);
 });

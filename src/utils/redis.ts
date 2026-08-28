@@ -3,7 +3,7 @@ import fp from 'fastify-plugin';
 import * as redis from 'redis';
 import type { RedisClientType } from 'redis';
 import { env } from './env';
-import { Logger } from './logger';
+import { logger } from './logger';
 
 type RedisPrefixes = 'session' | 'visits' | 'ratelimit';
 type RedisKey = `${RedisPrefixes}:${string | number}` | RedisPrefixes;
@@ -125,11 +125,11 @@ const createRedisClient = async () => {
   // uncaught exception and take the whole process down, so this only logs; a
   // failed initial connection is surfaced by the connect() below rejecting.
   client.on('error', (error: unknown) => {
-    Logger.error('REDIS', `Connection error: ${String(error)}`);
+    logger.error('REDIS', `Connection error: ${String(error)}`);
   });
 
   client.on('connect', () => {
-    Logger.info('REDIS', 'Connected');
+    logger.info('REDIS', 'Connected');
   });
 
   await client.connect();
@@ -150,7 +150,7 @@ const redisPlugin = fp(async (fastify: FastifyInstance) => {
 
   fastify.addHook('onClose', async () => {
     await redisClient.close();
-    Logger.info('SHUTDOWN', 'Closed redis connection');
+    logger.info('SHUTDOWN', 'Closed redis connection');
   });
 });
 
