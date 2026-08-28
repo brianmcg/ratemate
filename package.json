@@ -48,30 +48,5 @@
     "postgres": "^3.4.9",
     "redis": "^6.2.1",
     "zod": "^4.4.3"
-  },
-  "xo": {
-    "settings": {
-      "import-x/internal-regex": "^@api/"
-    },
-    "rules": {
-      "@stylistic/quotes": [
-        "error",
-        "single"
-      ],
-      "@stylistic/indent": [
-        "error",
-        2
-      ],
-      "@stylistic/object-curly-spacing": [
-        "error",
-        "always"
-      ],
-      "@stylistic/object-curly-newline": "off",
-      "n/prefer-global/process": "off",
-      "@stylistic/arrow-parens": [
-        "error",
-        "always"
-      ]
-    }
   }
 }
