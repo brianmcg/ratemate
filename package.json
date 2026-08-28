@@ -50,6 +50,9 @@
     "zod": "^4.4.3"
   },
   "xo": {
+    "settings": {
+      "import-x/internal-regex": "^@api/"
+    },
     "rules": {
       "@stylistic/quotes": [
         "error",
