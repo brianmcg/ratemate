@@ -1,6 +1,19 @@
 {
   "compilerOptions": {
-    "module": "CommonJS",
+    // nodenext rather than a bare "CommonJS": it is the resolver that reads a
+    // package's "exports" field, which modern dependencies (zod, redis) use to
+    // declare their entry points and types. The legacy node10 resolver ignores
+    // it and finds them only by lucky filesystem layout. Emit stays CommonJS,
+    // since package.json has no "type": "module".
+    //
+    // nodenext over node16 because it models the Node actually in use (24.x,
+    // pinned in .nvmrc) rather than Node 16: it allows requiring an ESM-only
+    // dependency, which this runtime supports and node16 rejects outright. The
+    // one gap is that require() of an ESM module with top-level await fails at
+    // runtime (ERR_REQUIRE_ASYNC_MODULE) and no type check catches it -- reach
+    // for a dynamic import() if a dependency ever trips that.
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
     "target": "ESNext",
     "strict": true,
     "useUnknownInCatchVariables": true,
@@ -14,6 +27,10 @@
     "exactOptionalPropertyTypes": true,
     "noImplicitReturns": true,
     "noUncheckedIndexedAccess": true,
+    // tsx/esbuild transpiles each file alone, without whole-program type
+    // information. This rejects the constructs that compile differently under
+    // a per-file transform, so dev and build cannot diverge.
+    "isolatedModules": true,
     "paths": {
       "@api/*": ["./src/*"]
     },
