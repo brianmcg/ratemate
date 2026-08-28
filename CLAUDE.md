@@ -16,7 +16,21 @@ Requires Node `24.19.0` (pinned in `.nvmrc`, run `nvm use` before anything else 
 - `yarn build` — type-check and compile to `dist` (`tsc`, then `tsc-alias` to rewrite `@api/*` path aliases, then copy `src/db/migrations` into `dist/db/migrations` — the SQL is a runtime asset `tsc` won't copy, and without it a `dist`-only deployment can't migrate)
 - `yarn start` — run the compiled production server from `dist/index.js`
 
-There is no test suite/runner configured in this repo.
+- `yarn test` — run the suite (Node's built-in runner through `tsx`, no test framework dependency). Requires `docker-compose up -d`; it creates and migrates its own `fastify_drizzle_test` database on first run, so the development database is never touched. Override with `TEST_DATABASE_URL`
+- `yarn test:watch` — the same, re-running on change
+
+## Testing
+
+`src/**/*.test.ts`, run by `node:test` through `tsx` — no Jest or Vitest, and no new dependency. Tests are excluded from the build by `tsconfig.build.json` (which `yarn build` uses); `tsconfig.json` stays inclusive so `yarn typecheck` and the editor still check them.
+
+- **Route tests use `app.inject()`**, not a listening server: no port is bound, nothing races another test for one, and no network is involved. This is what `src/app.ts` existing separately from `src/index.ts` buys — importing the app must never start anything.
+- **`src/test/helpers.ts`** owns setup. `startTestApp()` creates the test database if absent (`CREATE DATABASE` has no `IF NOT EXISTS`, so it checks `pg_database` first, connected to the maintenance database), migrates it, and returns a fresh app. Each suite gets its own instance and closes it in `after()`, which is the property the db/redis factories exist to provide.
+- **`resetState(app)`** runs in `beforeEach` and clears both tables _and_ the redis rate-limit keys. The limiter counts in redis keyed by client address, so its state outlives an app instance and is shared by every suite — without clearing it one file spends another file's allowance and failures depend on the order files run in. This was found by mutation testing: breaking the health exemption failed 15 tests across three files instead of 1.
+- **Serialised** (`--test-concurrency=1`): suites migrate the same database in `before()`, and two files doing that at once would race.
+- **`LOG_LEVEL=silent`** in the test script, which is why that variable is in the env schema.
+- Assert against typed shapes from `src/test/types.ts` via `response.json<T>()` — `json()` defaults to `any`, and an untyped read of a field the API stopped returning silently compares `undefined`.
+
+When adding a test, prefer `inject()` over anything that listens, and check a new suite still passes when run alone (`yarn test` filters with `--test-name-pattern`).
 
 ## Architecture
 

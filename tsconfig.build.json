@@ -1,0 +1,7 @@
+{
+  // The build's view of the project: everything tsconfig.json covers, minus
+  // the tests and their helpers. tsconfig.json itself stays inclusive so the
+  // editor and `yarn typecheck` still check test files.
+  "extends": "./tsconfig.json",
+  "exclude": ["node_modules", "./dist/**/*", "**/*.test.ts", "src/test/**"]
+}
