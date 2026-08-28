@@ -64,6 +64,13 @@ Fastify + DrizzleORM (Postgres) + Redis starter, written in TypeScript with the 
 - **Exiting after a log**: `pino-pretty` runs as a worker thread, and `logger.flush(cb)` does **not** invoke its callback in that setup — an exit code set only inside that callback is silently lost and a failed boot reports success. Set `process.exitCode` first, then exit. `src/db/migrate.ts` needs no `process.exit()` at all: its connection is closed by then, so setting `process.exitCode` and letting the process end lets the transport drain.
 - **Barrel exports**: `src/utils/index.ts` re-exports `env`, `logger` (the Pino instance), the error surface (`errorHandler`, `notFoundHandler`, `httpError`, `errorResponseSchema`), `rateLimitPlugin`, `redisPlugin`, and `RedisClient`/`RedisPrefixes` — import shared utils via `@api/utils` rather than deep paths.
 
+## Writing
+
+- Sentences MUST be short.
+- Obligations MUST use RFC 2119 keywords: MUST, SHOULD, MAY.
+- Commit subjects MUST be imperative. A body MUST carry only a fact the diff cannot show; otherwise omit it.
+- Comments MUST clarify code that is otherwise unclear. Comments MUST NOT narrate.
+
 ## Conventions
 
 - Linting is XO, not ESLint directly (`yarn lint` runs `xo`); repo-specific rule overrides are in `xo.config.js` (single quotes, 2-space indent, always-spaced object braces, always-parenthesized arrow args). XO 4's stylistic rules (quotes/indent/curly-spacing/arrow-parens) live under the `@stylistic/*` namespace, not `@typescript-eslint/*`.
