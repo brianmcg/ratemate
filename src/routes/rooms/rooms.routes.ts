@@ -2,13 +2,13 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
   idParametersSchema,
-  notFoundResponseSchema,
   roomBodySchema,
   roomListQuerySchema,
   roomResponseSchema,
   roomUpdateBodySchema,
 } from './rooms.schema.js';
 import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service.js';
+import { errorResponseSchema, httpError } from '@api/utils/index.js';
 import type { Room } from '@api/db/schema/index.js';
 
 // Drizzle hands timestamps back as Date objects, but the wire carries ISO
@@ -41,14 +41,14 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
     {
       schema: {
         params: idParametersSchema,
-        response: { 200: roomResponseSchema, 404: notFoundResponseSchema },
+        response: { 200: roomResponseSchema, 404: errorResponseSchema },
       },
     },
-    async (request, reply) => {
+    async (request) => {
       const room = await findRoomById(request.db, request.params.id);
 
       if (!room) {
-        return reply.code(404).send({ error: 'Room not found' });
+        throw httpError(404, 'Room not found');
       }
 
       return toRoomResponse(room);
@@ -71,14 +71,14 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
       schema: {
         params: idParametersSchema,
         body: roomUpdateBodySchema,
-        response: { 200: roomResponseSchema, 404: notFoundResponseSchema },
+        response: { 200: roomResponseSchema, 404: errorResponseSchema },
       },
     },
-    async (request, reply) => {
+    async (request) => {
       const room = await updateRoom(request.db, request.params.id, request.body);
 
       if (!room) {
-        return reply.code(404).send({ error: 'Room not found' });
+        throw httpError(404, 'Room not found');
       }
 
       return toRoomResponse(room);
@@ -90,14 +90,14 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
     {
       schema: {
         params: idParametersSchema,
-        response: { 204: z.void(), 404: notFoundResponseSchema },
+        response: { 204: z.void(), 404: errorResponseSchema },
       },
     },
     async (request, reply) => {
       const room = await deleteRoom(request.db, request.params.id);
 
       if (!room) {
-        return reply.code(404).send({ error: 'Room not found' });
+        throw httpError(404, 'Room not found');
       }
 
       return reply.code(204).send();

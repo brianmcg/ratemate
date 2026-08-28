@@ -30,10 +30,6 @@ export const roomResponseSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 
-export const notFoundResponseSchema = z.object({
-  error: z.string(),
-});
-
 export type RoomListQuery = z.infer<typeof roomListQuerySchema>;
 export type RoomBody = z.infer<typeof roomBodySchema>;
 export type RoomUpdateBody = z.infer<typeof roomUpdateBodySchema>;

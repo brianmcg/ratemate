@@ -2,7 +2,14 @@ import fastify from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { dbPlugin } from '@api/db/index.js';
 import { healthRoutes, roomRoutes } from '@api/routes/index.js';
-import { env, logger, rateLimitPlugin, redisPlugin } from '@api/utils/index.js';
+import {
+  env,
+  errorHandler,
+  logger,
+  notFoundHandler,
+  rateLimitPlugin,
+  redisPlugin,
+} from '@api/utils/index.js';
 
 const API_VERSION = 'v1';
 
@@ -34,6 +41,12 @@ export const buildApp = async () => {
 
   server.setValidatorCompiler(validatorCompiler);
   server.setSerializerCompiler(serializerCompiler);
+
+  // Every error leaves through here, so the API has one error shape rather
+  // than one per source. Set on the root instance, so route plugins inherit
+  // both without opting in.
+  server.setErrorHandler(errorHandler);
+  server.setNotFoundHandler(notFoundHandler);
 
   await server.register(dbPlugin);
   await server.register(redisPlugin);
