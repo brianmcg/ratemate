@@ -20,6 +20,16 @@ Requires Node `24.19.0` (pinned in `.nvmrc`, and Yarn `1.22.22` (pinned in `pack
 - `yarn test` — run the suite (Node's built-in runner through `tsx`, no test framework dependency). Requires `docker-compose up -d`; it creates and migrates its own `fastify_drizzle_test` database on first run, so the development database is never touched. Override with `TEST_DATABASE_URL`
 - `yarn test:watch` — the same, re-running on change
 
+## CI
+
+`.github/workflows/ci.yml` runs on push to `main` and on every pull request: `typecheck`, `lint`, `format:check`, `test`, `build`, in that order — cheapest first, each a separate step so the failing gate is named in the UI rather than buried in one log.
+
+Postgres and Redis run as service containers pinned to the same majors as `docker-compose.yml` (`postgres:18`, `redis:8`) with the same credentials as the development defaults in `src/utils/env.ts`, which is what lets `yarn test` run there with no configuration. Both declare health options — without them the job races the containers and fails intermittently on a connection refused that has nothing to do with the change. The suite creates and migrates its own `fastify_drizzle_test` database, so there is no database setup step.
+
+Node comes from `.nvmrc` via `node-version-file`, so CI cannot drift from local; `corepack enable` runs before `setup-node` so the Yarn on PATH is the one `packageManager` pins. Install is `--frozen-lockfile`, which fails rather than quietly resolving a different tree when `yarn.lock` is out of step.
+
+Add a gate by adding a script and a step; keep them ordered cheapest-first. Anything added to CI should be runnable locally with the same command.
+
 ## Testing
 
 `src/**/*.test.ts`, run by `node:test` through `tsx` — no Jest or Vitest, and no new dependency. Tests are excluded from the build by `tsconfig.build.json` (which `yarn build` uses); `tsconfig.json` stays inclusive so `yarn typecheck` and the editor still check them.
