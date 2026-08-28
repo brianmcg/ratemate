@@ -1,7 +1,7 @@
 import fastify from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { dbPlugin } from '@api/db/index.js';
-import { roomRoutes, testRoutes } from '@api/routes/index.js';
+import { healthRoutes, roomRoutes, testRoutes } from '@api/routes/index.js';
 import { env, logger, rateLimitPlugin, redisPlugin } from '@api/utils/index.js';
 
 const API_VERSION = 'v1';
@@ -59,6 +59,13 @@ export const buildApp = async () => {
     maxAge: 600,
     origin: env.CORS_ORIGINS,
     credentials: true,
+  });
+
+  // Health is mounted outside the version prefix: it is operational surface
+  // rather than API surface, so a prober's URL should not change when the API
+  // gains a /v2.
+  await server.register(healthRoutes, {
+    prefix: '/health',
   });
 
   // Routes

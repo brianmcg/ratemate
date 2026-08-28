@@ -108,6 +108,18 @@ class RedisClient {
     return { current, ttl };
   }
 
+  /**
+   Round-trips a PING, used by the readiness probe to tell a live connection
+   from one that only looks live. Rejects rather than returning false, so the
+   caller decides what a failure means; with disableOfflineQueue set this
+   fails immediately when disconnected instead of queueing.
+   @example
+   await redisClient.ping();
+   */
+  async ping(): Promise<void> {
+    await this.client.ping();
+  }
+
   async close() {
     // A graceful close waits for a server reply, which never arrives if the
     // connection is already down -- that would hang shutdown indefinitely.
