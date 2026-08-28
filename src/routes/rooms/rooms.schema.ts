@@ -30,6 +30,14 @@ export const roomResponseSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 
+// The page and the total together, rather than a bare array: with limit/offset
+// alone a caller cannot tell a short page from the last one without asking for
+// another and getting nothing back.
+export const roomListResponseSchema = z.object({
+  items: z.array(roomResponseSchema),
+  total: z.number().int().nonnegative(),
+});
+
 export type RoomListQuery = z.infer<typeof roomListQuerySchema>;
 export type RoomBody = z.infer<typeof roomBodySchema>;
 export type RoomUpdateBody = z.infer<typeof roomUpdateBodySchema>;

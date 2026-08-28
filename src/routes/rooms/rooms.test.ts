@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@api/test/helpers.js';
-import type { ErrorResponse, RoomResponse } from '@api/test/types.js';
+import type { ErrorResponse, RoomListResponse, RoomResponse } from '@api/test/types.js';
 
 describe('rooms routes', () => {
   let app: AppInstance;
@@ -134,6 +134,45 @@ describe('rooms routes', () => {
     assert.equal(deletedAgain.statusCode, 404);
   });
 
+  test('lists rooms oldest first, and paginates', async () => {
+    await createRoom({ number: 1, beds: 1 });
+    await createRoom({ number: 2, beds: 1 });
+    await createRoom({ number: 3, beds: 1 });
+
+    const all = await app.inject({ method: 'GET', url: '/v1/rooms' });
+    assert.equal(all.statusCode, 200);
+    assert.deepEqual(
+      all.json<RoomListResponse>().items.map((room) => room.number),
+      [1, 2, 3],
+    );
+
+    const page = await app.inject({ method: 'GET', url: '/v1/rooms?limit=2&offset=1' });
+    assert.deepEqual(
+      page.json<RoomListResponse>().items.map((room) => room.number),
+      [2, 3],
+    );
+  });
+
+  // The point of returning it: a caller holding page two has no other way to
+  // know whether a page three exists.
+  test('the total counts every row, not just the page returned', async () => {
+    await createRoom({ number: 1, beds: 1 });
+    await createRoom({ number: 2, beds: 1 });
+    await createRoom({ number: 3, beds: 1 });
+
+    const page = await app.inject({ method: 'GET', url: '/v1/rooms?limit=1&offset=0' });
+    const body = page.json<RoomListResponse>();
+
+    assert.equal(body.items.length, 1);
+    assert.equal(body.total, 3);
+  });
+
+  test('an empty collection lists as an empty page with a zero total', async () => {
+    const response = await app.inject({ method: 'GET', url: '/v1/rooms' });
+
+    assert.deepEqual(response.json<RoomListResponse>(), { items: [], total: 0 });
+  });
+
   // Enforced by a unique index rather than a read-then-write, so two concurrent
   // creates cannot both pass a check and then both insert.
   test('rejects a duplicate room number with 409, not 500', async () => {
@@ -171,25 +210,6 @@ describe('rooms routes', () => {
 
     assert.equal(response.statusCode, 200, 'patching itself must not trip the unique index');
     assert.equal(response.json<RoomResponse>().number, 301);
-  });
-
-  test('lists rooms oldest first, and paginates', async () => {
-    await createRoom({ number: 1, beds: 1 });
-    await createRoom({ number: 2, beds: 1 });
-    await createRoom({ number: 3, beds: 1 });
-
-    const all = await app.inject({ method: 'GET', url: '/v1/rooms' });
-    assert.equal(all.statusCode, 200);
-    assert.deepEqual(
-      all.json<RoomResponse[]>().map((room) => room.number),
-      [1, 2, 3],
-    );
-
-    const page = await app.inject({ method: 'GET', url: '/v1/rooms?limit=2&offset=1' });
-    assert.deepEqual(
-      page.json<RoomResponse[]>().map((room) => room.number),
-      [2, 3],
-    );
   });
 
   test('rejects a limit outside the allowed range', async () => {

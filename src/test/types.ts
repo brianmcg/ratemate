@@ -9,6 +9,11 @@ export type RoomResponse = {
   updatedAt: string;
 };
 
+export type RoomListResponse = {
+  items: RoomResponse[];
+  total: number;
+};
+
 export type ErrorResponse = {
   statusCode: number;
   error: string;
