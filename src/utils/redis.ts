@@ -62,11 +62,23 @@ class RedisClient {
    from one that only looks live. Rejects rather than returning false, so the
    caller decides what a failure means; with disableOfflineQueue set this
    fails immediately when disconnected instead of queueing.
+
+   Takes an optional signal, which rejects the command if it has not been sent
+   yet. It does **not** abort one already in flight: RESP has no per-command
+   cancellation, and node-redis only checks the signal before writing -- an
+   aborted signal mid-command was measured leaving a blocking call to run its
+   full duration. Tearing the socket down is the only real interruption, and
+   that would take the connection every other request shares.
+
+   So this bounds the queued case only; the caller still needs its own deadline
+   for a server that accepts a command and never answers.
    @example
-   await redisClient.ping();
+   await redisClient.ping(AbortSignal.timeout(2000));
    */
-  async ping(): Promise<void> {
-    await this.client.ping();
+  async ping(signal?: AbortSignal): Promise<void> {
+    const client = signal ? this.client.withAbortSignal(signal) : this.client;
+
+    await client.ping();
   }
 
   async close() {

@@ -1,9 +1,7 @@
-import { drizzle, type PostgresJsDatabase } from 'drizzle-orm/postgres-js';
+import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
 import { env, logger } from '@api/utils/index.js';
 import * as schema from '@api/db/schema/index.js';
-
-export type Database = PostgresJsDatabase<typeof schema>;
 
 // A factory rather than a module-level singleton: each Fastify instance owns
 // its own connection pool, opened and closed with that instance's lifecycle
@@ -33,3 +31,9 @@ export const createDbClient = () => {
 
   return { client, db };
 };
+
+// Derived from the factory rather than written out as PostgresJsDatabase<...>:
+// drizzle() returns that intersected with `$client`, the underlying postgres.js
+// client, which the readiness probe uses to get a cancellable query. Spelling
+// the type by hand dropped `$client` and would drift again.
+export type Database = ReturnType<typeof createDbClient>['db'];
