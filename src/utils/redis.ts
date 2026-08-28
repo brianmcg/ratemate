@@ -78,7 +78,10 @@ class RedisClient {
    @example
    const { current, ttl } = await redisClient.incrementInWindow("ratelimit:1.2.3.4", 60_000);
    */
-  async incrementInWindow(key: RedisKey, windowMs: number) {
+  async incrementInWindow(
+    key: RedisKey,
+    windowMs: number,
+  ): Promise<{ current: number; ttl: number }> {
     // A single round trip. PEXPIRE ... NX sets the deadline only when the key
     // has none, so the window stays anchored to the first request rather than
     // sliding forward on every one.
@@ -89,7 +92,18 @@ class RedisClient {
       .pTTL(key)
       .exec();
 
-    const [current, , ttl] = replies as unknown as [number, number, number];
+    // The client types exec() as `any`, so the compiler checks nothing about
+    // what comes back. Narrowed to unknown[] and then verified, rather than
+    // asserted to be a tuple of numbers: INCR and PTTL both reply with
+    // integers, and if they ever did not, an assertion would let a string or
+    // null through into the rate limiter's arithmetic and silently produce
+    // NaN. Only the two replies actually read are checked; the PEXPIRE
+    // acknowledgement in the middle is ignored either way.
+    const [current, , ttl] = replies as unknown[];
+
+    if (typeof current !== 'number' || typeof ttl !== 'number') {
+      throw new TypeError(`Unexpected redis reply for ${key}: expected numbers from INCR and PTTL`);
+    }
 
     return { current, ttl };
   }

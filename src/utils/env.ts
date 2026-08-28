@@ -53,9 +53,7 @@ const envSchema = z.object({
   RATE_LIMIT_WINDOW: z.string().default('1 minute'),
   // Pino's levels. 'info' carries request/response lines; drop to 'warn' to
   // quieten a test run, raise to 'debug' when diagnosing one.
-  LOG_LEVEL: z
-    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
-    .default('info'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
 export const env = envSchema.parse(process.env);
