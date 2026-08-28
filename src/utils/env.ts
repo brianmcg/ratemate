@@ -51,6 +51,11 @@ const envSchema = z.object({
   // is shared across replicas rather than granted once per process.
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
   RATE_LIMIT_WINDOW: z.string().default('1 minute'),
+  // Pino's levels. 'info' carries request/response lines; drop to 'warn' to
+  // quieten a test run, raise to 'debug' when diagnosing one.
+  LOG_LEVEL: z
+    .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+    .default('info'),
 });
 
 export const env = envSchema.parse(process.env);

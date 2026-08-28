@@ -1,6 +1,5 @@
 import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
-import { logger } from '@api/utils';
 import { createDbClient } from '@api/db/client';
 
 export type { Database } from '@api/db/client';
@@ -21,7 +20,7 @@ export const dbPlugin = fp(async (fastify: FastifyInstance) => {
     throw new Error(`Failed to connect to database: ${String(error)}`, { cause: error });
   }
 
-  logger.info('INIT', 'Connected to database');
+  fastify.log.info('connected to database');
 
   fastify.decorate('db', db);
 
@@ -33,6 +32,6 @@ export const dbPlugin = fp(async (fastify: FastifyInstance) => {
 
   fastify.addHook('onClose', async () => {
     await client.end();
-    logger.info('SHUTDOWN', 'Closed database connection');
+    fastify.log.info('closed database connection');
   });
 });

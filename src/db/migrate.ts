@@ -15,7 +15,7 @@ const run = async () => {
 
   try {
     await migrate(db, { migrationsFolder });
-    logger.info('MIGRATE', 'Applied pending migrations');
+    logger.info('applied pending migrations');
   } finally {
     await client.end();
   }
@@ -23,7 +23,11 @@ const run = async () => {
 
 // eslint-disable-next-line unicorn/prefer-top-level-await -- this runs under CommonJS, which has no top-level await
 run().catch((error: unknown) => {
-  logger.error('MIGRATE', `Failed to apply migrations: ${String(error)}`);
-  // eslint-disable-next-line unicorn/no-process-exit -- a migration runner is a one-shot script; a non-zero exit is how a deploy step reports failure
-  process.exit(1);
+  logger.fatal({ err: error }, 'failed to apply migrations');
+
+  // Sets exitCode rather than calling process.exit(): the connection is
+  // already closed by run()'s finally, so the process ends on its own once
+  // pino's transport has drained. An abrupt exit here would race that worker
+  // and lose the reason the deploy step failed.
+  process.exitCode = 1;
 });

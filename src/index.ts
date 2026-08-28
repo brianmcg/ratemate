@@ -10,6 +10,10 @@ export const main = async () => {
   const server = fastify({
     bodyLimit: 1_000_000,
     trustProxy: env.TRUST_PROXY,
+    // The shared instance rather than `logger: true`, so the migration script
+    // outside Fastify logs through the same configuration. Every request gets
+    // a `request.log` child tagged with its reqId.
+    loggerInstance: logger,
   });
 
   server.setValidatorCompiler(validatorCompiler);
@@ -51,7 +55,7 @@ export const main = async () => {
   });
 
   const shutdown = async (signal: string) => {
-    logger.info('SHUTDOWN', `Received ${signal}, closing server`);
+    server.log.info({ signal }, 'received signal, closing server');
     await server.close();
     // eslint-disable-next-line unicorn/no-process-exit -- graceful shutdown after server.close() has resolved, not CLI-style abrupt exit
     process.exit(0);
@@ -68,16 +72,27 @@ export const main = async () => {
   // database, a port already bound) rejects this promise and is reported once,
   // by the handler below, instead of throwing inside a callback where it
   // escapes as an uncaught exception.
-  const address = await server.listen({ host: env.HOST, port: env.PORT });
-
-  logger.info('INIT', `Server listening at ${address}`);
+  await server.listen({ host: env.HOST, port: env.PORT });
 
   return server;
 };
 
 // eslint-disable-next-line unicorn/prefer-top-level-await, unicorn/no-top-level-side-effects -- entry point runs under CommonJS, which has no top-level await
 main().catch((error: unknown) => {
-  logger.error('INIT', `Failed to start server: ${String(error)}`);
-  // eslint-disable-next-line unicorn/no-process-exit -- reports the failure to whatever supervises the process, rather than crashing with a raw stack
-  process.exit(1);
+  logger.fatal({ err: error }, 'failed to start server');
+
+  // Set first, and not only inside the flush callback below: when pino-pretty
+  // is running as a worker thread that callback never fires, so an exit code
+  // set only there leaves a failed boot reporting success. This way the
+  // process reports failure whichever way it ends.
+  process.exitCode = 1;
+
+  // Exits rather than falling off the end, because a failure part-way through
+  // boot can leave a connection open and the process alive. Flushed first: the
+  // line is written by that worker in development, and process.exit() is
+  // abrupt enough to drop it.
+  logger.flush(() => {
+    // eslint-disable-next-line unicorn/no-process-exit -- reports the failure to whatever supervises the process, rather than crashing with a raw stack
+    process.exit(1);
+  });
 });

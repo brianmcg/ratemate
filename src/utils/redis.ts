@@ -125,11 +125,11 @@ const createRedisClient = async () => {
   // uncaught exception and take the whole process down, so this only logs; a
   // failed initial connection is surfaced by the connect() below rejecting.
   client.on('error', (error: unknown) => {
-    logger.error('REDIS', `Connection error: ${String(error)}`);
+    logger.error({ err: error }, 'redis connection error');
   });
 
   client.on('connect', () => {
-    logger.info('REDIS', 'Connected');
+    logger.info('redis connected');
   });
 
   await client.connect();
@@ -150,7 +150,7 @@ const redisPlugin = fp(async (fastify: FastifyInstance) => {
 
   fastify.addHook('onClose', async () => {
     await redisClient.close();
-    logger.info('SHUTDOWN', 'Closed redis connection');
+    fastify.log.info('closed redis connection');
   });
 });
 
