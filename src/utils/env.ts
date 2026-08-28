@@ -54,6 +54,10 @@ const envSchema = z.object({
   // Pino's levels. 'info' carries request/response lines; drop to 'warn' to
   // quieten a test run, raise to 'debug' when diagnosing one.
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // How long a graceful shutdown may take before the process exits anyway.
+  // Keep it below the orchestrator's own grace period (Kubernetes defaults to
+  // 30s), so the app gives up first and exits on its own terms.
+  SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
 });
 
 export const env = envSchema.parse(process.env);

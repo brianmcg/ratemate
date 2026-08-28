@@ -65,8 +65,7 @@
       "@stylistic/arrow-parens": [
         "error",
         "always"
-      ],
-      "@typescript-eslint/no-floating-promises": "off"
+      ]
     }
   }
 }
