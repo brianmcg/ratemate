@@ -6,7 +6,7 @@ class Logger {
   }
 
   public static error(prefix: string, message: string) {
-    console.log(`[${clc.red(prefix)}] ${message}`);
+    console.error(`[${clc.red(prefix)}] ${message}`);
   }
 
   public static success(prefix: string, message: string) {
