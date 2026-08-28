@@ -4,7 +4,7 @@ import postgres from 'postgres';
 import { createClient } from 'redis';
 import { buildApp, type AppInstance } from '@api/app.js';
 import { createDbClient } from '@api/db/client.js';
-import { rooms, users } from '@api/db/schema/index.js';
+import { hotels, rooms, users } from '@api/db/schema/index.js';
 import { env, logger } from '@api/utils/index.js';
 
 // Resolved from this file, so source and build both work.
@@ -77,7 +77,9 @@ const resetRateLimits = async () => {
 
 // Between tests, so a failing test leaves its rows but cannot leak them.
 export const resetState = async (app: AppInstance) => {
+  // Rooms first: their foreign key onto hotels is ON DELETE RESTRICT.
   await app.db.delete(rooms);
+  await app.db.delete(hotels);
   await app.db.delete(users);
   await resetRateLimits();
 };

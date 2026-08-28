@@ -6,6 +6,7 @@ export const idParametersSchema = z.object({
 
 export const roomBodySchema = z
   .object({
+    hotelId: z.uuid(),
     number: z.number().int().positive(),
     beds: z.number().int().positive(),
   })
@@ -18,12 +19,14 @@ export const roomUpdateBodySchema = roomBodySchema
   });
 
 export const roomListQuerySchema = z.object({
+  hotelId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),
   offset: z.coerce.number().int().min(0).default(0),
 });
 
 export const roomResponseSchema = z.object({
   id: z.uuid(),
+  hotelId: z.uuid(),
   number: z.number().int(),
   beds: z.number().int(),
   createdAt: z.iso.datetime(),

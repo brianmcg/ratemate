@@ -2,6 +2,7 @@
 // dropped field silently compares undefined.
 export type RoomResponse = {
   id: string;
+  hotelId: string;
   number: number;
   beds: number;
   createdAt: string;
@@ -10,6 +11,18 @@ export type RoomResponse = {
 
 export type RoomListResponse = {
   items: RoomResponse[];
+  total: number;
+};
+
+export type HotelResponse = {
+  id: string;
+  name: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export type HotelListResponse = {
+  items: HotelResponse[];
   total: number;
 };
 

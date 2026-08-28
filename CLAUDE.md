@@ -13,7 +13,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `src/db/index.ts` — `dbPlugin`, decorates `fastify.db`/`request.db`.
 - `src/db/migrate.ts`, `src/db/migrations/` — one-shot migration runner and generated SQL.
 - `src/routes/` — route modules + barrel. `routes/health/` is mounted outside `/v1`.
-- `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`; barrelled at `@api/utils`.
+- `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`; barrelled at `@api/utils`.
 - `src/test/` — `helpers.ts` (`startTestApp`, `resetState`), `types.ts` (response shapes).
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db` and `redis`.
 
@@ -55,6 +55,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - Throw `httpError(status, message)`. Do NOT hand-build with `reply.code(...).send(...)` — the shape drifts.
 - 5xx never returns its own message: a driver error's message is the failing SQL, table and column names included. It goes to `request.log.error`; the client gets generic status text. This is deliberately not relaxed in development.
 - Declare `errorResponseSchema` for any error status a route documents.
+- A constraint violation MUST be translated in the service, with `isConstraintViolation`, so a driver error code never reaches HTTP wiring. Match the constraint by name: a second constraint on the table would otherwise report the wrong conflict.
 
 ## When changing the schema or writing a migration
 
@@ -62,6 +63,8 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `yarn db:generate`, then `yarn db:migrate`. Migrations are generated files — do NOT hand-edit them.
 - Primary keys use the shared `id()` helper (uuid), not `serial` — so IDs aren't enumerable ahead of auth.
 - Spread the shared `timestamps` object. `updatedAt` uses `$onUpdate()`, so it only refreshes on writes issued through Drizzle, not raw SQL.
+- `rooms.hotel_id` is `NOT NULL` and `ON DELETE RESTRICT`. Deleting a hotel that still has rooms raises SQLSTATE `23001`, not `23503` — the code an insert against a missing hotel raises. Both are handled, and they are not interchangeable.
+- Room numbers are unique per hotel (`rooms_hotel_number_unique`), not globally. Two hotels MAY each have a room 101.
 - `users.email` is unique via a functional index on `lower(email)`, not a column constraint — any lookup by email MUST compare on `lower(email)` to be case-insensitive and hit that index.
 
 ## When accessing the database or Redis
@@ -83,7 +86,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 
 - Route tests use `app.inject()`. The suite MUST NOT bind a port.
 - `startTestApp()` from `src/test/helpers.ts` creates the test database if absent, migrates it, and returns a fresh app. Close it in `after()`.
-- `resetState(app)` in `beforeEach` clears tables **and** the Redis rate-limit keys. The limiter's state outlives an app instance and is shared by every suite — without clearing it one file spends another's allowance and failures depend on file order.
+- `resetState(app)` in `beforeEach` clears tables **and** the Redis rate-limit keys. Rooms MUST be deleted before hotels; the foreign key restricts. The limiter's state outlives an app instance and is shared by every suite — without clearing it one file spends another's allowance and failures depend on file order.
 - The suite is serialised (`--test-concurrency=1`) because suites migrate the same database in `before()`.
 - Assert against typed shapes from `src/test/types.ts` via `response.json<T>()` — `json()` defaults to `any`, so an untyped read of a dropped field silently compares `undefined`.
 - `tsconfig.build.json` excludes tests from `dist`. `tsconfig.json` stays inclusive, so `yarn typecheck` and the editor still check them.

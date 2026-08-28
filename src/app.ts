@@ -1,7 +1,7 @@
 import fastify from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { dbPlugin } from '@api/db/index.js';
-import { healthRoutes, roomRoutes } from '@api/routes/index.js';
+import { healthRoutes, hotelRoutes, roomRoutes } from '@api/routes/index.js';
 import {
   env,
   errorHandler,
@@ -53,6 +53,10 @@ export const buildApp = async () => {
   // a /v2.
   await server.register(healthRoutes, {
     prefix: '/health',
+  });
+
+  await server.register(hotelRoutes, {
+    prefix: `/${API_VERSION}/hotels`,
   });
 
   await server.register(roomRoutes, {
