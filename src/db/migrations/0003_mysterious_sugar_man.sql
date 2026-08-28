@@ -1,0 +1,1 @@
+CREATE UNIQUE INDEX "rooms_number_unique" ON "rooms" USING btree ("number");

@@ -57,7 +57,12 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
 
   fastify.post(
     '/',
-    { schema: { body: roomBodySchema, response: { 201: roomResponseSchema } } },
+    {
+      schema: {
+        body: roomBodySchema,
+        response: { 201: roomResponseSchema, 409: errorResponseSchema },
+      },
+    },
     async (request, reply) => {
       const room = await createRoom(request.db, request.body);
 
@@ -71,7 +76,11 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
       schema: {
         params: idParametersSchema,
         body: roomUpdateBodySchema,
-        response: { 200: roomResponseSchema, 404: errorResponseSchema },
+        response: {
+          200: roomResponseSchema,
+          404: errorResponseSchema,
+          409: errorResponseSchema,
+        },
       },
     },
     async (request) => {

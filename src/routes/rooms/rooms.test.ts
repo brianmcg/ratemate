@@ -134,6 +134,45 @@ describe('rooms routes', () => {
     assert.equal(deletedAgain.statusCode, 404);
   });
 
+  // Enforced by a unique index rather than a read-then-write, so two concurrent
+  // creates cannot both pass a check and then both insert.
+  test('rejects a duplicate room number with 409, not 500', async () => {
+    await createRoom({ number: 101, beds: 2 });
+
+    const duplicate = await post({ number: 101, beds: 4 });
+
+    assert.equal(duplicate.statusCode, 409);
+    assert.match(duplicate.json<ErrorResponse>().message, /101/v);
+  });
+
+  test('rejects a patch onto a number another room already has', async () => {
+    await createRoom({ number: 201, beds: 1 });
+    const second = await createRoom({ number: 202, beds: 1 });
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/rooms/${second.id}`,
+      headers: { 'content-type': 'application/json' },
+      payload: { number: 201 },
+    });
+
+    assert.equal(response.statusCode, 409);
+  });
+
+  test('a room keeps its own number on an unrelated patch', async () => {
+    const created = await createRoom({ number: 301, beds: 1 });
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/rooms/${created.id}`,
+      headers: { 'content-type': 'application/json' },
+      payload: { beds: 3 },
+    });
+
+    assert.equal(response.statusCode, 200, 'patching itself must not trip the unique index');
+    assert.equal(response.json<RoomResponse>().number, 301);
+  });
+
   test('lists rooms oldest first, and paginates', async () => {
     await createRoom({ number: 1, beds: 1 });
     await createRoom({ number: 2, beds: 1 });
