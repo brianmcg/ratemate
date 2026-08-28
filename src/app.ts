@@ -1,7 +1,7 @@
 import fastify from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { dbPlugin } from '@api/db/index.js';
-import { healthRoutes, roomRoutes, testRoutes } from '@api/routes/index.js';
+import { healthRoutes, roomRoutes } from '@api/routes/index.js';
 import { env, logger, rateLimitPlugin, redisPlugin } from '@api/utils/index.js';
 
 const API_VERSION = 'v1';
@@ -69,10 +69,6 @@ export const buildApp = async () => {
   });
 
   // Routes
-  await server.register(testRoutes, {
-    prefix: `/${API_VERSION}/test`,
-  });
-
   await server.register(roomRoutes, {
     prefix: `/${API_VERSION}/rooms`,
   });
