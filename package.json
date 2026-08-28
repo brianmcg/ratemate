@@ -2,7 +2,10 @@
   "name": "fastify-drizzle-quick-start",
   "version": "1.0.0",
   "description": "Quick start for Fastify, TypeScript, ESlint, Prettier and DrizzleORM",
-  "main": "index.js",
+  "main": "dist/index.js",
+  "engines": {
+    "node": ">=24.19.0"
+  },
   "repository": "https://github.com/Looskie/fastify-drizzle-quick-start.git",
   "author": "Cody Miller <50378828+Looskie@users.noreply.github.com>",
   "license": "UNLICENSED",
