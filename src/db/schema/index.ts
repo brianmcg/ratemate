@@ -1,3 +1,3 @@
-export * from './columns';
-export * from './users';
-export * from './rooms';
+export * from './columns.js';
+export * from './users.js';
+export * from './rooms.js';

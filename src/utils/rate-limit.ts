@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
 import rateLimit, { type FastifyRateLimitStore } from '@fastify/rate-limit';
-import { env } from './env';
-import type { RedisClient } from './redis';
+import { env } from './env.js';
+import type { RedisClient } from './redis.js';
 
 // Derived from the plugin rather than redeclared, so the signature cannot drift
 // out of step with the version installed.

@@ -2,8 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
 import * as redis from 'redis';
 import type { RedisClientType } from 'redis';
-import { env } from './env';
-import { logger } from './logger';
+import { env } from './env.js';
+import { logger } from './logger.js';
 
 type RedisPrefixes = 'session' | 'visits' | 'ratelimit';
 type RedisKey = `${RedisPrefixes}:${string | number}` | RedisPrefixes;

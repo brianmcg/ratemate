@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import fp from 'fastify-plugin';
-import { createDbClient } from '@api/db/client';
+import { createDbClient } from '@api/db/client.js';
 
-export type { Database } from '@api/db/client';
+export type { Database } from '@api/db/client.js';
 
 // Deliberately does not run migrations. Applying them here means every replica
 // migrates as it boots -- a race when several start together -- and every app

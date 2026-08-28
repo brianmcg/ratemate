@@ -7,9 +7,9 @@ import {
   roomListQuerySchema,
   roomResponseSchema,
   roomUpdateBodySchema,
-} from './rooms.schema';
-import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service';
-import type { Room } from '@api/db/schema';
+} from './rooms.schema.js';
+import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service.js';
+import type { Room } from '@api/db/schema/index.js';
 
 // Drizzle hands timestamps back as Date objects, but the wire carries ISO
 // strings. Converting here keeps the response contract honest without pushing

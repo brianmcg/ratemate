@@ -3,15 +3,18 @@
     // nodenext rather than a bare "CommonJS": it is the resolver that reads a
     // package's "exports" field, which modern dependencies (zod, redis) use to
     // declare their entry points and types. The legacy node10 resolver ignores
-    // it and finds them only by lucky filesystem layout. Emit stays CommonJS,
-    // since package.json has no "type": "module".
+    // it and finds them only by lucky filesystem layout.
+    //
+    // The emit is ESM, because package.json declares "type": "module". That is
+    // why every relative import carries an explicit .js extension: TypeScript
+    // never rewrites a module specifier, and Node's ESM resolver does no
+    // extension guessing, so what is written here has to be the path that
+    // works at runtime -- the compiled filename, not the source one. Directory
+    // imports need /index.js for the same reason; ESM has no directory
+    // resolution.
     //
     // nodenext over node16 because it models the Node actually in use (24.x,
-    // pinned in .nvmrc) rather than Node 16: it allows requiring an ESM-only
-    // dependency, which this runtime supports and node16 rejects outright. The
-    // one gap is that require() of an ESM module with top-level await fails at
-    // runtime (ERR_REQUIRE_ASYNC_MODULE) and no type check catches it -- reach
-    // for a dynamic import() if a dependency ever trips that.
+    // pinned in .nvmrc) rather than Node 16.
     "module": "nodenext",
     "moduleResolution": "nodenext",
     "target": "ESNext",

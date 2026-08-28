@@ -1,5 +1,5 @@
 import { pino } from 'pino';
-import { env } from './env';
+import { env } from './env.js';
 
 // One instance, shared by the server and by the standalone migration script.
 // Fastify takes it as `loggerInstance`, so `fastify.log` and the per-request

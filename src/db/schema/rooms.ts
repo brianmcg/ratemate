@@ -1,5 +1,5 @@
 import { integer, pgTable } from 'drizzle-orm/pg-core';
-import { id, timestamps } from './columns';
+import { id, timestamps } from './columns.js';
 
 export const rooms = pgTable('rooms', {
   id: id(),

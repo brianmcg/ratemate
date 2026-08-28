@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { pgTable, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
-import { id, timestamps } from './columns';
+import { id, timestamps } from './columns.js';
 
 export const users = pgTable(
   'users',

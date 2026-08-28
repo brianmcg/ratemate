@@ -1,1 +1,1 @@
-export * from './rooms.routes';
+export * from './rooms.routes.js';

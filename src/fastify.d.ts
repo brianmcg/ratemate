@@ -1,5 +1,5 @@
-import type { Database } from './db';
-import type { RedisClient } from './utils';
+import type { Database } from './db/index.js';
+import type { RedisClient } from './utils/index.js';
 
 declare module 'fastify' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions

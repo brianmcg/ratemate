@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
-import type { RoomBody, RoomListQuery, RoomUpdateBody } from './rooms.schema';
-import type { Database } from '@api/db';
-import { type Room, rooms } from '@api/db/schema';
+import type { RoomBody, RoomListQuery, RoomUpdateBody } from './rooms.schema.js';
+import type { Database } from '@api/db/index.js';
+import { type Room, rooms } from '@api/db/schema/index.js';
 
 export const findAllRooms = async (
   database: Database,

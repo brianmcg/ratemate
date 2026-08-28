@@ -1,8 +1,8 @@
 import fastify from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
-import { dbPlugin } from '@api/db';
-import { roomRoutes, testRoutes } from '@api/routes';
-import { env, logger, rateLimitPlugin, redisPlugin } from '@api/utils';
+import { dbPlugin } from '@api/db/index.js';
+import { roomRoutes, testRoutes } from '@api/routes/index.js';
+import { env, logger, rateLimitPlugin, redisPlugin } from '@api/utils/index.js';
 
 const API_VERSION = 'v1';
 
@@ -77,8 +77,9 @@ export const main = async () => {
   return server;
 };
 
-// eslint-disable-next-line unicorn/prefer-top-level-await, unicorn/no-top-level-side-effects -- entry point runs under CommonJS, which has no top-level await
-main().catch((error: unknown) => {
+try {
+  await main();
+} catch (error: unknown) {
   logger.fatal({ err: error }, 'failed to start server');
 
   // Set first, and not only inside the flush callback below: when pino-pretty
@@ -95,4 +96,4 @@ main().catch((error: unknown) => {
     // eslint-disable-next-line unicorn/no-process-exit -- reports the failure to whatever supervises the process, rather than crashing with a raw stack
     process.exit(1);
   });
-});
+}
