@@ -7,6 +7,7 @@
   "engines": {
     "node": ">=24.19.0"
   },
+  "packageManager": "yarn@1.22.22",
   "repository": "https://github.com/Looskie/fastify-drizzle-quick-start.git",
   "author": "Cody Miller <50378828+Looskie@users.noreply.github.com>",
   "license": "UNLICENSED",
@@ -14,6 +15,7 @@
     "lint": "xo",
     "dev": "yarn db:migrate && tsx watch --clear-screen=false src/index.ts",
     "prettier": "prettier --write .",
+    "format:check": "prettier --check .",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:migrate:dist": "node dist/db/migrate.js",

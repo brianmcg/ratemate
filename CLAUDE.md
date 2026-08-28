@@ -2,14 +2,15 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Requires Node `24.19.0` (pinned in `.nvmrc`, run `nvm use` before anything else — `yarn install` fails on older Node 24.x because of a transitive `xo` dependency's engine requirement). Run `corepack enable` once per Node version if `yarn` isn't found after switching.
+Requires Node `24.19.0` (pinned in `.nvmrc`, and Yarn `1.22.22` (pinned in `package.json`'s `packageManager`, which corepack reads), run `nvm use` before anything else — `yarn install` fails on older Node 24.x because of a transitive `xo` dependency's engine requirement). Run `corepack enable` once per Node version if `yarn` isn't found after switching.
 
 - `yarn install` — install dependencies
 - `cp .env.example .env` — optional in development (every variable has a working default for the docker-compose services), but `.env.example` is the list of what the app reads, and `DATABASE_URL`/`REDIS_URL` are required under `NODE_ENV=production`
 - `docker-compose up -d` — start Postgres (5432) and Redis (6379) locally. Both images are pinned to a major version (`postgres:18`, `redis:8`). Postgres persists to the named `postgres-data` volume, mounted at `/var/lib/postgresql` rather than `/var/lib/postgresql/data` — the 18+ images keep the cluster in a major-versioned subdirectory and refuse to start if the inner data dir is mounted directly. Redis is deliberately left ephemeral (it's a cache here), so `docker compose down` resets it. `docker compose down -v` also drops the Postgres volume
 - `yarn dev` — apply pending migrations, then run the dev server with hot reload (`tsx watch` on `src/index.ts`)
 - `yarn lint` — lint with XO (config lives inline in `package.json` under the `xo` key)
-- `yarn prettier` — format the whole repo with Prettier
+- `yarn prettier` — format the whole repo with Prettier (writes)
+- `yarn format:check` — check formatting without writing (`prettier --check`), exits non-zero on an unformatted file. This is the one to run in CI; `yarn prettier` rewrites files and would pass regardless
 - `yarn db:generate` — _generate_ a Drizzle migration from `src/db/schema/` into `src/db/migrations` (`drizzle-kit generate`, config in `drizzle.config.json`). It does not apply anything
 - `yarn db:migrate` — _apply_ pending migrations (`src/db/migrate.ts`). `yarn dev` runs this for you; deployments run it as a step before `yarn start`, using `yarn db:migrate:dist` against the compiled build
 - `yarn typecheck` — type-check without emitting (`tsc --noEmit`); `yarn build` also type-checks, but emits while doing it
