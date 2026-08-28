@@ -5,7 +5,11 @@ import type { RedisClientType } from 'redis';
 import { env } from './env.js';
 import { logger } from './logger.js';
 
-type RedisPrefixes = 'session' | 'visits' | 'ratelimit';
+// The key namespaces this client can address. Only 'ratelimit' is in use;
+// 'session' and 'visits' were removed with the generic get/set/del/incr
+// methods that were the only way to reach them. Add a namespace here when
+// adding the method that writes it, rather than passing arbitrary strings.
+type RedisPrefixes = 'ratelimit';
 type RedisKey = `${RedisPrefixes}:${string | number}` | RedisPrefixes;
 
 class RedisClient {
@@ -13,61 +17,6 @@ class RedisClient {
 
   constructor(client: RedisClientType) {
     this.client = client;
-  }
-
-  /**
-   Sets a value for the given key.
-   @param key Key of the value to set
-   @param value Value to set
-   @param options Options for the value to set
-
-   @example
-   await redisClient.set("session:user_xxx", new Date().toISOString());
-   await redisClient.set("visits", "1");
-   */
-  async set(key: RedisKey, value: string, options?: redis.SetOptions) {
-    await this.client.set(key, value, options);
-  }
-
-  /**
-   Increments the value for the given key and returns the new value. Returning
-   it lets a caller read and increment in one atomic step, rather than issuing a
-   separate get that another request can interleave with.
-   @param key Key of the counter
-   @example
-   const visits = await redisClient.incr("visits");
-   */
-  async incr(key: RedisKey): Promise<number> {
-    return this.client.incr(key);
-  }
-
-  async decr(key: RedisKey): Promise<number> {
-    return this.client.decr(key);
-  }
-
-  /**
-   Gets the value for the given key, or undefined if the key is not set. Redis
-   values are always strings; parse into a richer type at the call site. The
-   underlying client reports a missing key as null, normalised here to undefined
-   so the declared type matches the value callers actually receive.
-   @param key Key of the value to get
-   @example
-   const value = await redisClient.get("session:user_xxx");
-   const visits = Number(await redisClient.get("visits"));
-   */
-  async get(key: RedisKey): Promise<string | undefined> {
-    return (await this.client.get(key)) ?? undefined;
-  }
-
-  /**
-   Deletes the given key.
-   @param key Key of the value to delete
-   @example
-   await redisClient.del("session:user_xxx");
-   await redisClient.del("visits");
-   */
-  async del(key: RedisKey) {
-    await this.client.del(key);
   }
 
   /**
