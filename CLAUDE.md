@@ -138,6 +138,8 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - Linting is XO, not ESLint directly; overrides live in `xo.config.js`. XO 4's stylistic rules are under `@stylistic/*`, not `@typescript-eslint/*`.
 - `@api/*` is pinned to the internal import group via `settings["import-x/internal-regex"]`. Without it the group depends on whether the alias resolved, so the CLI and the editor disagree about ordering on the same file.
 - `.prettierrc` matches XO's formatting rules. Prettier is the explicit `editor.defaultFormatter` because the XO extension also formats, and two formatters fight.
+- `typescript` MUST stay on 6.x. XO depends on `typescript@^6`, so a root 7.x installs a second copy under `node_modules/xo/` and the linter silently uses that one instead of the pinned version. TypeScript 7 also ships no `tsserver.js`, which leaves `typescript.tsdk` pointing at nothing and the editor falling back to its own bundled compiler.
+- A squiggle the CLI does not report is usually a stale XO language server, not a real error — typically after a file is created outside the editor. Run `xo: Restart XO linter` before believing it.
 
 ## When writing commits, comments, or docs
 
