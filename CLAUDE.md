@@ -21,6 +21,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `src/test/` — `helpers.ts` (`startTestApp`, `resetState`, `registerUser`, `loginAs`, `loginAsAdmin`), `types.ts` (response shapes).
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db`, `redis`, `user` and `hotelId`.
 - `docs/specs/` — one spec per phase of work. A new spec MUST be `NNNN-name.md`, numbered in order.
+- `docs/postman/` — an importable collection for manual testing. Its URLs MUST be updated with the routes.
 - `tasks/plan.md` — the active plan, when there is one. Tooling expects that exact path, so it MUST NOT be renamed. On completion it MUST move to `docs/plans/NNNN-name.md`, numbered to match its spec.
 - `docs/plans/` — completed plans, numbered to match their spec.
 
