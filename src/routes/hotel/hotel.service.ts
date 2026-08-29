@@ -38,3 +38,19 @@ export const findHotelById = async (database: Database, id: string): Promise<Hot
 
   return hotel;
 };
+
+export const renameOwnHotel = async (
+  database: Database,
+  hotelId: string,
+  body: HotelBody,
+): Promise<Hotel | undefined> => {
+  const [hotel] = await database.update(hotels).set(body).where(eq(hotels.id, hotelId)).returning();
+
+  return hotel;
+};
+
+// The rooms foreign key cascades and the users one sets null, so this one
+// statement empties the hotel and returns its owner to zero.
+export const deleteOwnHotel = async (database: Database, hotelId: string): Promise<void> => {
+  await database.delete(hotels).where(eq(hotels.id, hotelId));
+};

@@ -167,4 +167,165 @@ describe('own hotel routes', () => {
 
     assert.equal(response.statusCode, 401);
   });
+
+  const rename = async (auth: { cookie: string; csrfToken: string }, name: unknown) =>
+    app.inject({
+      method: 'PATCH',
+      url: '/v1/hotel',
+      headers: {
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrfToken,
+        'content-type': 'application/json',
+      },
+      payload: { name },
+    });
+
+  const remove = async (auth: { cookie: string; csrfToken: string }) =>
+    app.inject({
+      method: 'DELETE',
+      url: '/v1/hotel',
+      headers: { cookie: auth.cookie, 'x-csrf-token': auth.csrfToken },
+    });
+
+  const addRoom = async (hotelId: string, number: number) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/rooms',
+      headers: { 'content-type': 'application/json' },
+      payload: { hotelId, number, beds: 2 },
+    });
+
+  test('renames the hotel', async () => {
+    const auth = await loginAs(app);
+    await createHotel(auth);
+
+    const response = await rename(auth, 'The Grand');
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json<HotelResponse>().name, 'The Grand');
+  });
+
+  test('a rename touches only the caller own hotel', async () => {
+    const first = await loginAs(app, 'first@example.com');
+    const second = await loginAs(app, 'second@example.com');
+    await createHotel(first, { name: 'Seaview' });
+    await createHotel(second, { name: 'Hillside' });
+
+    await rename(first, 'Renamed');
+
+    const theirs = await app.inject({ url: '/v1/hotel', headers: { cookie: second.cookie } });
+    assert.equal(theirs.json<HotelResponse>().name, 'Hillside');
+  });
+
+  test('rejects an empty rename', async () => {
+    const auth = await loginAs(app);
+    await createHotel(auth);
+
+    const response = await rename(auth, ' ');
+
+    assert.equal(response.statusCode, 400);
+  });
+
+  test('a rename needs a session, a hotel and a csrf token', async () => {
+    const auth = await loginAs(app);
+
+    const noHotel = await rename(auth, 'The Grand');
+    await createHotel(auth);
+    const anonymous = await app.inject({
+      method: 'PATCH',
+      url: '/v1/hotel',
+      headers: { 'content-type': 'application/json' },
+      payload: { name: 'The Grand' },
+    });
+    const noToken = await app.inject({
+      method: 'PATCH',
+      url: '/v1/hotel',
+      headers: { cookie: auth.cookie, 'content-type': 'application/json' },
+      payload: { name: 'The Grand' },
+    });
+
+    assert.equal(noHotel.statusCode, 403);
+    assert.equal(anonymous.statusCode, 401);
+    assert.equal(noToken.statusCode, 403);
+  });
+
+  test('deletes the hotel', async () => {
+    const auth = await loginAs(app);
+    await createHotel(auth);
+
+    const response = await remove(auth);
+
+    const stored = await app.db.select().from(hotels);
+
+    assert.equal(response.statusCode, 204);
+    assert.equal(stored.length, 0);
+  });
+
+  // ON DELETE SET NULL: the account survives its hotel and returns to zero.
+  test('deleting frees the owner rather than deleting them', async () => {
+    const auth = await loginAs(app);
+    await createHotel(auth);
+
+    await remove(auth);
+
+    const me = await app.inject({ url: '/v1/auth/me', headers: { cookie: auth.cookie } });
+    assert.equal(me.statusCode, 200, 'the account MUST survive');
+    assert.equal(me.json<SessionResponse>().hotelId, null);
+  });
+
+  // Zero or one is a current state, not a lifetime cap.
+  test('the owner may create another afterwards', async () => {
+    const auth = await loginAs(app);
+    await createHotel(auth, { name: 'Seaview' });
+    await remove(auth);
+
+    const response = await createHotel(auth, { name: 'Hillside' });
+
+    assert.equal(response.statusCode, 201);
+    assert.equal(response.json<HotelResponse>().name, 'Hillside');
+  });
+
+  // ON DELETE CASCADE, decided when ownership was settled.
+  test('deleting takes the hotel rooms with it', async () => {
+    const auth = await loginAs(app);
+    const hotel = await createHotel(auth);
+    const room = await addRoom(hotel.json<HotelResponse>().id, 101);
+    assert.equal(room.statusCode, 201);
+
+    await remove(auth);
+
+    const readBack = await app.inject({ url: `/v1/rooms/${room.json<{ id: string }>().id}` });
+    assert.equal(readBack.statusCode, 404);
+  });
+
+  test('deleting leaves another hotel rooms alone', async () => {
+    const first = await loginAs(app, 'first@example.com');
+    const second = await loginAs(app, 'second@example.com');
+    const doomed = await createHotel(first, { name: 'Seaview' });
+    const spared = await createHotel(second, { name: 'Hillside' });
+    await addRoom(doomed.json<HotelResponse>().id, 101);
+    const survivor = await addRoom(spared.json<HotelResponse>().id, 101);
+
+    await remove(first);
+
+    const readBack = await app.inject({ url: `/v1/rooms/${survivor.json<{ id: string }>().id}` });
+    assert.equal(readBack.statusCode, 200);
+  });
+
+  test('a delete needs a session, a hotel and a csrf token', async () => {
+    const auth = await loginAs(app);
+
+    const noHotel = await remove(auth);
+    await createHotel(auth);
+    const anonymous = await app.inject({ method: 'DELETE', url: '/v1/hotel' });
+    const noToken = await app.inject({
+      method: 'DELETE',
+      url: '/v1/hotel',
+      headers: { cookie: auth.cookie },
+    });
+
+    assert.equal(noHotel.statusCode, 403);
+    assert.equal(anonymous.statusCode, 401);
+    assert.equal(noToken.statusCode, 403);
+  });
 });

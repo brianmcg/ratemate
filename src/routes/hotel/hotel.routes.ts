@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import { z } from 'zod';
 import { hotelBodySchema, hotelResponseSchema } from './hotel.schema.js';
-import { createOwnHotel, findHotelById } from './hotel.service.js';
+import { createOwnHotel, deleteOwnHotel, findHotelById, renameOwnHotel } from './hotel.service.js';
 import type { Hotel } from '@api/db/schema/index.js';
 import {
   authenticate,
@@ -64,6 +65,52 @@ export const ownHotelRoutes: FastifyPluginAsyncZod = async (fastify) => {
       }
 
       return toHotelResponse(hotel);
+    },
+  );
+
+  fastify.patch(
+    '/',
+    {
+      preHandler: [authenticate, requireHotel, requireCsrf],
+      schema: {
+        body: hotelBodySchema,
+        response: {
+          200: hotelResponseSchema,
+          401: errorResponseSchema,
+          403: errorResponseSchema,
+          404: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const hotel = await renameOwnHotel(request.db, request.hotelId, request.body);
+
+      if (!hotel) {
+        throw httpError(404, 'Hotel not found');
+      }
+
+      return toHotelResponse(hotel);
+    },
+  );
+
+  fastify.delete(
+    '/',
+    {
+      preHandler: [authenticate, requireHotel, requireCsrf],
+      schema: {
+        response: {
+          204: z.void(),
+          401: errorResponseSchema,
+          403: errorResponseSchema,
+        },
+      },
+    },
+    async (request, reply) => {
+      // Cascades the rooms and nulls the owner's hotel_id, so the account
+      // survives and may create another.
+      await deleteOwnHotel(request.db, request.hotelId);
+
+      return reply.code(204).send();
     },
   );
 };
