@@ -1,0 +1,406 @@
+# Implementation Plan: Validate with JSON Schema
+
+**Spec:** `docs/specs/0004-json-schema-validation.md`
+**ADR:** `docs/decisions/0002-validate-with-json-schema-via-typebox.md`
+**Status:** not started. Branch `feat/json-schema-validation`, from `2dd6e92`.
+
+## Overview
+
+Eight tasks. Zod and JSON Schema cannot share a Fastify instance -- the Zod validator throws
+`Cannot read properties of undefined (reading 'run')` when handed a plain schema -- so the
+naive migration is one 12-file commit. This plan avoids that.
+
+Fastify's compilers are per-instance and inherited. A child plugin MAY set its own. So Task 1
+moves the Zod compilers **down** into each route plugin and leaves the root on Fastify's
+default `ajv`. After that every module migrates on its own, and the suite is green after each
+one.
+
+This was verified before planning, not assumed: a root instance serving one Zod plugin, one
+JSON Schema plugin, a nested Zod plugin, and a root JSON Schema probe all compiled and answered
+correctly on one instance.
+
+## Architecture decisions
+
+- **The compilers move down before anything else.** That single change is what converts an
+  atomic 12-file rewrite into six small ones. It has no effect on behaviour: every route keeps
+  the compiler it has today, merely set one level lower.
+- **`health` goes first, because it is the only module that imports no shared schema.** It
+  proves validation, serialization, type inference and the build end to end on two files. A
+  failure there is cheap; the same failure discovered in Task 4 is not.
+- **Two shared schemas are duplicated, briefly, and the plan names their execution date.**
+  `errorResponseSchema` has four consumers and `paginationQuerySchema` has three, so a TypeBox
+  copy MUST live beside the Zod one until the last consumer moves. Task 5 deletes the
+  pagination pair, Task 6 the error pair. `hotelScopeParametersSchema` is never duplicated: its
+  only two consumers both migrate in Task 4.
+- **Rooms and hotels migrate together.** `roomParametersSchema` extends the scope schema, and
+  `roomRoutes` is registered inside the hotels subtree, so it inherits that plugin's compiler.
+  Splitting them would need both a third duplicated schema and a temporary compiler shim, to
+  save one file.
+- **Task 3 writes tests that pass before the code changes.** Nothing today asserts that
+  `"  Seaview  "` is stored trimmed, or that `"   "` is refused. Zod does both. Those tests are
+  written while Zod still satisfies them, so they become the contract Task 4 MUST preserve
+  rather than a description of whatever it produces.
+- **`removeAdditional` is guarded in Task 1, not at the end.** It is the one failure in this
+  migration that fails **open**: the route keeps working and silently stops enforcing. Four
+  existing tests already catch it incidentally -- `rejects a body that tries to set the role`
+  asserts both a 400 and that no user was stored -- but incidental coverage does not tell a
+  reader what broke.
+
+## Dependency graph
+
+```text
+T1 compilers into plugins + removeAdditional guard   (no behaviour change)
+     │
+     ├── T2 health .............. proving ground, imports nothing shared
+     │
+     └── T3 hotel-name tests .... pass on zod today, become task 4's contract
+              │
+         T4 shared schemas + hotels + rooms
+              │   scope: converted, zod copy deleted
+              │   pagination + errors: typebox copy added beside zod
+              │
+              ├── T5 users ...... deletes the zod pagination schemas
+              │        │
+              │   T6 auth ....... deletes the zod errorResponseSchema
+              │        │
+              │   T7 env.ts + remove zod from package.json
+              │        │
+              │   T8 docs, archive the plan
+```
+
+---
+
+## Phase 1: Enabling
+
+### Task 1: Move the Zod compilers into the route plugins
+
+**Description:** Add the TypeBox packages. Take `setValidatorCompiler` and
+`setSerializerCompiler` off the root instance and set them inside `healthRoutes`, `authRoutes`,
+`hotelRoutes` and `userRoutes`. `roomRoutes` needs none: it is registered inside the hotels
+subtree and inherits from it. Set `removeAdditional: false`. No schema changes.
+
+`tests/utils/errors.test.ts` registers `/__validates` with a Zod schema on the **root**
+instance, which no longer has a Zod compiler. That probe MUST become TypeBox, and it is where
+this task's new assertions live.
+
+**Acceptance criteria:**
+
+- [ ] `typebox` and `@fastify/type-provider-typebox` are dependencies. The package is `typebox`
+      (v1), not `@sinclair/typebox` (v0.34); the provider peers on the former.
+- [ ] `buildApp()` passes `ajv: { customOptions: { removeAdditional: false } }` and sets no
+      compilers.
+- [ ] The four route plugins each set both Zod compilers as their first statements.
+- [ ] A new test asserts a JSON Schema route refuses an unknown body key with 400, naming
+      `removeAdditional` in a comment as the reason it exists (R2).
+- [ ] A new test asserts the 400 body does not contain the caller's key, using
+      `<img src=x onerror=alert(1)>` as that key (R6.1).
+
+**Verification:**
+
+- [ ] `yarn test` green. Test count rises by exactly 2.
+- [ ] `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn build`.
+- [ ] Reverting only the `removeAdditional` line turns the two new tests red, plus
+      `rejects a body that tries to set the role`. Confirm this by hand; do not commit it.
+
+**Dependencies:** None.
+
+**Files likely touched:** `package.json`, `yarn.lock`, `src/app.ts`,
+`src/routes/{health,auth,hotels,users}/*.routes.ts`, `tests/utils/errors.test.ts`
+
+**Estimated scope:** Medium. Eight files, two lines each.
+
+---
+
+### Task 2: Migrate health to TypeBox
+
+**Description:** Convert `health.schema.ts` and `health.routes.ts`, and delete that plugin's
+Zod compilers. `health` imports no shared schema, so it migrates alone. This is the proving
+ground for the whole mechanism.
+
+**Acceptance criteria:**
+
+- [ ] `z.enum([...])` becomes `Type.Union([Type.Literal(...), ...])`; `z.literal('ok')` becomes
+      `Type.Literal('ok')`.
+- [ ] `healthRoutes` sets no compiler and imports nothing from `zod`.
+- [ ] `/health/live` and `/health/ready` return byte-identical bodies to today.
+- [ ] Both routes keep `config: { rateLimit: false }`.
+
+**Verification:**
+
+- [ ] `yarn test` green, count unchanged.
+- [ ] `tests/routes/health/` passes when run alone.
+- [ ] `yarn build`, then `node dist/index.js` serves `/health/live`. This is the first proof
+      that `fast-json-stringify` compiles under the built output, not only under `tsx`.
+
+**Dependencies:** T1.
+
+**Files likely touched:** `src/routes/health/health.schema.ts`,
+`src/routes/health/health.routes.ts`
+
+**Estimated scope:** Small.
+
+---
+
+## Phase 2: Pin the behaviour that is about to change
+
+### Task 3: Test hotel-name normalisation before it moves
+
+**Description:** `z.string().trim().min(1)` both rejects a blank name and stores a trimmed one.
+Nothing asserts either. Write those tests now, while Zod still satisfies them, and move the
+trim into `hotels.service.ts`. Both changes are invisible today. That is the point: they make
+Task 4's schema change provable rather than merely plausible.
+
+**Acceptance criteria:**
+
+- [ ] A test asserts `POST /v1/hotels` with `"  Seaview  "` stores and returns `"Seaview"`.
+- [ ] A test asserts a whitespace-only name returns 400.
+- [ ] A test asserts the same two rules for `PATCH`.
+- [ ] `hotels.service.ts` trims the name on create and on update.
+- [ ] `hotelBodySchema` is unchanged in this task.
+
+**Verification:**
+
+- [ ] `yarn test` green with `.trim()` still in the schema. The tests MUST pass before the
+      schema changes, or they are not pinning existing behaviour.
+- [ ] Removing `.trim()` from the schema leaves them green, because the service now trims.
+      Confirm by hand; do not commit it.
+
+**Dependencies:** None. MAY run in parallel with T1 and T2.
+
+**Files likely touched:** `src/routes/hotels/hotels.service.ts`,
+`tests/routes/hotels/hotels.test.ts`
+
+**Estimated scope:** Small.
+
+---
+
+### Checkpoint A: after Tasks 1-3
+
+- [ ] `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test`, `yarn build` all pass.
+- [ ] One module serves JSON Schema; the other four still serve Zod; one instance runs both.
+- [ ] The `removeAdditional` guard is in place and proven to fail when reverted.
+- [ ] Review with Brian before Task 4. It is the largest task and the hardest to unpick.
+
+---
+
+## Phase 3: The migration
+
+### Task 4: Shared schemas and the hotels tree
+
+**Description:** The core of the work. Convert `hotelScopeParametersSchema` outright, add
+TypeBox versions of the pagination and error schemas beside the Zod ones, and migrate both
+`hotels` and `rooms`.
+
+**Acceptance criteria:**
+
+- [ ] `scope.ts` exports only the TypeBox `hotelScopeParametersSchema`. `me`-or-uuid becomes
+      `Type.Union([Type.Literal('me'), Type.String({ format: 'uuid' })])`, and its Zod version
+      is deleted in this task.
+- [ ] `pagination.ts` and `errors.ts` each export a TypeBox schema **alongside** the Zod one.
+      Both files carry a comment naming the task that deletes the Zod copy: T5 and T6.
+- [ ] `pageResponseSchema` stays generic: `<T extends TSchema>(item: T) => Type.Object({...})`.
+- [ ] `paginationQuerySchema` keeps `minimum: 1`, `maximum: 100`, `default: 50` and
+      `additionalProperties: false`.
+- [ ] `roomUpdateBodySchema` becomes `Type.Partial(roomBodySchema, { minProperties: 1 })`. The
+      `.refine()` is deleted, not translated.
+- [ ] `hotelBodySchema`'s name becomes
+      `Type.String({ minLength: 1, maxLength: 256, pattern: '\\S' })`, with no `.trim()`.
+- [ ] The 204 on `DELETE /rooms/:id` declares no response schema. `z.void()` is deleted.
+- [ ] Neither plugin sets a compiler, and neither imports `zod`.
+
+**Verification:**
+
+- [ ] `yarn test` green, count unchanged from Checkpoint A.
+- [ ] `?offset=10` returns 400 on both list endpoints.
+- [ ] An empty `PATCH /rooms/:id` body returns 400.
+- [ ] The hostile-name test still round-trips byte for byte.
+- [ ] Task 3's four normalisation tests still pass, now against `pattern` plus a service trim.
+- [ ] A cursor issued by `/hotels` is still refused by `/rooms` with `ERR_INVALID_CURSOR`.
+- [ ] Each of `tests/routes/hotels/` and `tests/routes/rooms/` passes when run alone.
+
+**Dependencies:** T1, T3.
+
+**Files likely touched:** `src/routes/scope.ts`, `src/utils/pagination.ts`,
+`src/utils/errors.ts`, `src/routes/hotels/{hotels.schema,hotels.routes}.ts`,
+`src/routes/rooms/{rooms.schema,rooms.routes}.ts`
+
+**Estimated scope:** Large. Seven files. This is the one task at the top of the range, and it
+is deliberate: the alternative split needs a third duplicated schema and a compiler shim to
+save one file.
+
+---
+
+### Task 5: Migrate users
+
+**Description:** Convert `users.schema.ts` and `users.routes.ts`. `users` was the last consumer
+of the Zod pagination schemas, so delete them.
+
+**Acceptance criteria:**
+
+- [ ] `accountSchema` and `accountListResponseSchema` are TypeBox. `hotelId` becomes
+      `Type.Union([Type.String({ format: 'uuid' }), Type.Null()])`.
+- [ ] The Zod `paginationQuerySchema` and `pageResponseSchema` are deleted from
+      `pagination.ts`, and the comment naming T5 goes with them.
+- [ ] `GET /v1/users` keeps `requireAdmin`.
+- [ ] `userRoutes` sets no compiler and imports nothing from `zod`.
+
+**Verification:**
+
+- [ ] `yarn test` green, count unchanged.
+- [ ] `grep -rn "zod" src/utils/pagination.ts` returns nothing.
+- [ ] A non-admin still gets 403 from `GET /v1/users`.
+
+**Dependencies:** T4.
+
+**Files likely touched:** `src/routes/users/{users.schema,users.routes}.ts`,
+`src/utils/pagination.ts`
+
+**Estimated scope:** Small.
+
+---
+
+### Task 6: Migrate auth
+
+**Description:** Convert `auth.schema.ts` and `auth.routes.ts`. `auth` was the last consumer of
+the Zod `errorResponseSchema`, so delete it. After this task no route module uses Zod.
+
+**Acceptance criteria:**
+
+- [ ] `registerBodySchema` and `loginBodySchema` are TypeBox and keep
+      `additionalProperties: false`. `z.email().max(256)` becomes
+      `Type.String({ format: 'email', maxLength: 256 })`.
+- [ ] `loginBodySchema` stays looser than `registerBodySchema`: no `format`, no `minLength`.
+      An account created under an older policy MUST still be able to log in.
+- [ ] The Zod `errorResponseSchema` is deleted from `errors.ts`.
+- [ ] No file under `src/routes/` imports `zod` or `fastify-type-provider-zod`.
+
+**Verification:**
+
+- [ ] `yarn test` green, count unchanged.
+- [ ] Both strict-body tests in `auth.test.ts` still pass: the one refusing a `role` and the
+      one refusing a `hotelId`. These are the R2 guard in its most load-bearing form.
+- [ ] Login still answers one message for a wrong password and an unknown address.
+- [ ] `tests/routes/auth/` passes when run alone.
+
+**Dependencies:** T5.
+
+**Files likely touched:** `src/routes/auth/{auth.schema,auth.routes}.ts`, `src/utils/errors.ts`
+
+**Estimated scope:** Small.
+
+---
+
+### Checkpoint B: after Tasks 4-6
+
+- [ ] All five gates pass.
+- [ ] `grep -rn "zod" src/routes/ src/utils/errors.ts src/utils/pagination.ts` returns nothing.
+- [ ] `zod` survives only in `src/utils/env.ts`.
+- [ ] Every suite passes when run alone.
+
+---
+
+## Phase 4: Removal
+
+### Task 7: Migrate env.ts and remove Zod
+
+**Description:** The last Zod consumer. `env.ts` uses `.transform()` for `CORS_ORIGINS` and
+`TRUST_PROXY`, which JSON Schema cannot do. Those become plain functions applied after
+validation, consistent with the hotel-name trim in Task 3.
+
+The composition MUST be explicit:
+
+```ts
+const parsed = Value.Convert(
+  schema,
+  Value.Default(schema, Value.Clean(schema, { ...process.env })),
+);
+Value.Assert(schema, parsed);
+```
+
+`Value.Parse`'s pipeline argument does not apply defaults the way the operations do
+individually. This was verified.
+
+**Acceptance criteria:**
+
+- [ ] `env` keeps its exact exported shape. `CORS_ORIGINS` is `string[]`; `TRUST_PROXY` is
+      `boolean | string[]`.
+- [ ] A missing `DATABASE_URL` or `REDIS_URL` under `NODE_ENV=production` still fails at boot.
+- [ ] `COOKIE_SECRET` under 32 characters still fails at boot.
+- [ ] `PORT=3000` from the environment still arrives as the number `3000`.
+- [ ] `zod` and `fastify-type-provider-zod` are removed from `package.json`.
+- [ ] The per-plugin compiler lines added in Task 1 are all gone.
+
+**Verification:**
+
+- [ ] `yarn test` green, count unchanged.
+- [ ] `grep -rn "zod" src/ package.json` returns nothing.
+- [ ] `yarn build && yarn start` boots and serves `/health/ready`.
+- [ ] `rm -rf node_modules && yarn install` then `yarn test`, proving nothing depended on a
+      stale `zod` still resolvable in the tree.
+
+**Dependencies:** T6.
+
+**Files likely touched:** `src/utils/env.ts`, `package.json`, `yarn.lock`,
+`tests/utils/env.test.ts`
+
+**Estimated scope:** Medium.
+
+---
+
+### Task 8: Record the conventions and archive the plan
+
+**Description:** `CLAUDE.md` still tells the next contributor to write Zod (R7).
+
+**Acceptance criteria:**
+
+- [ ] "When adding a route or resource" names JSON Schema and TypeBox, and cites ADR-0002 in
+      place of ADR-0001.
+- [ ] "When registering a plugin or changing startup and shutdown" carries the
+      `removeAdditional: false` requirement and why it fails open.
+- [ ] "When handling text a user typed" records that a 400 no longer echoes the caller's key,
+      and keeps the standing rule that a frontend MUST NOT render an error as HTML.
+- [ ] A note that normalisation belongs in services, because JSON Schema does not transform.
+- [ ] `tasks/plan.md` moves to `docs/plans/0004-json-schema-validation.md` with a
+      "Deviations as built" section.
+
+**Verification:**
+
+- [ ] `yarn lint` and `yarn format:check` pass over the markdown.
+- [ ] No sentence in `CLAUDE.md` still recommends Zod.
+
+**Dependencies:** T7.
+
+**Files likely touched:** `CLAUDE.md`, `tasks/plan.md` -> `docs/plans/`
+
+**Estimated scope:** Small.
+
+---
+
+### Checkpoint C: complete
+
+- [ ] All five gates pass.
+- [ ] Every acceptance criterion in `docs/specs/0004-json-schema-validation.md` is met.
+- [ ] Test count is Checkpoint A's, unchanged by Tasks 4-8.
+- [ ] Ready for review on `feat/json-schema-validation`.
+
+---
+
+## Risks and mitigations
+
+| Risk                                                                              | Impact | Mitigation                                                                                                                                                 |
+| --------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `removeAdditional` left at its default silently disables every strict schema      | High   | T1 sets it and tests it, before any schema moves. Four existing tests already fail if it regresses.                                                        |
+| A duplicated shared schema drifts from its Zod twin mid-migration                 | Medium | Both copies are deleted within two tasks, and each file names the task that deletes it. The shapes are frozen by R1.                                       |
+| `fast-json-stringify` behaves differently under the built output than under `tsx` | Medium | T2 runs `yarn build && node dist/index.js` on the smallest possible module.                                                                                |
+| An `ajv` coercion differs from Zod's on the query string                          | Low    | ajv coerces `'true'`/`'false'` and numeric strings; anything else is a 400, not a silent pass. The pagination suite covers it.                             |
+| A test asserting validation message text breaks                                   | Low    | Only one does: `errors.test.ts` matches `/number/v`, and ajv answers `body/number must be integer`. Fix by asserting `statusCode` and `code` if it breaks. |
+
+## Open questions
+
+None. The three that mattered were settled by measurement before planning:
+
+- Can Zod and JSON Schema share an instance? No -- the Zod compiler throws on a plain schema.
+- Can a child plugin override the compiler, so the migration is incremental? Yes, including a
+  nested plugin inheriting from its parent.
+- Does TypeBox infer types without `as const satisfies JSONSchema`? Yes, verified under
+  `--strict` on TypeScript 6.
