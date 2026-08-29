@@ -1,6 +1,6 @@
 import { Buffer } from 'node:buffer';
-import { type TSchema, Type } from 'typebox';
-import { z } from 'zod';
+import { type Static, type TSchema, Type } from 'typebox';
+import { Value } from 'typebox/value';
 import { InvalidCursor } from './errors.js';
 
 // A position in the (created_at, id) ordering. `created_at` alone can tie, so
@@ -15,10 +15,10 @@ export type Cursor = {
 // plausible page, and it is where a version would go if the sort key changed.
 export type CursorCollection = 'hotels' | 'rooms' | 'users';
 
-const cursorPayloadSchema = z.object({
-  c: z.enum(['hotels', 'rooms', 'users']),
-  t: z.iso.datetime(),
-  i: z.uuid(),
+const cursorPayloadSchema = Type.Object({
+  c: Type.Union([Type.Literal('hotels'), Type.Literal('rooms'), Type.Literal('users')]),
+  t: Type.String({ format: 'date-time' }),
+  i: Type.String({ format: 'uuid' }),
 });
 
 // Opaque on purpose. A client that decodes this would couple itself to the sort
@@ -42,7 +42,11 @@ export const decodeCursor = (
 
   try {
     const json: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
-    payload = cursorPayloadSchema.parse(json);
+    // Throws on a bad shape, and on a malformed uuid or timestamp: TypeBox
+    // checks `format` by default, so a forged cursor cannot reach the query and
+    // fail there as a 500.
+    Value.Assert(cursorPayloadSchema, json);
+    payload = json;
   } catch {
     throw new InvalidCursor();
   }
@@ -73,11 +77,7 @@ export const paginationQuerySchema = Type.Object(
   { additionalProperties: false },
 );
 
-// Task 5 changes this to Static<typeof paginationQuerySchema>. Until then it
-// MUST stay the zod inference: exactOptionalPropertyTypes makes zod's
-// `cursor?: string | undefined` and TypeBox's `cursor?: string` distinct types,
-// and users still passes the zod shape. The wider one accepts both.
-export type PaginationQuery = z.infer<typeof paginationQuerySchemaZod>;
+export type PaginationQuery = Static<typeof paginationQuerySchema>;
 
 // What every list endpoint returns. `hasMore` is free: the query asks for one
 // row more than the page and reports whether it arrived.
@@ -87,22 +87,4 @@ export const pageResponseSchema = <T extends TSchema>(item: T) =>
     nextCursor: Type.Union([Type.String(), Type.Null()]),
     hasMore: Type.Boolean(),
     total: Type.Optional(Type.Integer({ minimum: 0 })),
-  });
-
-// The same two in zod, for the modules that still validate with it. Task 5
-// migrates the last of them, users, and deletes both.
-export const paginationQuerySchemaZod = z
-  .object({
-    limit: z.coerce.number().int().min(1).max(100).default(50),
-    cursor: z.string().optional(),
-    includeTotal: z.stringbool().default(false),
-  })
-  .strict();
-
-export const pageResponseSchemaZod = <T extends z.ZodType>(item: T) =>
-  z.object({
-    items: z.array(item),
-    nextCursor: z.string().nullable(),
-    hasMore: z.boolean(),
-    total: z.number().int().nonnegative().optional(),
   });
