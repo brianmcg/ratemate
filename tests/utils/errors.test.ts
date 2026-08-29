@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { z } from 'zod';
 import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
-import { httpError } from '@api/utils/index.js';
+import { RoomNotFound } from '@api/utils/index.js';
 import type { ErrorResponse } from '@tests/types.js';
 
 describe('error contract', () => {
@@ -21,7 +21,7 @@ describe('error contract', () => {
     // Anonymous probes, so this suite asserts the error shape rather than an
     // application route's authorisation.
     app.get('/__missing', async () => {
-      throw httpError(404, 'Room not found');
+      throw new RoomNotFound();
     });
 
     app.post(
@@ -40,7 +40,7 @@ describe('error contract', () => {
   });
 
   const keysOf = (body: ErrorResponse) => Object.keys(body).toSorted();
-  const expected = ['error', 'message', 'requestId', 'statusCode'];
+  const expected = ['code', 'error', 'message', 'requestId', 'statusCode'];
 
   test('a thrown error, a bad body, and an unrouted url share one shape', async () => {
     const responses = await Promise.all([
@@ -64,6 +64,42 @@ describe('error contract', () => {
       responses.map((response) => response.statusCode),
       [404, 400, 404, 500],
     );
+  });
+
+  // Prose is not an identifier. A client MUST be able to tell one 409 from
+  // another without matching on a sentence that may be reworded.
+  test('a deliberate error carries its own machine-readable code', async () => {
+    const response = await app.inject({ url: '/__missing' });
+
+    assert.equal(response.json<ErrorResponse>().code, 'ERR_ROOM_NOT_FOUND');
+  });
+
+  // Fastify sets this one, and the handler used to discard it.
+  test('a validation failure carries fastify own code', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/__validates',
+      headers: { 'content-type': 'application/json' },
+      payload: { number: 'not a number' },
+    });
+
+    assert.equal(response.json<ErrorResponse>().code, 'FST_ERR_VALIDATION');
+  });
+
+  test('an unrouted url carries a code too', async () => {
+    const response = await app.inject({ url: '/v1/nope' });
+
+    assert.equal(response.json<ErrorResponse>().code, 'ERR_ROUTE_NOT_FOUND');
+  });
+
+  // A 5xx MUST NOT disclose the underlying failure, and a driver's own code is
+  // part of that failure.
+  test('a 5xx reports a generic code, not the one it was thrown with', async () => {
+    const response = await app.inject({ url: '/__throws' });
+
+    const body = response.json<ErrorResponse>();
+    assert.equal(body.code, 'ERR_INTERNAL');
+    assert.doesNotMatch(response.payload, /hunter2|postgres:\/\//v);
   });
 
   test('a 4xx keeps its message, because it describes what the caller sent', async () => {

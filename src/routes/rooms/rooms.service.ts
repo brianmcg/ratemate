@@ -2,26 +2,27 @@ import { and, asc, count, eq } from 'drizzle-orm';
 import type { RoomBody, RoomListQuery, RoomUpdateBody } from './rooms.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Room, rooms } from '@api/db/schema/index.js';
-import { httpError, isConstraintViolation } from '@api/utils/index.js';
+import { isConstraintViolation, RoomNumberTaken } from '@api/utils/index.js';
 
 // Matched by name, so another constraint on rooms is not reported as a
 // duplicate number.
 const NUMBER_CONSTRAINT = 'rooms_hotel_number_unique';
 
-// A patch that changes only the bed count carries no number to name.
-const duplicateMessage = (number: number | undefined) =>
-  number === undefined
-    ? 'That room number already exists in this hotel'
-    : `Room number ${number} already exists in this hotel`;
-
 // Translated here, not in the route, so a driver error code does not travel up
 // to HTTP wiring. Unhandled it answers 500.
+//
+// A patch may omit the number, in which case this constraint cannot fire: the
+// index is on (hotel_id, number), and a room cannot move between hotels. If it
+// somehow does, that is an impossible state and MUST surface as a 500 rather
+// than as a conflict message naming a number nobody sent.
 const asConflict = async <T>(work: Promise<T>, number: number | undefined): Promise<T> => {
   try {
     return await work;
   } catch (error: unknown) {
-    if (isConstraintViolation(error, 'uniqueViolation', NUMBER_CONSTRAINT)) {
-      throw httpError(409, duplicateMessage(number));
+    const isDuplicate = isConstraintViolation(error, 'uniqueViolation', NUMBER_CONSTRAINT);
+
+    if (number !== undefined && isDuplicate) {
+      throw new RoomNumberTaken(number);
     }
 
     throw error;

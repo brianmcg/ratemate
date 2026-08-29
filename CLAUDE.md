@@ -65,8 +65,10 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 
 ## When returning an error
 
-- Throw `httpError(status, message)`. Do NOT hand-build with `reply.code(...).send(...)` — the shape drifts.
-- 5xx never returns its own message: a driver error's message is the failing SQL, table and column names included. It goes to `request.log.error`; the client gets generic status text. This is deliberately not relaxed in development.
+- Throw one of the error types in `src/utils/errors.ts`, built with `@fastify/error`. Do NOT hand-build with `reply.code(...).send(...)` — the shape drifts.
+- A new error MUST be declared there with its own `ERR_*` code, not thrown inline. That file is the whole vocabulary a client has to understand.
+- The **code** is the identifier, not the message. A client branches on `code`; prose gets reworded. Fastify's own codes (`FST_ERR_VALIDATION`) pass through unchanged.
+- 5xx never returns its own message or its own code: a driver error's message is the failing SQL, table and column names included, and its code is part of the same failure. Both are replaced with `ERR_INTERNAL`. It goes to `request.log.error`; the client gets generic status text. This is deliberately not relaxed in development.
 - Declare `errorResponseSchema` for any error status a route documents.
 - A constraint violation MUST be translated in the service, with `isConstraintViolation`, so a driver error code never reaches HTTP wiring. Match the constraint by name: a second constraint on the table would otherwise report the wrong conflict.
 

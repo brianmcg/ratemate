@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { eq } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { httpError } from './errors.js';
+import { AdminRequired, AuthenticationRequired, CsrfTokenInvalid, NoHotel } from './errors.js';
 import { env } from './env.js';
 import { readSession } from './session.js';
 import { users } from '@api/db/schema/index.js';
@@ -43,7 +43,7 @@ export const requireCsrf = async (request: FastifyRequest): Promise<void> => {
   const provided = request.headers['x-csrf-token'];
 
   if (typeof provided !== 'string' || !tokensMatch(provided, request.session.csrfToken)) {
-    throw httpError(403, 'Missing or invalid CSRF token');
+    throw new CsrfTokenInvalid();
   }
 };
 
@@ -76,14 +76,14 @@ export const authenticate = async (request: FastifyRequest, reply: FastifyReply)
   const raw = request.cookies[SESSION_COOKIE];
 
   if (raw === undefined) {
-    throw httpError(401, 'Authentication required');
+    throw new AuthenticationRequired();
   }
 
   // A forged or tampered id is rejected here, before redis is touched.
   const unsigned = request.unsignCookie(raw);
 
   if (!unsigned.valid || unsigned.value === null) {
-    throw httpError(401, 'Authentication required');
+    throw new AuthenticationRequired();
   }
 
   // A redis failure rejects rather than reading as "no session". Authentication
@@ -91,7 +91,7 @@ export const authenticate = async (request: FastifyRequest, reply: FastifyReply)
   const session = await readSession(request.redis, unsigned.value);
 
   if (!session) {
-    throw httpError(401, 'Authentication required');
+    throw new AuthenticationRequired();
   }
 
   const [user] = await request.db
@@ -106,7 +106,7 @@ export const authenticate = async (request: FastifyRequest, reply: FastifyReply)
 
   // A session can outlive the account it names.
   if (!user) {
-    throw httpError(401, 'Authentication required');
+    throw new AuthenticationRequired();
   }
 
   request.user = user;
@@ -122,7 +122,7 @@ export const authenticate = async (request: FastifyRequest, reply: FastifyReply)
 // A registered account has no hotel until it creates one.
 export const requireHotel = async (request: FastifyRequest): Promise<void> => {
   if (request.user.hotelId === null) {
-    throw httpError(403, 'This account has no hotel');
+    throw new NoHotel();
   }
 };
 
@@ -130,6 +130,6 @@ export const requireHotel = async (request: FastifyRequest): Promise<void> => {
 // the hotel listing and the account listing.
 export const requireAdmin = async (request: FastifyRequest): Promise<void> => {
   if (request.user.role !== 'admin') {
-    throw httpError(403, 'Administrator access required');
+    throw new AdminRequired();
   }
 };

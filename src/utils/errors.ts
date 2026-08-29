@@ -1,4 +1,5 @@
 import { STATUS_CODES } from 'node:http';
+import createError from '@fastify/error';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 
@@ -6,18 +7,84 @@ import { z } from 'zod';
 // validation and not-found. requestId is the logs' reqId.
 export const errorResponseSchema = z.object({
   statusCode: z.number().int(),
+  // The stable identifier. A client branches on this, never on `message`.
+  code: z.string(),
   error: z.string(),
   message: z.string(),
   requestId: z.string(),
 });
 
-// Deliberate errors MUST be raised through this: statusCode is how Fastify
-// tells an HTTP status from a crash.
-export const httpError = (statusCode: number, message: string): FastifyError => {
-  const error = new Error(message) as FastifyError;
-  error.statusCode = statusCode;
-  return error;
-};
+// Every error this API raises deliberately is declared here, with a code.
+//
+// The code, not the message, is the identifier. Prose gets reworded; a client
+// that branches on a sentence breaks when it does. Built with @fastify/error,
+// which is what Fastify uses for its own FST_ERR_* codes, so ours travel the
+// same path.
+//
+// A new error MUST be added here rather than thrown inline, so this list stays
+// the whole vocabulary a client has to understand.
+
+export const AuthenticationRequired = createError(
+  'ERR_AUTHENTICATION_REQUIRED',
+  'Authentication required',
+  401,
+);
+
+// One message for a wrong password and an unknown address alike. Naming which
+// half was wrong would report whether an address has an account.
+export const InvalidCredentials = createError(
+  'ERR_INVALID_CREDENTIALS',
+  'Email address or password is incorrect',
+  401,
+);
+
+export const AdminRequired = createError(
+  'ERR_ADMIN_REQUIRED',
+  'Administrator access required',
+  403,
+);
+
+export const AdminCannotOwnHotel = createError(
+  'ERR_ADMIN_CANNOT_OWN_HOTEL',
+  'An administrator cannot own a hotel',
+  403,
+);
+
+export const CsrfTokenInvalid = createError(
+  'ERR_CSRF_TOKEN_INVALID',
+  'Missing or invalid CSRF token',
+  403,
+);
+
+export const NoHotel = createError('ERR_NO_HOTEL', 'This account has no hotel', 403);
+
+export const HotelNotFound = createError('ERR_HOTEL_NOT_FOUND', 'Hotel not found', 404);
+
+export const RoomNotFound = createError('ERR_ROOM_NOT_FOUND', 'Room not found', 404);
+
+export const RouteNotFound = createError('ERR_ROUTE_NOT_FOUND', 'Route %s:%s not found', 404);
+
+export const EmailAlreadyRegistered = createError(
+  'ERR_EMAIL_TAKEN',
+  'That email address is already registered',
+  409,
+);
+
+export const HotelAlreadyOwned = createError(
+  'ERR_HOTEL_ALREADY_OWNED',
+  'This account already has a hotel',
+  409,
+);
+
+export const RoomNumberTaken = createError(
+  'ERR_ROOM_NUMBER_TAKEN',
+  'Room number %s already exists in this hotel',
+  409,
+);
+
+// What a 5xx reports. The thrown error's own code is part of the failure and is
+// withheld with its message.
+const INTERNAL_CODE = 'ERR_INTERNAL';
 
 const statusText = (statusCode: number) => STATUS_CODES[statusCode] ?? 'Error';
 
@@ -31,6 +98,7 @@ export const errorHandler = (error: FastifyError, request: FastifyRequest, reply
 
     return reply.code(statusCode).send({
       statusCode,
+      code: INTERNAL_CODE,
       error: statusText(statusCode),
       message: statusText(statusCode),
       requestId: request.id,
@@ -42,6 +110,10 @@ export const errorHandler = (error: FastifyError, request: FastifyRequest, reply
 
   return reply.code(statusCode).send({
     statusCode,
+    // Fastify sets its own code on validation failures; ours come from the
+    // registry above. Anything without one is a programming error, not a
+    // vocabulary a client should learn.
+    code: error.code ?? INTERNAL_CODE,
     error: statusText(statusCode),
     message: error.message,
     requestId: request.id,
@@ -51,6 +123,7 @@ export const errorHandler = (error: FastifyError, request: FastifyRequest, reply
 export const notFoundHandler = (request: FastifyRequest, reply: FastifyReply) =>
   reply.code(404).send({
     statusCode: 404,
+    code: 'ERR_ROUTE_NOT_FOUND',
     error: statusText(404),
     message: `Route ${request.method}:${request.url} not found`,
     requestId: request.id,

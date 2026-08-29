@@ -62,6 +62,7 @@ export type AdminUserListResponse = {
 
 export type ErrorResponse = {
   statusCode: number;
+  code: string;
   error: string;
   message: string;
   requestId: string;

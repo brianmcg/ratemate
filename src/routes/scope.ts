@@ -3,7 +3,7 @@ import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels } from '@api/db/schema/index.js';
-import { httpError } from '@api/utils/index.js';
+import { HotelNotFound, NoHotel } from '@api/utils/index.js';
 
 // `me` means the caller's own, which the server already knows. Asking a client
 // to restate its own id invites it sending the wrong one.
@@ -32,7 +32,7 @@ export const resolveHotelScope = async (request: FastifyRequest): Promise<string
 
   if (hotelId === 'me') {
     if (request.user.hotelId === null) {
-      throw httpError(403, 'This account has no hotel');
+      throw new NoHotel();
     }
 
     return request.user.hotelId;
@@ -46,7 +46,7 @@ export const resolveHotelScope = async (request: FastifyRequest): Promise<string
     const hotel = await findHotel(request.db, hotelId);
 
     if (!hotel) {
-      throw httpError(404, 'Hotel not found');
+      throw new HotelNotFound();
     }
 
     request.resolvedHotel = hotel;
@@ -59,5 +59,5 @@ export const resolveHotelScope = async (request: FastifyRequest): Promise<string
   }
 
   // Existence is not disclosed, so this is 404 rather than 403.
-  throw httpError(404, 'Hotel not found');
+  throw new HotelNotFound();
 };

@@ -25,6 +25,18 @@ const xoConfig = [
       'n/prefer-global/process': 'off',
     },
   },
+  {
+    // The error registry holds constructors, invoked with `new`, so PascalCase
+    // is correct for them. They are values rather than class declarations, so
+    // the rule cannot tell on its own.
+    files: ['src/utils/errors.ts'],
+    rules: {
+      '@typescript-eslint/naming-convention': [
+        'error',
+        { selector: 'variable', format: ['strictCamelCase', 'UPPER_CASE', 'PascalCase'] },
+      ],
+    },
+  },
 ];
 
 export default xoConfig;

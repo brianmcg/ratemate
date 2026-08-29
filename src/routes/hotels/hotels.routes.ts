@@ -16,9 +16,10 @@ import {
 import { roomRoutes } from '@api/routes/rooms/rooms.routes.js';
 import { hotelScopeParametersSchema, resolveHotelScope } from '@api/routes/scope.js';
 import {
+  AdminCannotOwnHotel,
   authenticate,
   errorResponseSchema,
-  httpError,
+  HotelNotFound,
   paginationQuerySchema,
   requireAdmin,
   requireCsrf,
@@ -52,7 +53,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncZod = async (fastify) => {
       const hotel = request.resolvedHotel ?? (await findHotelById(request.db, request.hotelId));
 
       if (!hotel) {
-        throw httpError(404, 'Hotel not found');
+        throw new HotelNotFound();
       }
 
       return toHotelResponse(hotel);
@@ -77,7 +78,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncZod = async (fastify) => {
       const hotel = await renameOwnHotel(request.db, request.hotelId, request.body);
 
       if (!hotel) {
-        throw httpError(404, 'Hotel not found');
+        throw new HotelNotFound();
       }
 
       return toHotelResponse(hotel);
@@ -157,7 +158,7 @@ export const hotelRoutes: FastifyPluginAsyncZod = async (fastify) => {
       // The operator owns no hotel, and `me` depends on that staying true.
       // Nothing else in the model produces an administrator with one.
       if (request.user.role === 'admin') {
-        throw httpError(403, 'An administrator cannot own a hotel');
+        throw new AdminCannotOwnHotel();
       }
 
       const hotel = await createOwnHotel(request.db, request.user.id, request.body);

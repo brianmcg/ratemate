@@ -3,8 +3,9 @@ import type { LoginBody, RegisterBody } from './auth.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type User, users } from '@api/db/schema/index.js';
 import {
+  EmailAlreadyRegistered,
   hashPassword,
-  httpError,
+  InvalidCredentials,
   isConstraintViolation,
   verifyDummy,
   verifyPassword,
@@ -34,16 +35,12 @@ export const registerUser = async (database: Database, body: RegisterBody): Prom
     // Enforced by the index rather than a prior select: a check-then-insert
     // races another registration between the two statements.
     if (isConstraintViolation(error, 'uniqueViolation', EMAIL_CONSTRAINT)) {
-      throw httpError(409, 'That email address is already registered');
+      throw new EmailAlreadyRegistered();
     }
 
     throw error;
   }
 };
-
-// One message for both failures. Naming which half was wrong would report
-// whether an address has an account.
-const REJECTED = 'Email address or password is incorrect';
 
 export const authenticateUser = async (database: Database, body: LoginBody): Promise<User> => {
   // Compared on lower(email), so the functional index is used and casing does
@@ -56,11 +53,11 @@ export const authenticateUser = async (database: Database, body: LoginBody): Pro
   if (!user) {
     // Spends comparable work, so an unknown address is not the faster answer.
     await verifyDummy();
-    throw httpError(401, REJECTED);
+    throw new InvalidCredentials();
   }
 
   if (!(await verifyPassword(user.passwordHash, body.password))) {
-    throw httpError(401, REJECTED);
+    throw new InvalidCredentials();
   }
 
   return user;

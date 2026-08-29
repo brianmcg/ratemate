@@ -2,7 +2,7 @@ import { and, asc, count, eq, isNull } from 'drizzle-orm';
 import type { HotelBody } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
-import { httpError, type PaginationQuery } from '@api/utils/index.js';
+import { HotelAlreadyOwned, type PaginationQuery } from '@api/utils/index.js';
 
 // One transaction, and the claim is an UPDATE guarded by `hotel_id IS NULL`
 // rather than a prior SELECT. Two concurrent creates would both pass a
@@ -27,7 +27,7 @@ export const createOwnHotel = async (
 
     if (claimed.length === 0) {
       // Rolls back the insert too, so a refused create leaves nothing behind.
-      throw httpError(409, 'This account already has a hotel');
+      throw new HotelAlreadyOwned();
     }
 
     return hotel;
