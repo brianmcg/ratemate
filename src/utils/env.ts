@@ -1,5 +1,6 @@
 /* eslint-disable @typescript-eslint/naming-convention -- env var keys are uppercase by convention */
-import { z } from 'zod';
+import { Type } from 'typebox';
+import { Value } from 'typebox/value';
 // eslint-disable-next-line import-x/no-unassigned-import -- loads dotenv's side effect of populating process.env
 import 'dotenv/config';
 
@@ -15,7 +16,9 @@ const parseList = (value: string) =>
 // Production MUST have no default, so a missing variable fails at boot rather
 // than connecting to localhost and looking healthy.
 const connectionString = (developmentDefault: string) =>
-  isProduction ? z.url() : z.url().default(developmentDefault);
+  isProduction
+    ? Type.String({ format: 'uri' })
+    : Type.String({ format: 'uri', default: developmentDefault });
 
 // Which proxies may set X-Forwarded-For: 'true', 'false', or a list of
 // addresses. A blanket `true` lets any client spoof the IP the limiter keys on.
@@ -31,38 +34,74 @@ const parseTrustProxy = (value: string): boolean | string[] => {
   return parseList(value);
 };
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+const envSchema = Type.Object({
+  NODE_ENV: Type.Union(
+    [Type.Literal('development'), Type.Literal('test'), Type.Literal('production')],
+    { default: 'development' },
+  ),
   DATABASE_URL: connectionString('postgres://user:password@127.0.0.1:5432/postgres'),
   REDIS_URL: connectionString('redis://127.0.0.1:6379/'),
-  PORT: z.coerce.number().default(8080),
-  HOST: z.string().default('127.0.0.1'),
-  // Origins allowed to send credentialed cross-origin requests.
-  CORS_ORIGINS: z.string().default('http://localhost:3000').transform(parseList),
-  TRUST_PROXY: z.string().default('false').transform(parseTrustProxy),
+  PORT: Type.Integer({ default: 8080 }),
+  HOST: Type.String({ default: '127.0.0.1' }),
+  // Origins allowed to send credentialed cross-origin requests. Validated as
+  // the string it arrives as; parseEnv splits it below.
+  CORS_ORIGINS: Type.String({ default: 'http://localhost:3000' }),
+  TRUST_PROXY: Type.String({ default: 'false' }),
   // Counted in Redis, so replicas share one allowance.
-  RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
-  RATE_LIMIT_WINDOW: z.string().default('1 minute'),
+  RATE_LIMIT_MAX: Type.Integer({ exclusiveMinimum: 0, default: 100 }),
+  RATE_LIMIT_WINDOW: Type.String({ default: '1 minute' }),
   // Applied to register and login alike, far stricter than the global one and
   // over a long window: credential stuffing and address enumeration are slow
   // and patient rather than bursty. The limiter keys by method and url, so the
   // two routes still get independent counters from this one policy.
-  AUTH_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
-  AUTH_RATE_LIMIT_WINDOW: z.string().default('15 minutes'),
+  AUTH_RATE_LIMIT_MAX: Type.Integer({ exclusiveMinimum: 0, default: 10 }),
+  AUTH_RATE_LIMIT_WINDOW: Type.String({ default: '15 minutes' }),
   // Pino's levels. 'info' carries the per-request lines.
-  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  LOG_LEVEL: Type.Union(
+    [
+      Type.Literal('fatal'),
+      Type.Literal('error'),
+      Type.Literal('warn'),
+      Type.Literal('info'),
+      Type.Literal('debug'),
+      Type.Literal('trace'),
+      Type.Literal('silent'),
+    ],
+    { default: 'info' },
+  ),
   // Signs the session cookie. Production MUST set its own; the development
   // default is public and signs nothing worth forging.
   COOKIE_SECRET: isProduction
-    ? z.string().min(32)
-    : z.string().min(32).default('development-cookie-secret-not-for-production'),
+    ? Type.String({ minLength: 32 })
+    : Type.String({ minLength: 32, default: 'development-cookie-secret-not-for-production' }),
   // Read only by `yarn db:seed`. Optional, so the app boots without them.
-  ADMIN_EMAIL: z.string().optional(),
-  ADMIN_PASSWORD: z.string().optional(),
+  ADMIN_EMAIL: Type.Optional(Type.String()),
+  ADMIN_PASSWORD: Type.Optional(Type.String()),
   // Refreshed on every read, so this bounds idle time, not total session age.
-  SESSION_TTL_S: z.coerce.number().int().positive().default(604_800),
+  SESSION_TTL_S: Type.Integer({ exclusiveMinimum: 0, default: 604_800 }),
   // SHOULD stay below the orchestrator's grace period (Kubernetes: 30s).
-  SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
+  SHUTDOWN_TIMEOUT_MS: Type.Integer({ exclusiveMinimum: 0, default: 10_000 }),
 });
 
-export const env = envSchema.parse(process.env);
+// Composed explicitly, and in this order. Clean drops the rest of process.env,
+// Default fills what was not set, Convert turns the strings an environment
+// always carries into numbers, and Assert is what throws on a bad value.
+// Value.Parse's pipeline argument does not apply defaults the way these do.
+//
+// Exported so a test can drive it with a source other than process.env; the
+// module reads process.env exactly once, below.
+export const parseEnv = (source: Record<string, string | undefined>) => {
+  const parsed = Value.Convert(envSchema, Value.Default(envSchema, Value.Clean(envSchema, source)));
+
+  Value.Assert(envSchema, parsed);
+
+  // JSON Schema validates but does not transform, so these two are parsed here
+  // rather than in the schema.
+  return {
+    ...parsed,
+    CORS_ORIGINS: parseList(parsed.CORS_ORIGINS),
+    TRUST_PROXY: parseTrustProxy(parsed.TRUST_PROXY),
+  };
+};
+
+export const env = parseEnv({ ...process.env });

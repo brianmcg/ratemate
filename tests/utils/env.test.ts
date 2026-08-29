@@ -1,0 +1,135 @@
+/* eslint-disable @typescript-eslint/naming-convention -- env var keys are uppercase by convention */
+/* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import { parseEnv } from '@api/utils/index.js';
+
+// Configuration is read once, at boot, so a mistake here fails the process
+// rather than a request. Nothing covered this before the JSON Schema migration.
+//
+// parseEnv is driven with an explicit source. The production branches cannot be
+// exercised this way -- the schema is shaped by process.env.NODE_ENV when the
+// module loads -- so those are asserted in the development shape only, and the
+// production rule is stated in the comment that carries it.
+describe('env parsing', () => {
+  const secret = 'a-cookie-secret-of-at-least-32-chars';
+
+  // The variables refused for the given reason. Each test then asserts both
+  // which variable failed and why: a bare throws() also passes when parsing
+  // fails for an unrelated reason, which is how a config test quietly stops
+  // testing what it names. Parsing that succeeds returns nothing, so a rule
+  // that stops being enforced fails the assertion too.
+  const refusedFor = (source: Record<string, string>, reason: RegExp): string[] => {
+    try {
+      parseEnv(source);
+    } catch (error) {
+      const { errors = [] } =
+        (error as { cause?: { errors?: Array<{ instancePath: string; message: string }> } })
+          .cause ?? {};
+
+      const paths = errors
+        .filter((item) => reason.test(item.message))
+        .map((item) => item.instancePath);
+
+      // Deduplicated: a union reports one failure per branch, so an unknown
+      // NODE_ENV yields three identical paths plus an anyOf summary.
+      return [...new Set(paths)];
+    }
+
+    return [];
+  };
+
+  test('fills every default from an empty environment', () => {
+    const env = parseEnv({});
+
+    assert.equal(env.NODE_ENV, 'development');
+    assert.equal(env.PORT, 8080);
+    assert.equal(env.HOST, '127.0.0.1');
+    assert.equal(env.LOG_LEVEL, 'info');
+    assert.equal(env.SESSION_TTL_S, 604_800);
+    assert.equal(env.SHUTDOWN_TIMEOUT_MS, 10_000);
+    assert.equal(env.DATABASE_URL, 'postgres://user:password@127.0.0.1:5432/postgres');
+  });
+
+  // Every value arrives as a string. Without coercion PORT would be '3000' and
+  // listen() would be handed a string.
+  test('coerces the numbers an environment can only carry as strings', () => {
+    const env = parseEnv({ PORT: '3000', SESSION_TTL_S: '60', RATE_LIMIT_MAX: '7' });
+
+    assert.equal(env.PORT, 3000);
+    assert.equal(env.SESSION_TTL_S, 60);
+    assert.equal(env.RATE_LIMIT_MAX, 7);
+  });
+
+  test('refuses a number that is not one', () => {
+    assert.deepEqual(refusedFor({ PORT: 'eighty' }, /must be integer/v), ['/PORT']);
+  });
+
+  test('refuses a non-positive window or ttl', () => {
+    assert.deepEqual(refusedFor({ RATE_LIMIT_MAX: '0' }, /must be > 0/v), ['/RATE_LIMIT_MAX']);
+    assert.deepEqual(refusedFor({ SESSION_TTL_S: '-1' }, /must be > 0/v), ['/SESSION_TTL_S']);
+  });
+
+  // The transform JSON Schema cannot do. Both are validated as strings and
+  // parsed after.
+  test('splits CORS_ORIGINS into a list, trimming and dropping blanks', () => {
+    const env = parseEnv({ CORS_ORIGINS: 'https://a.example.com, https://b.example.com,, ' });
+
+    assert.deepEqual(env.CORS_ORIGINS, ['https://a.example.com', 'https://b.example.com']);
+  });
+
+  test('CORS_ORIGINS defaults to a single-item list, not a string', () => {
+    assert.deepEqual(parseEnv({}).CORS_ORIGINS, ['http://localhost:3000']);
+  });
+
+  // A blanket `true` lets any client choose the IP the limiter keys on, so the
+  // three cases MUST stay distinguishable.
+  test('TRUST_PROXY reads as a boolean or a list, never a bare string', () => {
+    assert.equal(parseEnv({}).TRUST_PROXY, false);
+    assert.equal(parseEnv({ TRUST_PROXY: 'false' }).TRUST_PROXY, false);
+    assert.equal(parseEnv({ TRUST_PROXY: 'true' }).TRUST_PROXY, true);
+    assert.deepEqual(parseEnv({ TRUST_PROXY: '10.0.0.1, 10.0.0.2' }).TRUST_PROXY, [
+      '10.0.0.1',
+      '10.0.0.2',
+    ]);
+  });
+
+  test('refuses a connection string that is not a url', () => {
+    const uri = /format "uri"/v;
+
+    assert.deepEqual(refusedFor({ DATABASE_URL: 'not a url' }, uri), ['/DATABASE_URL']);
+    assert.deepEqual(refusedFor({ REDIS_URL: 'not a url' }, uri), ['/REDIS_URL']);
+  });
+
+  // Production has no default for this one, so a short value is the only way to
+  // fail it outside production.
+  test('refuses a cookie secret shorter than 32 characters', () => {
+    const short = refusedFor({ COOKIE_SECRET: 'too-short' }, /fewer than 32 characters/v);
+
+    assert.deepEqual(short, ['/COOKIE_SECRET']);
+    assert.equal(parseEnv({ COOKIE_SECRET: secret }).COOKIE_SECRET, secret);
+  });
+
+  test('refuses an unknown NODE_ENV or LOG_LEVEL', () => {
+    const constant = /must be equal to constant/v;
+
+    assert.deepEqual(refusedFor({ NODE_ENV: 'staging' }, constant), ['/NODE_ENV']);
+    assert.deepEqual(refusedFor({ LOG_LEVEL: 'chatty' }, constant), ['/LOG_LEVEL']);
+  });
+
+  // The whole shell arrives in process.env. None of it MUST reach the config.
+  test('drops variables the schema does not declare', () => {
+    const env = parseEnv({ PATH: '/usr/bin', SHELL: '/bin/bash', AWS_SECRET_ACCESS_KEY: 'shh' });
+
+    assert.deepEqual(
+      Object.keys(env).filter((key) => ['PATH', 'SHELL', 'AWS_SECRET_ACCESS_KEY'].includes(key)),
+      [],
+    );
+  });
+
+  // Optional, so the app boots without them; only `yarn db:seed` reads them.
+  test('admin credentials stay optional', () => {
+    assert.equal(parseEnv({}).ADMIN_EMAIL, undefined);
+    assert.equal(parseEnv({ ADMIN_EMAIL: 'a@b.com' }).ADMIN_EMAIL, 'a@b.com');
+  });
+});
