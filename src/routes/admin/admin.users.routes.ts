@@ -1,7 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { hotelListQuerySchema, userListResponseSchema } from './admin.schema.js';
+import { userListResponseSchema } from './admin.schema.js';
 import { type AccountSummary, findAllUsers } from './admin.service.js';
-import { errorResponseSchema } from '@api/utils/index.js';
+import { errorResponseSchema, paginationQuerySchema } from '@api/utils/index.js';
 
 const toAccountResponse = (account: AccountSummary) => ({
   ...account,
@@ -15,7 +15,7 @@ export const adminUserRoutes: FastifyPluginAsyncZod = async (fastify) => {
     '/users',
     {
       schema: {
-        querystring: hotelListQuerySchema,
+        querystring: paginationQuerySchema,
         response: {
           200: userListResponseSchema,
           401: errorResponseSchema,

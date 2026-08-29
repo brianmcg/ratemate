@@ -1,8 +1,8 @@
 import { asc, count, eq } from 'drizzle-orm';
-import type { HotelBody, HotelListQuery } from './admin.schema.js';
+import type { HotelBody } from './admin.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
-import { httpError } from '@api/utils/index.js';
+import { httpError, type PaginationQuery } from '@api/utils/index.js';
 
 // Unscoped on purpose. These are the operator's routes, and they are the only
 // queries in the application that carry no hotel filter. Kept in their own
@@ -20,7 +20,7 @@ export type AccountSummary = {
 
 export const findAllHotels = async (
   database: Database,
-  { limit, offset }: HotelListQuery,
+  { limit, offset }: PaginationQuery,
 ): Promise<{ items: Hotel[]; total: number }> => {
   const [items, totals] = await Promise.all([
     database
@@ -73,7 +73,7 @@ export const requireHotelExists = async (database: Database, id: string): Promis
 // all.
 export const findAllUsers = async (
   database: Database,
-  { limit, offset }: HotelListQuery,
+  { limit, offset }: PaginationQuery,
 ): Promise<{ items: AccountSummary[]; total: number }> => {
   const [items, totals] = await Promise.all([
     database

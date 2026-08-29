@@ -2,7 +2,6 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { hotelParametersSchema, roomParametersSchema } from './admin.schema.js';
 import { requireHotelExists } from './admin.service.js';
-import type { Room } from '@api/db/schema/index.js';
 // The room contract MUST NOT differ by who is asking, and these queries are
 // already scoped by hotel. Only the source of the hotel id differs: the session
 // on the tenant surface, the path here. Sharing them is what stops the two
@@ -13,6 +12,7 @@ import {
   roomListResponseSchema,
   roomResponseSchema,
   roomUpdateBodySchema,
+  toRoomResponse,
 } from '@api/routes/rooms/rooms.schema.js';
 import {
   createRoom,
@@ -22,12 +22,6 @@ import {
   updateRoom,
 } from '@api/routes/rooms/rooms.service.js';
 import { errorResponseSchema, httpError } from '@api/utils/index.js';
-
-const toRoomResponse = (room: Room) => ({
-  ...room,
-  createdAt: room.createdAt.toISOString(),
-  updatedAt: room.updatedAt.toISOString(),
-});
 
 // Any hotel's rooms, named in the path rather than derived from the session.
 // The guards live on the parent plugin.

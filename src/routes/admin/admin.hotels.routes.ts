@@ -1,21 +1,9 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import {
-  hotelBodySchema,
-  hotelListQuerySchema,
-  hotelListResponseSchema,
-  hotelParametersSchema,
-  hotelResponseSchema,
-} from './admin.schema.js';
+import { hotelBodySchema, hotelListResponseSchema, hotelParametersSchema } from './admin.schema.js';
 import { deleteHotel, findAllHotels, findHotel, renameHotel } from './admin.service.js';
-import type { Hotel } from '@api/db/schema/index.js';
-import { errorResponseSchema, httpError } from '@api/utils/index.js';
-
-const toHotelResponse = (hotel: Hotel) => ({
-  ...hotel,
-  createdAt: hotel.createdAt.toISOString(),
-  updatedAt: hotel.updatedAt.toISOString(),
-});
+import { hotelResponseSchema, toHotelResponse } from '@api/routes/hotel/hotel.schema.js';
+import { errorResponseSchema, httpError, paginationQuerySchema } from '@api/utils/index.js';
 
 // Any hotel, by id. There is deliberately no POST: a hotel created here would
 // have no owner, a state nothing else in the model produces. Hotels are created
@@ -27,7 +15,7 @@ export const adminHotelRoutes: FastifyPluginAsyncZod = async (fastify) => {
     '/hotels',
     {
       schema: {
-        querystring: hotelListQuerySchema,
+        querystring: paginationQuerySchema,
         response: {
           200: hotelListResponseSchema,
           401: errorResponseSchema,

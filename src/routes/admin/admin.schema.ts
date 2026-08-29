@@ -1,15 +1,9 @@
 import { z } from 'zod';
+import { hotelResponseSchema } from '@api/routes/hotel/hotel.schema.js';
 
 export const hotelParametersSchema = z.object({
   hotelId: z.uuid(),
 });
-
-export const hotelListQuerySchema = z
-  .object({
-    limit: z.coerce.number().int().min(1).max(100).default(50),
-    offset: z.coerce.number().int().min(0).default(0),
-  })
-  .strict();
 
 export const roomParametersSchema = z.object({
   hotelId: z.uuid(),
@@ -38,17 +32,11 @@ export const hotelBodySchema = z
   })
   .strict();
 
-export const hotelResponseSchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
-});
-
+// Built from the tenant surface's definition rather than restated: the shape
+// of a hotel MUST NOT differ by who is asking.
 export const hotelListResponseSchema = z.object({
   items: z.array(hotelResponseSchema),
   total: z.number().int().nonnegative(),
 });
 
-export type HotelListQuery = z.infer<typeof hotelListQuerySchema>;
 export type HotelBody = z.infer<typeof hotelBodySchema>;

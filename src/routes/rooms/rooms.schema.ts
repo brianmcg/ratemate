@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import type { Room } from '@api/db/schema/index.js';
+import { paginationQuerySchema } from '@api/utils/index.js';
 
 export const idParametersSchema = z.object({
   id: z.uuid(),
@@ -19,14 +21,7 @@ export const roomUpdateBodySchema = roomBodySchema
     message: 'At least one field must be provided',
   });
 
-// Strict for the same reason as the body: ?hotelId= MUST be a 400, not a
-// parameter that is quietly dropped.
-export const roomListQuerySchema = z
-  .object({
-    limit: z.coerce.number().int().min(1).max(100).default(50),
-    offset: z.coerce.number().int().min(0).default(0),
-  })
-  .strict();
+export const roomListQuerySchema = paginationQuerySchema;
 
 // The hotel id is reported, not accepted. It is always the caller's own.
 export const roomResponseSchema = z.object({
@@ -47,3 +42,10 @@ export const roomListResponseSchema = z.object({
 export type RoomListQuery = z.infer<typeof roomListQuerySchema>;
 export type RoomBody = z.infer<typeof roomBodySchema>;
 export type RoomUpdateBody = z.infer<typeof roomUpdateBodySchema>;
+
+// Shared with the admin surface, alongside the schema it satisfies.
+export const toRoomResponse = (room: Room) => ({
+  ...room,
+  createdAt: room.createdAt.toISOString(),
+  updatedAt: room.updatedAt.toISOString(),
+});

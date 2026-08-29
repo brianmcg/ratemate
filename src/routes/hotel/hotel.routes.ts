@@ -1,8 +1,7 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { hotelBodySchema, hotelResponseSchema } from './hotel.schema.js';
+import { hotelBodySchema, hotelResponseSchema, toHotelResponse } from './hotel.schema.js';
 import { createOwnHotel, deleteOwnHotel, findHotelById, renameOwnHotel } from './hotel.service.js';
-import type { Hotel } from '@api/db/schema/index.js';
 import {
   authenticate,
   errorResponseSchema,
@@ -10,12 +9,6 @@ import {
   requireCsrf,
   requireHotel,
 } from '@api/utils/index.js';
-
-const toHotelResponse = (hotel: Hotel) => ({
-  ...hotel,
-  createdAt: hotel.createdAt.toISOString(),
-  updatedAt: hotel.updatedAt.toISOString(),
-});
 
 // The caller's own hotel, addressed with no id in the path. There is nothing
 // here for a caller to name, so there is nothing to get wrong.

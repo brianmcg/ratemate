@@ -15,7 +15,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `src/db/seed.ts` — `yarn db:seed`, the only writer of the `admin` role.
 - `src/routes/` — route modules + barrel. `routes/health/` is mounted outside `/v1`.
 - `src/routes/auth/`, `routes/hotel/`, `routes/rooms/` — the tenant surface. `routes/admin/` is the operator's.
-- `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`, `auth`, `session`, `password`; barrelled at `@api/utils`.
+- `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`, `auth`, `session`, `password`, `pagination`; barrelled at `@api/utils`.
 - `src/test/` — `helpers.ts` (`startTestApp`, `resetState`, `registerUser`, `loginAs`, `loginAsAdmin`), `types.ts` (response shapes).
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db`, `redis`, `user` and `hotelId`.
 - `docs/specs/` — one spec per phase of work. A new spec MUST be `NNNN-name.md`, numbered in order.
@@ -55,6 +55,8 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - Re-export from `routes/index.ts` and register in `src/app.ts` with its own prefix.
 - Every `/v1` route except `auth/register` and `auth/login` MUST carry `authenticate`. A route reachable without it is anonymous, and nothing else will catch that.
 - Services take the db instance as a parameter — never import a module-level one.
+- A response shape and the mapper that produces it live together in the module's `*.schema.ts`. The admin surface imports both rather than restating them: the shape of a resource MUST NOT differ by who is asking.
+- List endpoints use `paginationQuerySchema` from `@api/utils`. It is `.strict()`, so an unexpected parameter is a 400 rather than one quietly dropped.
 
 ## When returning an error
 

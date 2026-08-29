@@ -7,6 +7,7 @@ import {
   roomListResponseSchema,
   roomResponseSchema,
   roomUpdateBodySchema,
+  toRoomResponse,
 } from './rooms.schema.js';
 import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service.js';
 import {
@@ -16,16 +17,9 @@ import {
   requireCsrf,
   requireHotel,
 } from '@api/utils/index.js';
-import type { Room } from '@api/db/schema/index.js';
 
 // Drizzle returns Date; the wire carries ISO strings. Converted here to keep
 // presentation out of the service.
-const toRoomResponse = (room: Room) => ({
-  ...room,
-  createdAt: room.createdAt.toISOString(),
-  updatedAt: room.updatedAt.toISOString(),
-});
-
 export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
     '/',
