@@ -105,6 +105,24 @@ export const registerUser = async (
   };
 };
 
+// Registers, then hands back everything a mutating request needs: the cookie
+// and the csrf token that is bound to it.
+export const loginAs = async (
+  app: AppInstance,
+  email = 'owner@example.com',
+  password = 'a good password',
+): Promise<{ cookie: string; csrfToken: string; userId: string }> => {
+  const { cookie, user } = await registerUser(app, email, password);
+
+  const me = await app.inject({ url: '/v1/auth/me', headers: { cookie } });
+
+  if (me.statusCode !== 200) {
+    throw new Error(`loginAs failed: ${me.statusCode} ${me.payload}`);
+  }
+
+  return { cookie, csrfToken: me.json<{ csrfToken: string }>().csrfToken, userId: user.id };
+};
+
 // Between tests, so a failing test leaves its rows but cannot leak them.
 export const resetState = async (app: AppInstance) => {
   await app.db.delete(rooms);

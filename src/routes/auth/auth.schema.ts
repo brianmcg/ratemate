@@ -29,10 +29,13 @@ export const loginBodySchema = z
   })
   .strict();
 
+// One shape for every response that starts or reports a session, so a client
+// gets the csrf token it needs from whichever it called.
+//
 // Its own shape, not the stored row plus a field: authenticate loads only what
 // authorisation needs, and inventing timestamps to satisfy a shared schema
 // would put fabricated data on the wire.
-export const meResponseSchema = z.object({
+export const sessionResponseSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   role: z.string(),

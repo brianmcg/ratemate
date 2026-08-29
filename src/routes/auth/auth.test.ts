@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { users } from '@api/db/schema/index.js';
-import { registerUser, resetState, startTestApp } from '@api/test/helpers.js';
+import { loginAs, registerUser, resetState, startTestApp } from '@api/test/helpers.js';
 import { env } from '@api/utils/index.js';
-import type { ErrorResponse, MeResponse, UserResponse } from '@api/test/types.js';
+import type { ErrorResponse, SessionResponse, UserResponse } from '@api/test/types.js';
 
 describe('auth routes', () => {
   let app: AppInstance;
@@ -154,7 +154,7 @@ describe('auth routes', () => {
     const me = await app.inject({ url: '/v1/auth/me', headers: { cookie } });
 
     assert.equal(me.statusCode, 200);
-    assert.equal(me.json<MeResponse>().email, 'owner@example.com');
+    assert.equal(me.json<SessionResponse>().email, 'owner@example.com');
   });
 
   // The two failures MUST be indistinguishable, or the endpoint reports which
@@ -198,7 +198,7 @@ describe('auth routes', () => {
 
     assert.equal(response.statusCode, 200);
 
-    const body = response.json<MeResponse>();
+    const body = response.json<SessionResponse>();
     assert.equal(body.email, 'owner@example.com');
     assert.equal(body.hotelId, null);
     assert.ok(body.csrfToken.length > 0);
@@ -213,12 +213,12 @@ describe('auth routes', () => {
   // This is the property a signed token cannot offer, and the reason sessions
   // were chosen over JWT.
   test('logout ends the session immediately', async () => {
-    const { cookie } = await registerUser(app);
+    const { cookie, csrfToken } = await loginAs(app);
 
     const loggedOut = await app.inject({
       method: 'POST',
       url: '/v1/auth/logout',
-      headers: { cookie },
+      headers: { cookie, 'x-csrf-token': csrfToken },
     });
     const after_ = await app.inject({ url: '/v1/auth/me', headers: { cookie } });
 
@@ -267,6 +267,93 @@ describe('auth routes', () => {
     const elsewhere = await app.inject({ url: '/v1/rooms' });
 
     assert.equal(elsewhere.statusCode, 200, 'login MUST NOT spend another route allowance');
+  });
+
+  // SameSite=lax already blocks a cross-site form POST, and a JSON-only API
+  // cannot be reached by one. The token is defence in depth.
+  test('a mutating request without the csrf token is refused', async () => {
+    const { cookie } = await registerUser(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/logout',
+      headers: { cookie },
+    });
+
+    assert.equal(response.statusCode, 403);
+  });
+
+  test('a mutating request with the csrf token succeeds', async () => {
+    const { cookie, csrfToken } = await loginAs(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/logout',
+      headers: { cookie, 'x-csrf-token': csrfToken },
+    });
+
+    assert.equal(response.statusCode, 204);
+  });
+
+  // A token is bound to one session, so one caller's cannot be replayed against
+  // another's cookie.
+  test('another session token does not work', async () => {
+    const mine = await loginAs(app);
+    const theirs = await loginAs(app, 'other@example.com');
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/logout',
+      headers: { cookie: mine.cookie, 'x-csrf-token': theirs.csrfToken },
+    });
+
+    assert.equal(response.statusCode, 403);
+  });
+
+  test('an empty csrf header is refused', async () => {
+    const { cookie } = await loginAs(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/logout',
+      headers: { cookie, 'x-csrf-token': '' },
+    });
+
+    assert.equal(response.statusCode, 403);
+  });
+
+  // There is no session to protect yet, so requiring a token would make the
+  // endpoints unusable.
+  test('register and login need no csrf token', async () => {
+    const registered = await register(valid);
+    const loggedIn = await login(valid);
+
+    assert.equal(registered.statusCode, 201);
+    assert.equal(loggedIn.statusCode, 200);
+  });
+
+  test('a safe method needs no csrf token', async () => {
+    const { cookie } = await loginAs(app);
+
+    const response = await app.inject({ url: '/v1/auth/me', headers: { cookie } });
+
+    assert.equal(response.statusCode, 200);
+  });
+
+  test('login hands back the token the client will need', async () => {
+    await register(valid);
+
+    const response = await login(valid);
+
+    assert.ok(response.json<SessionResponse>().csrfToken.length > 0);
+  });
+
+  // Registering signs the caller in, so it MUST also hand over what the next
+  // request needs. Otherwise the first POST after signup always fails.
+  test('register hands back the token too', async () => {
+    const response = await register(valid);
+
+    assert.ok(response.json<SessionResponse>().csrfToken.length > 0);
   });
 
   test('a 409 says what was wrong without confirming anything else', async () => {

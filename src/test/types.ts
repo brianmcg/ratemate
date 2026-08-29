@@ -36,7 +36,7 @@ export type UserResponse = {
   updatedAt: string;
 };
 
-export type MeResponse = {
+export type SessionResponse = {
   id: string;
   email: string;
   role: string;

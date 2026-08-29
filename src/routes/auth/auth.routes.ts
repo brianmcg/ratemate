@@ -1,11 +1,6 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import {
-  loginBodySchema,
-  meResponseSchema,
-  registerBodySchema,
-  userResponseSchema,
-} from './auth.schema.js';
+import { loginBodySchema, sessionResponseSchema, registerBodySchema } from './auth.schema.js';
 import { authenticateUser, registerUser } from './auth.service.js';
 import type { User } from '@api/db/schema/index.js';
 import {
@@ -15,18 +10,18 @@ import {
   destroySession,
   env,
   errorResponseSchema,
+  requireCsrf,
   setSessionCookie,
 } from '@api/utils/index.js';
 
-// Drizzle returns Date; the wire carries ISO strings. The hash is dropped here
-// rather than in the query, so a new column cannot leak by being forgotten.
-const toUserResponse = (user: User) => ({
+// Built field by field rather than by deleting the hash, so a column added to
+// users later cannot leak by being forgotten.
+const toSessionResponse = (user: User, csrfToken: string) => ({
   id: user.id,
   email: user.email,
   role: user.role,
   hotelId: user.hotelId,
-  createdAt: user.createdAt.toISOString(),
-  updatedAt: user.updatedAt.toISOString(),
+  csrfToken,
 });
 
 export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
@@ -35,7 +30,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
     {
       schema: {
         body: registerBodySchema,
-        response: { 201: userResponseSchema, 409: errorResponseSchema },
+        response: { 201: sessionResponseSchema, 409: errorResponseSchema },
       },
     },
     async (request, reply) => {
@@ -43,9 +38,9 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
 
       // Registering signs the caller in, so the client does not have to post
       // the same credentials twice.
-      const { id } = await createSession(request.redis, user.id);
+      const { id, session } = await createSession(request.redis, user.id);
 
-      return setSessionCookie(reply, id).code(201).send(toUserResponse(user));
+      return setSessionCookie(reply, id).code(201).send(toSessionResponse(user, session.csrfToken));
     },
   );
 
@@ -62,7 +57,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
       },
       schema: {
         body: loginBodySchema,
-        response: { 200: userResponseSchema, 401: errorResponseSchema },
+        response: { 200: sessionResponseSchema, 401: errorResponseSchema },
       },
     },
     async (request, reply) => {
@@ -70,9 +65,9 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
 
       // A fresh id on every login: reusing one would let a stolen cookie
       // survive a password change.
-      const { id } = await createSession(request.redis, user.id);
+      const { id, session } = await createSession(request.redis, user.id);
 
-      return setSessionCookie(reply, id).code(200).send(toUserResponse(user));
+      return setSessionCookie(reply, id).code(200).send(toSessionResponse(user, session.csrfToken));
     },
   );
 
@@ -81,7 +76,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
     {
       preHandler: authenticate,
       schema: {
-        response: { 200: meResponseSchema, 401: errorResponseSchema },
+        response: { 200: sessionResponseSchema, 401: errorResponseSchema },
       },
     },
     async (request) => ({
@@ -93,9 +88,13 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.post(
     '/logout',
     {
-      preHandler: authenticate,
+      preHandler: [authenticate, requireCsrf],
       schema: {
-        response: { 204: z.void(), 401: errorResponseSchema },
+        response: {
+          204: z.void(),
+          401: errorResponseSchema,
+          403: errorResponseSchema,
+        },
       },
     },
     async (request, reply) => {

@@ -1,3 +1,5 @@
+import { timingSafeEqual } from 'node:crypto';
+import { Buffer } from 'node:buffer';
 import { eq } from 'drizzle-orm';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import fp from 'fastify-plugin';
@@ -100,6 +102,34 @@ export const authPlugin = fp(async (fastify: FastifyInstance) => {
 
 // Returns the reply rather than discarding it: FastifyReply is thenable, so a
 // bare call reads as a floating promise.
+// GET, HEAD and OPTIONS change nothing, so they carry no csrf requirement.
+const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+const tokensMatch = (provided: string, expected: string) => {
+  const left = Buffer.from(provided);
+  const right = Buffer.from(expected);
+
+  // Length is checked first: timingSafeEqual throws on a mismatch.
+  return left.length === right.length && timingSafeEqual(left, right);
+};
+
+// A synchroniser token, held with the session and echoed in a header. A
+// cross-site caller can read neither, and cannot set a custom header without a
+// preflight the CORS allowlist refuses.
+//
+// MUST run after `authenticate`: it reads the session that hook loads.
+export const requireCsrf = async (request: FastifyRequest): Promise<void> => {
+  if (SAFE_METHODS.has(request.method)) {
+    return;
+  }
+
+  const provided = request.headers['x-csrf-token'];
+
+  if (typeof provided !== 'string' || !tokensMatch(provided, request.session.csrfToken)) {
+    throw httpError(403, 'Missing or invalid CSRF token');
+  }
+};
+
 export const setSessionCookie = (reply: FastifyReply, id: string): FastifyReply =>
   reply.setCookie(SESSION_COOKIE, id, {
     httpOnly: true,
