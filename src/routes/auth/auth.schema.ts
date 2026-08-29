@@ -10,16 +10,6 @@ export const registerBodySchema = z
   })
   .strict();
 
-// The stored row minus its hash, which MUST NOT cross the wire.
-export const userResponseSchema = z.object({
-  id: z.uuid(),
-  email: z.string(),
-  role: z.string(),
-  hotelId: z.uuid().nullable(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
-});
-
 // Deliberately looser than registration: an existing account MUST NOT be locked
 // out by a policy that tightened after it was created.
 export const loginBodySchema = z

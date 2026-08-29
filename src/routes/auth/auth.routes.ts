@@ -28,6 +28,15 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.post(
     '/register',
     {
+      // A 409 necessarily tells a caller the address is taken, so this endpoint
+      // is an enumeration oracle. The rate of that disclosure is what is
+      // bounded, since the disclosure itself cannot be avoided.
+      config: {
+        rateLimit: {
+          max: env.AUTH_RATE_LIMIT_MAX,
+          timeWindow: env.AUTH_RATE_LIMIT_WINDOW,
+        },
+      },
       schema: {
         body: registerBodySchema,
         response: { 201: sessionResponseSchema, 409: errorResponseSchema },
@@ -51,8 +60,8 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
       // cannot hide inside the global per-minute budget.
       config: {
         rateLimit: {
-          max: env.LOGIN_RATE_LIMIT_MAX,
-          timeWindow: env.LOGIN_RATE_LIMIT_WINDOW,
+          max: env.AUTH_RATE_LIMIT_MAX,
+          timeWindow: env.AUTH_RATE_LIMIT_WINDOW,
         },
       },
       schema: {

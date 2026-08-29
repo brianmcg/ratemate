@@ -8,8 +8,6 @@ export const hotelBodySchema = z
   })
   .strict();
 
-export const hotelUpdateBodySchema = hotelBodySchema;
-
 export const hotelResponseSchema = z.object({
   id: z.uuid(),
   name: z.string(),

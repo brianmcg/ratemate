@@ -250,8 +250,8 @@ describe('auth routes', () => {
     const rejected = codes.filter((code) => code === 401).length;
     const throttled = codes.filter((code) => code === 429).length;
 
-    assert.equal(rejected, env.LOGIN_RATE_LIMIT_MAX, 'the allowance MUST be exactly the limit');
-    assert.equal(throttled, 30 - env.LOGIN_RATE_LIMIT_MAX, 'every attempt after it MUST be 429');
+    assert.equal(rejected, env.AUTH_RATE_LIMIT_MAX, 'the allowance MUST be exactly the limit');
+    assert.equal(throttled, 30 - env.AUTH_RATE_LIMIT_MAX, 'every attempt after it MUST be 429');
   });
 
   test('the login limit does not spend the global allowance', async () => {
@@ -355,6 +355,67 @@ describe('auth routes', () => {
     const response = await register(valid);
 
     assert.ok(response.json<SessionResponse>().csrfToken.length > 0);
+  });
+
+  // Login is built so an unknown address and a wrong password are
+  // indistinguishable. Register has to say the address is taken, so the
+  // disclosure is bounded by its own allowance instead.
+  test('repeated registrations are throttled, so it is not an enumeration oracle', async () => {
+    const codes: number[] = [];
+
+    for (let attempt = 0; attempt < 20; attempt++) {
+      // eslint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
+      const response = await register({ ...valid, email: `probe${attempt}@example.com` });
+      codes.push(response.statusCode);
+    }
+
+    const throttled = codes.filter((code) => code === 429).length;
+
+    assert.equal(throttled, 20 - env.AUTH_RATE_LIMIT_MAX, 'register MUST have its own allowance');
+  });
+
+  test('register and login are counted separately', async () => {
+    for (let attempt = 0; attempt < env.AUTH_RATE_LIMIT_MAX; attempt++) {
+      // eslint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
+      await register({ ...valid, email: `probe${attempt}@example.com` });
+    }
+
+    // Spending register's allowance MUST NOT lock anyone out of logging in.
+    const response = await login({ email: 'probe0@example.com', password: valid.password });
+
+    assert.equal(response.statusCode, 200);
+  });
+
+  // The cookie's Max-Age is absolute. Without re-issuing it, a user active every
+  // day is logged out exactly SESSION_TTL_S after login, while the session in
+  // redis is still alive.
+  test('an authenticated request slides the cookie expiry forward', async () => {
+    const { cookie } = await loginAs(app);
+
+    const response = await app.inject({ url: '/v1/auth/me', headers: { cookie } });
+    const raw = response.headers['set-cookie'];
+    const header = String(Array.isArray(raw) ? raw.join('') : raw);
+
+    assert.match(header, /^sid=/v, 'every authenticated response MUST re-issue the cookie');
+    assert.match(header, new RegExp(`max-age=${env.SESSION_TTL_S}`, 'iv'));
+  });
+
+  test('logout still clears the cookie despite the refresh', async () => {
+    const { cookie, csrfToken } = await loginAs(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/logout',
+      headers: { cookie, 'x-csrf-token': csrfToken },
+    });
+
+    const raw = response.headers['set-cookie'];
+    const headers = Array.isArray(raw) ? raw : [String(raw)];
+
+    // The refresh runs in the preHandler and the clear in the handler, so the
+    // last Set-Cookie for sid MUST be the expiring one.
+    const last = headers.findLast((value) => value.startsWith('sid=')) ?? '';
+    assert.match(last, /max-age=0|expires=/iv, 'the final sid cookie MUST expire it');
   });
 
   test('a 409 says what was wrong without confirming anything else', async () => {
