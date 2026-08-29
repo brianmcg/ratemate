@@ -2,7 +2,7 @@
 
 **Spec:** `docs/specs/0004-json-schema-validation.md`
 **ADR:** `docs/decisions/0002-validate-with-json-schema-via-typebox.md`
-**Status:** not started. Branch `feat/json-schema-validation`, from `2dd6e92`.
+**Status:** complete. All eight tasks landed on `feat/json-schema-validation`; Checkpoint C passed 2026-08-29.
 
 ## Overview
 
@@ -423,3 +423,69 @@ None. The three that mattered were settled by measurement before planning:
   nested plugin inheriting from its parent.
 - Does TypeBox infer types without `as const satisfies JSONSchema`? Yes, verified under
   `--strict` on TypeScript 6.
+
+---
+
+## Deviations as built
+
+Eight tasks, in the planned order, with the planned dependency graph. Five differences.
+
+### The 204 could not be omitted
+
+The plan said `DELETE` should declare no response schema for its 204. It must declare
+`Type.Null()`. The type provider derives the codes `reply.code()` accepts from the response
+map, so omitting 204 makes `reply.code(204)` a type error. `Type.Void()` is not an escape
+either: it emits `{"type":"void"}`, which Fastify refuses at boot. Both deletes were checked on
+the wire and send an empty body with no `content-length`, so this is a documentation wrinkle
+only. **Spec 0005 MUST emit it as an empty response rather than a null body.**
+
+### The trim was two rules, not one
+
+The plan claimed that moving the trim into the service and dropping `.trim()` would leave the
+suite green. It does not: `.trim().min(1)` both refuses a whitespace-only name and stores a
+trimmed one, and only the second moves. Removing `.trim()` alone left empty names acceptable.
+Task 3 caught this before Task 4 relied on it, and the fix is the `pattern: '\S'` the spec
+already called for. The combination was proven green in Task 3 by simulating it with a
+non-anchored zod regex.
+
+### `removeAdditional` was unguarded, not incidentally guarded
+
+The plan said four existing tests already caught a regression. They did not. `auth` still
+validated with zod at Task 1, and `removeAdditional` is an `ajv` option, so those tests were
+blind to it -- verified by reverting the option, which failed only the two new tests. They
+became a real guard at Task 6, verified the same way. Until then the two tests added in Task 1
+were the only cover.
+
+### Two consumers the task list did not name
+
+`pagination.ts` also validated the **cursor payload** with zod. It is not a route schema, so no
+acceptance criterion mentioned it; Task 5's verification command caught it. It matters more
+than a mechanical swap, because `decodeCursor` parses attacker-supplied input: TypeBox checks
+`format` by default, so a forged cursor carrying a malformed uuid or timestamp is still refused
+with `ERR_INVALID_CURSOR` rather than reaching the query and failing there as a 500. Checked
+against eight forgeries.
+
+`xo.config.js` also needed `new-cap` widened to `^(Type|Value)\.`. Without it every schema line
+is a lint error.
+
+### One deliberate tightening
+
+`PORT` was `z.coerce.number()`, with no integer constraint, and is now `Type.Integer()`. A
+fractional port used to be accepted and handed to `listen()`.
+
+## What the migration bought
+
+- **Serialization**: 12% of request CPU on a 50-row list page, and about 25% more throughput.
+  Body validation was a tie, and the ADR records that rather than the broader claim first made.
+- **Documentation fidelity**: `.refine()` became `minProperties: 1`, a standard keyword. There
+  is no translation step left to lose anything, and no `.meta()` patches to maintain.
+- **One less dependency, and no runtime adapter.** A Fastify major no longer waits on one.
+- **A smaller error surface**: a 400 names the rule rather than echoing the caller's key.
+- **Coverage `env.ts` never had**: 12 tests, on the one file whose failure stops the process.
+
+## What it cost
+
+- 210 tests, up from 194. Test count rose only where behaviour was newly pinned.
+- `hotels.name` normalisation moved from the schema to the service, where every write of that
+  column MUST now pass through `normalise`.
+- The 204 documentation wrinkle above, deferred to spec 0005.

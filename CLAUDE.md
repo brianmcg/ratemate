@@ -56,13 +56,15 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 
 ## When adding a route or resource
 
-- Follow `src/routes/rooms/` as the template: `rooms.schema.ts` (Zod, not JSON Schema — see `docs/decisions/0001`; passed straight to each route's `schema` option — params and body are typed automatically, no manual generics), `rooms.service.ts` (Drizzle queries), `rooms.routes.ts` (HTTP wiring only), `index.ts` re-exporting the routes.
+- Follow `src/routes/rooms/` as the template: `rooms.schema.ts` (JSON Schema, built with TypeBox — see `docs/decisions/0002`, which supersedes `0001`; a `Type.Object()` **is** a JSON Schema object, passed straight to each route's `schema` option, and params, body and query are typed from it with no manual generics), `rooms.service.ts` (Drizzle queries), `rooms.routes.ts` (HTTP wiring only), `index.ts` re-exporting the routes.
+- Type a route module `FastifyPluginAsyncTypebox`, and derive types with `Static<typeof schema>`. Do NOT add a validation library: `ajv` and `fast-json-stringify` are Fastify's own compilers, and an adapter over them is what `0002` removed.
+- JSON Schema validates; it does not transform. Normalising a value — trimming a name, splitting a list — belongs in the service or, for config, in `parseEnv`. A schema MAY refuse a value it cannot fix: `hotels.name` carries `pattern: '\\S'` so a blank name is a 400, and `hotels.service.ts` trims what it accepts.
 - A flat file is fine for something with no schema or DB logic.
 - Re-export from `routes/index.ts` and register in `src/app.ts` with its own prefix.
 - Every `/v1` route except `auth/register` and `auth/login` MUST carry `authenticate`. A route reachable without it is anonymous, and nothing else will catch that. A resource mounted inside the hotels tree inherits it.
 - Services take the db instance as a parameter — never import a module-level one.
 - A response shape and the mapper that produces it live together in the module's `*.schema.ts`. The admin surface imports both rather than restating them: the shape of a resource MUST NOT differ by who is asking.
-- List endpoints use `paginationQuerySchema` from `@api/utils` and answer with `pageResponseSchema`: `{items, nextCursor, hasMore, total?}`. It is `.strict()`, so an unexpected parameter -- `offset` included -- is a 400.
+- List endpoints use `paginationQuerySchema` from `@api/utils` and answer with `pageResponseSchema`: `{items, nextCursor, hasMore, total?}`. It sets `additionalProperties: false`, so an unexpected parameter -- `offset` included -- is a 400.
 - Pagination is **keyset**, never offset. The seek is a row-value comparison on `(created_at, id)`, and each table MUST carry an index matching that order or it degrades to a scan. A new paginated table MUST be created with one.
 - `hasMore` is free: the query asks for `limit + 1` rows. `total` costs a `COUNT` and appears only for `?includeTotal=true`.
 - The cursor is opaque. Clients MUST NOT parse or construct one, which is what leaves the sort key free to change.
@@ -99,6 +101,8 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 ## When registering a plugin or changing startup and shutdown
 
 - `src/app.ts` MUST NOT listen, install signal handlers, or run anything on import — that is what lets tests drive it through `inject()`. Side effects belong in `src/index.ts`.
+- `buildApp()` MUST keep `ajv: { customOptions: { removeAdditional: false } }`. Fastify defaults it to `true`, under which `additionalProperties: false` **strips** an unknown key and answers 200 instead of rejecting. Every strict schema here depends on the rejection, and this is the one setting in the app that fails **open**: the route keeps working and silently stops enforcing. `tests/utils/errors.test.ts` guards it, and the two strict-body tests in `tests/routes/auth/auth.test.ts` fail with it reverted.
+- Fastify's other `ajv` defaults are load-bearing and MUST NOT be overridden casually: `coerceTypes` is what turns a query string's `50` into a number and `true` into a boolean, and `useDefaults` is what applies a schema's `default`.
 - Register `rateLimitPlugin` _after_ `redisPlugin`; it reads the client that plugin decorates.
 - Await every `register()` so a failing plugin rejects at its own line rather than out of `listen()`.
 - Shutdown is bounded by `SHUTDOWN_TIMEOUT_MS` (default 10s) with an `unref()`ed timer: `server.close()` waits on in-flight requests and every `onClose` hook, so one hung request would otherwise hold the process until SIGKILL.
@@ -137,7 +141,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
   - Its handlers read `request.hotelId` and never know whether a tenant or the operator is calling.
 - Scope MUST be a `WHERE` clause on every statement, including the pagination count, never a check applied after a row is fetched. A missed check reads another hotel's data; a missing clause returns nothing.
 - Another hotel answers **404, not 403**, on every verb. Its existence is not disclosed.
-- The body and query schemas stay `.strict()`. The hotel id belongs in the **path**, where it is authorized; a hotel id in a body or query is a 400.
+- The body and query schemas keep `additionalProperties: false`. The hotel id belongs in the **path**, where it is authorized; a hotel id in a body or query is a 400.
 - Only two routes are not hotel-scoped and so need an explicit `requireAdmin`: `GET /v1/hotels` and `GET /v1/users`. Everything else defers to the resolver.
 - The operator owns no hotel, and `me` depends on that. `POST /v1/hotels` MUST refuse an administrator.
 
@@ -153,7 +157,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - Text is stored **raw** and encoded by whatever renders it. Escaping on the way in is the classic mistake: it double-encodes, and the correct escaping depends on the output context — HTML body, attribute, URL, CSS — which an API cannot know.
 - `src/routes/hotels/hotels.test.ts` asserts a hostile name round-trips byte for byte. That test exists to fail if someone adds input sanitisation, so do NOT "fix" it by escaping on write.
 - `nosniff` plus `application/json` is what stops a browser rendering a response as HTML. Neither MUST be relaxed.
-- A 400 from a strict schema echoes the **key** the caller sent, verbatim (`Unrecognized key: "<img src=x>"`). Values are not echoed. So an error message is attacker-influenced text: the frontend MUST NOT render it as HTML.
+- A 400 from a strict schema names the rule, not the key: `body must NOT have additional properties`. Neither keys nor values are echoed, so an error message is no longer attacker-influenced text. That is a property of `ajv`, not a guarantee this API makes, so the rule stands regardless: the frontend MUST NOT render an error message as HTML.
 
 ### What the frontend inherits
 
@@ -166,7 +170,7 @@ The real risk is on the operator's screen: a tenant names their hotel, and the a
 ## When adding or reading configuration
 
 - Read config through the exported `env` object, never `process.env`.
-- A new variable goes in the Zod schema in `src/utils/env.ts` _and_ in `.env.example`.
+- A new variable goes in the TypeBox schema in `src/utils/env.ts` _and_ in `.env.example`. A variable needing more than validation — a list, a boolean-or-list — is validated as the string it arrives as and parsed in `parseEnv`.
 - `DATABASE_URL`/`REDIS_URL` are required under `NODE_ENV=production`, so a typo fails at boot instead of falling back to localhost.
 - `CORS_ORIGINS` is a comma-separated allowlist of origins allowed to send credentialed cross-origin requests.
 - `TRUST_PROXY` defaults to `'false'`. Leave it unless a proxy you control always fronts the app — a blanket `'true'` lets any client choose its own apparent IP, which is the identity both the logs and the rate limiter key on.
