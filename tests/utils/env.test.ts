@@ -117,6 +117,18 @@ describe('env parsing', () => {
     assert.deepEqual(refusedFor({ LOG_LEVEL: 'chatty' }, constant), ['/LOG_LEVEL']);
   });
 
+  // Clean, Default and Convert each work in place, so parseEnv copies before it
+  // parses. Without that copy, reading the config would strip every undeclared
+  // variable out of the live process.env and rewrite the rest.
+  test('leaves its source untouched', () => {
+    const source = { NODE_ENV: 'test', PORT: '42', SECRET: 'shh' };
+    const before = structuredClone(source);
+
+    parseEnv(source);
+
+    assert.deepEqual(source, before, 'parseEnv MUST NOT strip or rewrite what it is given');
+  });
+
   // The whole shell arrives in process.env. None of it MUST reach the config.
   test('drops variables the schema does not declare', () => {
     const env = parseEnv({ PATH: '/usr/bin', SHELL: '/bin/bash', AWS_SECRET_ACCESS_KEY: 'shh' });

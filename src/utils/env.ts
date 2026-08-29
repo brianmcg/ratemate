@@ -90,8 +90,15 @@ const envSchema = Type.Object({
 //
 // Exported so a test can drive it with a source other than process.env; the
 // module reads process.env exactly once, below.
+//
+// The source is copied first. Clean, Default and Convert each work in place on
+// the object they are handed, so passing process.env straight through would
+// strip every variable this schema does not declare from the live environment.
 export const parseEnv = (source: Record<string, string | undefined>) => {
-  const parsed = Value.Convert(envSchema, Value.Default(envSchema, Value.Clean(envSchema, source)));
+  const parsed = Value.Convert(
+    envSchema,
+    Value.Default(envSchema, Value.Clean(envSchema, { ...source })),
+  );
 
   Value.Assert(envSchema, parsed);
 
@@ -104,4 +111,4 @@ export const parseEnv = (source: Record<string, string | undefined>) => {
   };
 };
 
-export const env = parseEnv({ ...process.env });
+export const env = parseEnv(process.env);
