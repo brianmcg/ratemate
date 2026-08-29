@@ -1,4 +1,8 @@
-import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import {
+  type FastifyPluginAsyncZod,
+  serializerCompiler,
+  validatorCompiler,
+} from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
   hotelBodySchema,
@@ -117,6 +121,12 @@ export const hotelScopedRoutes: FastifyPluginAsyncZod = async (fastify) => {
 // The hotels tree. The collection names no hotel, so it carries no scope hook;
 // everything under /:hotelId does.
 export const hotelRoutes: FastifyPluginAsyncZod = async (fastify) => {
+  // Zod, set here rather than on the root instance, so this module keeps
+  // validating as it does today while other modules move to JSON Schema.
+  // Task 4 deletes these two lines. See docs/decisions/0002.
+  fastify.setValidatorCompiler(validatorCompiler);
+  fastify.setSerializerCompiler(serializerCompiler);
+
   fastify.addHook('preHandler', authenticate);
   fastify.addHook('preHandler', requireCsrf);
 

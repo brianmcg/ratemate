@@ -23,6 +23,10 @@ const xoConfig = [
       '@stylistic/arrow-parens': ['error', 'always'],
       // `process` is a global; this app is never bundled for a browser.
       'n/prefer-global/process': 'off',
+      // TypeBox builds schemas with `Type.Object()`, `Type.String()` and the
+      // rest. They are factories, not constructors, and PascalCase is the
+      // library's own API. Without this every schema line is an error.
+      'new-cap': ['error', { capIsNewExceptionPattern: String.raw`^Type\.` }],
     },
   },
   {

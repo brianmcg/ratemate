@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { z } from 'zod';
+import { Type } from 'typebox';
 import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
 import { RoomNotFound } from '@api/utils/index.js';
@@ -24,9 +24,15 @@ describe('error contract', () => {
       throw new RoomNotFound();
     });
 
+    // JSON Schema, on the root instance, which carries no zod compiler. It is
+    // also the only probe that proves the root compiles JSON Schema at all.
     app.post(
       '/__validates',
-      { schema: { body: z.object({ number: z.number().int() }).strict() } },
+      {
+        schema: {
+          body: Type.Object({ number: Type.Integer() }, { additionalProperties: false }),
+        },
+      },
       async () => ({ ok: true }),
     );
   });
@@ -84,6 +90,37 @@ describe('error contract', () => {
     });
 
     assert.equal(response.json<ErrorResponse>().code, 'FST_ERR_VALIDATION');
+  });
+
+  // Fastify defaults ajv to removeAdditional: true, under which an unknown key
+  // is STRIPPED and the route answers 200. Every strict schema in this codebase
+  // depends on the rejection instead, and that failure is silent: the route
+  // keeps working and merely stops enforcing. buildApp sets it to false.
+  test('an unknown body key is refused, not quietly stripped', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/__validates',
+      headers: { 'content-type': 'application/json' },
+      payload: { number: 1, role: 'admin' },
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json<ErrorResponse>().code, 'FST_ERR_VALIDATION');
+  });
+
+  // The key is the caller's, so echoing it puts attacker-chosen text in an
+  // error a frontend may render. ajv names the rule, not the key.
+  test('a rejected key is not echoed back to the caller', async () => {
+    const hostileKey = '<img src=x onerror=alert(1)>';
+    const response = await app.inject({
+      method: 'POST',
+      url: '/__validates',
+      headers: { 'content-type': 'application/json' },
+      payload: { number: 1, [hostileKey]: 'y' },
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.doesNotMatch(response.payload, /<img|onerror/v);
   });
 
   test('an unrouted url carries a code too', async () => {

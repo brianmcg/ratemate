@@ -1,4 +1,8 @@
-import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import {
+  type FastifyPluginAsyncZod,
+  serializerCompiler,
+  validatorCompiler,
+} from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { loginBodySchema, sessionResponseSchema, registerBodySchema } from './auth.schema.js';
 import { authenticateUser, registerUser } from './auth.service.js';
@@ -25,6 +29,12 @@ const toSessionResponse = (user: User, csrfToken: string) => ({
 });
 
 export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
+  // Zod, set here rather than on the root instance, so this module keeps
+  // validating as it does today while other modules move to JSON Schema.
+  // Task 6 deletes these two lines. See docs/decisions/0002.
+  fastify.setValidatorCompiler(validatorCompiler);
+  fastify.setSerializerCompiler(serializerCompiler);
+
   fastify.post(
     '/register',
     {

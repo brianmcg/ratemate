@@ -1,4 +1,8 @@
-import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
+import {
+  type FastifyPluginAsyncZod,
+  serializerCompiler,
+  validatorCompiler,
+} from 'fastify-type-provider-zod';
 import { liveResponseSchema, readyResponseSchema } from './health.schema.js';
 import { checkPostgres, checkRedis } from './health.service.js';
 
@@ -7,6 +11,12 @@ import { checkPostgres, checkRedis } from './health.service.js';
 const routeConfig = { rateLimit: false };
 
 export const healthRoutes: FastifyPluginAsyncZod = async (fastify) => {
+  // Zod, set here rather than on the root instance, so this module keeps
+  // validating as it does today while other modules move to JSON Schema.
+  // Task 2 deletes these two lines. See docs/decisions/0002.
+  fastify.setValidatorCompiler(validatorCompiler);
+  fastify.setSerializerCompiler(serializerCompiler);
+
   // Liveness MUST check nothing else: a failure restarts the container, which
   // cures nothing wrong with a dependency.
   fastify.get(

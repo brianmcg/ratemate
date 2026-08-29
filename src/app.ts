@@ -3,7 +3,6 @@
 // through a real import.
 import cookie from '@fastify/cookie';
 import fastify from 'fastify';
-import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { dbPlugin } from '@api/db/index.js';
 import { authRoutes, healthRoutes, hotelRoutes, userRoutes } from '@api/routes/index.js';
 import {
@@ -30,10 +29,15 @@ export const buildApp = async () => {
     // Not `logger: true`: the migration script runs outside Fastify and shares
     // this instance.
     loggerInstance: logger,
+    ajv: {
+      customOptions: {
+        // Fastify defaults this to true, which STRIPS an unknown key and
+        // answers 200. Every strict schema here depends on the rejection
+        // instead. This fails open, so tests/utils/errors.test.ts guards it.
+        removeAdditional: false,
+      },
+    },
   });
-
-  server.setValidatorCompiler(validatorCompiler);
-  server.setSerializerCompiler(serializerCompiler);
 
   // Set on the root instance, so route plugins inherit both.
   server.setErrorHandler(errorHandler);
