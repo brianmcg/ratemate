@@ -20,6 +20,11 @@ import type {
   RoomResponse,
 } from '@api/test/types.js';
 
+// The operator moving through the whole /v1/hotels tree, not just the hotel
+// resource: the listing, a hotel by id, and the rooms nested beneath it. There
+// is no separate admin surface, so this is where the operator's reach over
+// every hotel-scoped resource is covered. A resource added to the tree SHOULD
+// gain its operator cases here rather than in a new file.
 describe('the operator traversing the hotels tree', () => {
   let app: AppInstance;
 

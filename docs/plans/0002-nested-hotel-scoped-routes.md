@@ -251,7 +251,7 @@ branch in the resolver, and the terminal deny means it fails closed until writte
 - **Task 1's acceptance criterion was wrong and was corrected in place.** It demanded the
   hotel URL appear only in the helper. A suite that tests a route SHOULD state its URL, or it
   tests the helper instead.
-- **`admin.test.ts` became `hotels.operator.test.ts` rather than splitting three ways.** Every
+- **`admin.test.ts` became `hotels.operator-traversal.test.ts` rather than splitting three ways.** Every
   route it covers now lives under `/v1/hotels`, so it belongs with that tree. Only its three
   account tests moved, to `users.test.ts`.
 - **One test was dropped and one added.** The dropped one asserted `POST /v1/admin/hotels`
