@@ -9,7 +9,13 @@ import {
   roomUpdateBodySchema,
 } from './rooms.schema.js';
 import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service.js';
-import { errorResponseSchema, httpError } from '@api/utils/index.js';
+import {
+  authenticate,
+  errorResponseSchema,
+  httpError,
+  requireCsrf,
+  requireHotel,
+} from '@api/utils/index.js';
 import type { Room } from '@api/db/schema/index.js';
 
 // Drizzle returns Date; the wire carries ISO strings. Converted here to keep
@@ -24,13 +30,14 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
     '/',
     {
+      preHandler: [authenticate, requireHotel],
       schema: {
         querystring: roomListQuerySchema,
         response: { 200: roomListResponseSchema },
       },
     },
     async (request) => {
-      const { items, total } = await findAllRooms(request.db, request.query);
+      const { items, total } = await findAllRooms(request.db, request.hotelId, request.query);
 
       return { items: items.map((room) => toRoomResponse(room)), total };
     },
@@ -39,13 +46,14 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.get(
     '/:id',
     {
+      preHandler: [authenticate, requireHotel],
       schema: {
         params: idParametersSchema,
         response: { 200: roomResponseSchema, 404: errorResponseSchema },
       },
     },
     async (request) => {
-      const room = await findRoomById(request.db, request.params.id);
+      const room = await findRoomById(request.db, request.hotelId, request.params.id);
 
       if (!room) {
         throw httpError(404, 'Room not found');
@@ -58,17 +66,19 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.post(
     '/',
     {
+      preHandler: [authenticate, requireHotel, requireCsrf],
       schema: {
         body: roomBodySchema,
         response: {
           201: roomResponseSchema,
-          404: errorResponseSchema,
+          401: errorResponseSchema,
+          403: errorResponseSchema,
           409: errorResponseSchema,
         },
       },
     },
     async (request, reply) => {
-      const room = await createRoom(request.db, request.body);
+      const room = await createRoom(request.db, request.hotelId, request.body);
 
       return reply.code(201).send(toRoomResponse(room));
     },
@@ -77,6 +87,7 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.patch(
     '/:id',
     {
+      preHandler: [authenticate, requireHotel, requireCsrf],
       schema: {
         params: idParametersSchema,
         body: roomUpdateBodySchema,
@@ -88,7 +99,7 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
       },
     },
     async (request) => {
-      const room = await updateRoom(request.db, request.params.id, request.body);
+      const room = await updateRoom(request.db, request.hotelId, request.params.id, request.body);
 
       if (!room) {
         throw httpError(404, 'Room not found');
@@ -101,13 +112,14 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.delete(
     '/:id',
     {
+      preHandler: [authenticate, requireHotel, requireCsrf],
       schema: {
         params: idParametersSchema,
         response: { 204: z.void(), 404: errorResponseSchema },
       },
     },
     async (request, reply) => {
-      const room = await deleteRoom(request.db, request.params.id);
+      const room = await deleteRoom(request.db, request.hotelId, request.params.id);
 
       if (!room) {
         throw httpError(404, 'Room not found');

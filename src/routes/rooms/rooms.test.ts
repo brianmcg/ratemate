@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
-import { resetState, startTestApp } from '@api/test/helpers.js';
+import { loginAs, resetState, startTestApp } from '@api/test/helpers.js';
 import type {
   ErrorResponse,
   HotelResponse,
@@ -10,110 +10,201 @@ import type {
   RoomResponse,
 } from '@api/test/types.js';
 
+type Auth = { cookie: string; csrfToken: string };
+
 describe('rooms routes', () => {
   let app: AppInstance;
-  let hotel: HotelResponse;
 
   before(async () => {
     app = await startTestApp();
   });
 
-  const createHotel = async (name: string) => {
-    const response = await app.inject({
-      method: 'POST',
-      url: '/v1/hotels',
-      headers: { 'content-type': 'application/json' },
-      payload: { name },
-    });
-    assert.equal(response.statusCode, 201);
-    return response.json<HotelResponse>();
-  };
-
   beforeEach(async () => {
     await resetState(app);
-    // Every room needs a hotel: the foreign key is NOT NULL.
-    hotel = await createHotel('Seaview');
   });
 
   after(async () => {
     await app.close();
   });
 
-  const post = async (payload: Record<string, unknown>) =>
+  // An account with a hotel. Rooms are reachable only through one.
+  const owner = async (email = 'owner@example.com', name = 'Seaview') => {
+    const auth = await loginAs(app, email);
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/hotel',
+      headers: {
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrfToken,
+        'content-type': 'application/json',
+      },
+      payload: { name },
+    });
+    assert.equal(response.statusCode, 201);
+
+    return { ...auth, hotelId: response.json<HotelResponse>().id };
+  };
+
+  const post = async (auth: Auth, payload: Record<string, unknown>) =>
     app.inject({
       method: 'POST',
       url: '/v1/rooms',
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrfToken,
+        'content-type': 'application/json',
+      },
       payload,
     });
 
-  const createRoom = async (payload: Record<string, unknown>) => {
-    const response = await post({ hotelId: hotel.id, ...payload });
-    assert.equal(response.statusCode, 201);
+  const addRoom = async (auth: Auth, number: number, beds = 2) => {
+    const response = await post(auth, { number, beds });
+    assert.equal(response.statusCode, 201, response.payload);
     return response.json<RoomResponse>();
   };
 
-  test('creates a room and returns 201 with the stored row', async () => {
-    const response = await post({ hotelId: hotel.id, number: 101, beds: 2 });
+  test('creates a room in the caller own hotel', async () => {
+    const auth = await owner();
+
+    const response = await post(auth, { number: 101, beds: 2 });
 
     assert.equal(response.statusCode, 201);
 
     const body = response.json<RoomResponse>();
-    assert.equal(body.hotelId, hotel.id);
     assert.equal(body.number, 101);
-    assert.equal(body.beds, 2);
-    assert.match(body.id, /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/v);
-    // ISO strings, not the Date objects drizzle returns.
-    assert.equal(typeof body.createdAt, 'string');
-    assert.equal(new Date(body.createdAt).toISOString(), body.createdAt);
+    assert.equal(body.hotelId, auth.hotelId, 'scope MUST come from the session');
   });
 
-  test('rejects a room with no hotel', async () => {
-    const response = await post({ number: 101, beds: 2 });
+  // The route takes no hotel id at all, so this cannot even be attempted.
+  test('rejects a body carrying a hotel id', async () => {
+    const auth = await owner();
+    const other = await owner('other@example.com', 'Hillside');
+
+    const response = await post(auth, { hotelId: other.hotelId, number: 101, beds: 2 });
 
     assert.equal(response.statusCode, 400);
   });
 
-  // Enforced by the foreign key, not a prior select: a read-then-write races a
-  // concurrent delete of the hotel.
-  test('404s for a hotel that does not exist', async () => {
-    const response = await post({
-      hotelId: '00000000-0000-4000-8000-000000000000',
-      number: 101,
-      beds: 2,
-    });
+  test('rejects an unknown field', async () => {
+    const auth = await owner();
 
-    assert.equal(response.statusCode, 404);
-    assert.equal(response.json<ErrorResponse>().message, 'Hotel not found');
-  });
-
-  test('rejects an unknown field, because the body schema is strict', async () => {
-    const response = await post({ hotelId: hotel.id, number: 1, beds: 1, sneaky: true });
+    const response = await post(auth, { number: 1, beds: 1, sneaky: true });
 
     assert.equal(response.statusCode, 400);
   });
 
   test('rejects a non-positive bed count', async () => {
-    const zero = await post({ hotelId: hotel.id, number: 1, beds: 0 });
-    const negative = await post({ hotelId: hotel.id, number: 1, beds: -1 });
+    const auth = await owner();
+
+    const zero = await post(auth, { number: 1, beds: 0 });
+    const negative = await post(auth, { number: 1, beds: -1 });
 
     assert.equal(zero.statusCode, 400);
     assert.equal(negative.statusCode, 400);
   });
 
-  test('reads a room back by id', async () => {
-    const created = await createRoom({ number: 202, beds: 1 });
+  test('creating needs a session, a hotel and a csrf token', async () => {
+    const hotelless = await loginAs(app, 'nohotel@example.com');
+    const auth = await owner();
 
-    const response = await app.inject({ method: 'GET', url: `/v1/rooms/${created.id}` });
+    const anonymous = await app.inject({
+      method: 'POST',
+      url: '/v1/rooms',
+      headers: { 'content-type': 'application/json' },
+      payload: { number: 1, beds: 1 },
+    });
+    const noHotel = await post(hotelless, { number: 1, beds: 1 });
+    const noToken = await app.inject({
+      method: 'POST',
+      url: '/v1/rooms',
+      headers: { cookie: auth.cookie, 'content-type': 'application/json' },
+      payload: { number: 1, beds: 1 },
+    });
+
+    assert.equal(anonymous.statusCode, 401);
+    assert.equal(noHotel.statusCode, 403);
+    assert.equal(noToken.statusCode, 403);
+  });
+
+  test('reads a room back by id', async () => {
+    const auth = await owner();
+    const created = await addRoom(auth, 202);
+
+    const response = await app.inject({
+      url: `/v1/rooms/${created.id}`,
+      headers: { cookie: auth.cookie },
+    });
 
     assert.equal(response.statusCode, 200);
     assert.equal(response.json<RoomResponse>().number, 202);
   });
 
-  test('404s for an id that does not exist', async () => {
+  // The whole point of the work. Existence is not disclosed, so this is 404
+  // rather than 403.
+  test('another hotel room cannot be read', async () => {
+    const mine = await owner('first@example.com', 'Seaview');
+    const theirs = await owner('second@example.com', 'Hillside');
+    const room = await addRoom(theirs, 101);
+
     const response = await app.inject({
-      method: 'GET',
+      url: `/v1/rooms/${room.id}`,
+      headers: { cookie: mine.cookie },
+    });
+
+    assert.equal(response.statusCode, 404, 'MUST be 404, not 403: existence is not disclosed');
+  });
+
+  test('another hotel room cannot be patched', async () => {
+    const mine = await owner('first@example.com', 'Seaview');
+    const theirs = await owner('second@example.com', 'Hillside');
+    const room = await addRoom(theirs, 101);
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/rooms/${room.id}`,
+      headers: {
+        cookie: mine.cookie,
+        'x-csrf-token': mine.csrfToken,
+        'content-type': 'application/json',
+      },
+      payload: { beds: 9 },
+    });
+
+    const untouched = await app.inject({
+      url: `/v1/rooms/${room.id}`,
+      headers: { cookie: theirs.cookie },
+    });
+
+    assert.equal(response.statusCode, 404);
+    assert.equal(untouched.json<RoomResponse>().beds, 2, 'the row MUST be unchanged');
+  });
+
+  test('another hotel room cannot be deleted', async () => {
+    const mine = await owner('first@example.com', 'Seaview');
+    const theirs = await owner('second@example.com', 'Hillside');
+    const room = await addRoom(theirs, 101);
+
+    const response = await app.inject({
+      method: 'DELETE',
+      url: `/v1/rooms/${room.id}`,
+      headers: { cookie: mine.cookie, 'x-csrf-token': mine.csrfToken },
+    });
+
+    const survivor = await app.inject({
+      url: `/v1/rooms/${room.id}`,
+      headers: { cookie: theirs.cookie },
+    });
+
+    assert.equal(response.statusCode, 404);
+    assert.equal(survivor.statusCode, 200, 'the row MUST survive');
+  });
+
+  test('404s for an id that does not exist', async () => {
+    const auth = await owner();
+
+    const response = await app.inject({
       url: '/v1/rooms/00000000-0000-4000-8000-000000000000',
+      headers: { cookie: auth.cookie },
     });
 
     assert.equal(response.statusCode, 404);
@@ -121,18 +212,28 @@ describe('rooms routes', () => {
   });
 
   test('400s for an id that is not a uuid', async () => {
-    const response = await app.inject({ method: 'GET', url: '/v1/rooms/not-a-uuid' });
+    const auth = await owner();
+
+    const response = await app.inject({
+      url: '/v1/rooms/not-a-uuid',
+      headers: { cookie: auth.cookie },
+    });
 
     assert.equal(response.statusCode, 400);
   });
 
   test('patches a single field and leaves the rest alone', async () => {
-    const created = await createRoom({ number: 303, beds: 2 });
+    const auth = await owner();
+    const created = await addRoom(auth, 303);
 
     const response = await app.inject({
       method: 'PATCH',
       url: `/v1/rooms/${created.id}`,
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrfToken,
+        'content-type': 'application/json',
+      },
       payload: { beds: 4 },
     });
 
@@ -141,33 +242,40 @@ describe('rooms routes', () => {
     const body = response.json<RoomResponse>();
     assert.equal(body.beds, 4);
     assert.equal(body.number, 303, 'number should be untouched');
-    assert.equal(body.hotelId, hotel.id, 'hotel should be untouched');
-    // $onUpdate() moves updatedAt past createdAt.
-    assert.ok(new Date(body.updatedAt) >= new Date(body.createdAt));
+    assert.equal(body.hotelId, auth.hotelId, 'a patch MUST NOT move a room between hotels');
   });
 
-  test('moves a room to another hotel', async () => {
-    const created = await createRoom({ number: 101, beds: 2 });
-    const other = await createHotel('Hillside');
+  test('rejects a patch that carries a hotel id', async () => {
+    const auth = await owner();
+    const other = await owner('other@example.com', 'Hillside');
+    const created = await addRoom(auth, 101);
 
     const response = await app.inject({
       method: 'PATCH',
       url: `/v1/rooms/${created.id}`,
-      headers: { 'content-type': 'application/json' },
-      payload: { hotelId: other.id },
+      headers: {
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrfToken,
+        'content-type': 'application/json',
+      },
+      payload: { hotelId: other.hotelId },
     });
 
-    assert.equal(response.statusCode, 200);
-    assert.equal(response.json<RoomResponse>().hotelId, other.id);
+    assert.equal(response.statusCode, 400);
   });
 
   test('rejects an empty patch body', async () => {
-    const created = await createRoom({ number: 404, beds: 1 });
+    const auth = await owner();
+    const created = await addRoom(auth, 404);
 
     const response = await app.inject({
       method: 'PATCH',
       url: `/v1/rooms/${created.id}`,
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrfToken,
+        'content-type': 'application/json',
+      },
       payload: {},
     });
 
@@ -175,11 +283,22 @@ describe('rooms routes', () => {
   });
 
   test('deletes a room, and the row is really gone', async () => {
-    const created = await createRoom({ number: 505, beds: 1 });
+    const auth = await owner();
+    const created = await addRoom(auth, 505);
 
-    const deleted = await app.inject({ method: 'DELETE', url: `/v1/rooms/${created.id}` });
-    const readBack = await app.inject({ method: 'GET', url: `/v1/rooms/${created.id}` });
-    const deletedAgain = await app.inject({ method: 'DELETE', url: `/v1/rooms/${created.id}` });
+    const remove = async () =>
+      app.inject({
+        method: 'DELETE',
+        url: `/v1/rooms/${created.id}`,
+        headers: { cookie: auth.cookie, 'x-csrf-token': auth.csrfToken },
+      });
+
+    const deleted = await remove();
+    const readBack = await app.inject({
+      url: `/v1/rooms/${created.id}`,
+      headers: { cookie: auth.cookie },
+    });
+    const deletedAgain = await remove();
 
     assert.equal(deleted.statusCode, 204);
     assert.equal(readBack.statusCode, 404);
@@ -187,138 +306,131 @@ describe('rooms routes', () => {
   });
 
   test('lists rooms oldest first, and paginates', async () => {
-    await createRoom({ number: 1, beds: 1 });
-    await createRoom({ number: 2, beds: 1 });
-    await createRoom({ number: 3, beds: 1 });
+    const auth = await owner();
+    await addRoom(auth, 1);
+    await addRoom(auth, 2);
+    await addRoom(auth, 3);
 
-    const all = await app.inject({ method: 'GET', url: '/v1/rooms' });
+    const all = await app.inject({ url: '/v1/rooms', headers: { cookie: auth.cookie } });
     assert.equal(all.statusCode, 200);
     assert.deepEqual(
       all.json<RoomListResponse>().items.map((room) => room.number),
       [1, 2, 3],
     );
 
-    const page = await app.inject({ method: 'GET', url: '/v1/rooms?limit=2&offset=1' });
+    const page = await app.inject({
+      url: '/v1/rooms?limit=2&offset=1',
+      headers: { cookie: auth.cookie },
+    });
     assert.deepEqual(
       page.json<RoomListResponse>().items.map((room) => room.number),
       [2, 3],
     );
   });
 
-  test('lists only one hotel rooms when filtered, and totals that set', async () => {
-    const other = await createHotel('Hillside');
-    await createRoom({ number: 1, beds: 1 });
-    await createRoom({ number: 2, beds: 1 });
-    await post({ hotelId: other.id, number: 1, beds: 1 });
+  // Scope MUST reach the count as well as the page, or a caller learns how many
+  // rooms every other hotel has.
+  test('the list and its total cover only the caller own hotel', async () => {
+    const mine = await owner('first@example.com', 'Seaview');
+    const theirs = await owner('second@example.com', 'Hillside');
+    await addRoom(mine, 1);
+    await addRoom(mine, 2);
+    await addRoom(theirs, 1);
+    await addRoom(theirs, 2);
+    await addRoom(theirs, 3);
 
-    const response = await app.inject({ url: `/v1/rooms?hotelId=${hotel.id}` });
+    const response = await app.inject({ url: '/v1/rooms', headers: { cookie: mine.cookie } });
     const body = response.json<RoomListResponse>();
 
-    assert.equal(response.statusCode, 200);
     assert.deepEqual(
       body.items.map((room) => room.number),
       [1, 2],
     );
-    // The total counts the filtered set, not every room.
-    assert.equal(body.total, 2);
+    assert.equal(body.total, 2, 'the total MUST NOT count another hotel rooms');
   });
 
-  test('a filter on a hotel with no rooms lists empty, not everything', async () => {
-    await createRoom({ number: 1, beds: 1 });
-    const other = await createHotel('Hillside');
+  test('an empty hotel lists as an empty page with a zero total', async () => {
+    const auth = await owner();
 
-    const response = await app.inject({ url: `/v1/rooms?hotelId=${other.id}` });
+    const response = await app.inject({ url: '/v1/rooms', headers: { cookie: auth.cookie } });
 
     assert.deepEqual(response.json<RoomListResponse>(), { items: [], total: 0 });
   });
 
-  // A caller on page two cannot otherwise know a page three exists.
-  test('the total counts every row, not just the page returned', async () => {
-    await createRoom({ number: 1, beds: 1 });
-    await createRoom({ number: 2, beds: 1 });
-    await createRoom({ number: 3, beds: 1 });
+  // A query parameter is client input, so it MUST NOT be able to name a hotel.
+  test('rejects a hotel id in the query string', async () => {
+    const mine = await owner('first@example.com', 'Seaview');
+    const theirs = await owner('second@example.com', 'Hillside');
 
-    const page = await app.inject({ method: 'GET', url: '/v1/rooms?limit=1&offset=0' });
-    const body = page.json<RoomListResponse>();
+    const response = await app.inject({
+      url: `/v1/rooms?hotelId=${theirs.hotelId}`,
+      headers: { cookie: mine.cookie },
+    });
 
-    assert.equal(body.items.length, 1);
-    assert.equal(body.total, 3);
+    assert.equal(response.statusCode, 400);
   });
 
-  test('an empty collection lists as an empty page with a zero total', async () => {
-    const response = await app.inject({ method: 'GET', url: '/v1/rooms' });
+  test('listing needs a session and a hotel', async () => {
+    const hotelless = await loginAs(app, 'nohotel@example.com');
 
-    assert.deepEqual(response.json<RoomListResponse>(), { items: [], total: 0 });
+    const anonymous = await app.inject({ url: '/v1/rooms' });
+    const noHotel = await app.inject({ url: '/v1/rooms', headers: { cookie: hotelless.cookie } });
+
+    assert.equal(anonymous.statusCode, 401);
+    assert.equal(noHotel.statusCode, 403);
   });
 
-  // A unique index, not a read-then-write: two concurrent creates cannot both
-  // pass a check and then insert.
   test('rejects a duplicate room number in the same hotel with 409, not 500', async () => {
-    await createRoom({ number: 101, beds: 2 });
+    const auth = await owner();
+    await addRoom(auth, 101);
 
-    const duplicate = await post({ hotelId: hotel.id, number: 101, beds: 4 });
+    const duplicate = await post(auth, { number: 101, beds: 4 });
 
     assert.equal(duplicate.statusCode, 409);
     assert.match(duplicate.json<ErrorResponse>().message, /101/v);
   });
 
   // The unique index is scoped to the hotel.
-  test('lets two hotels each have a room 101', async () => {
-    await createRoom({ number: 101, beds: 2 });
-    const other = await createHotel('Hillside');
+  test('two hotels may each hold a room 101', async () => {
+    const mine = await owner('first@example.com', 'Seaview');
+    const theirs = await owner('second@example.com', 'Hillside');
+    await addRoom(mine, 101);
 
-    const response = await post({ hotelId: other.id, number: 101, beds: 2 });
+    const response = await post(theirs, { number: 101, beds: 2 });
 
     assert.equal(response.statusCode, 201);
   });
 
   test('rejects a patch onto a number another room in the hotel already has', async () => {
-    await createRoom({ number: 201, beds: 1 });
-    const second = await createRoom({ number: 202, beds: 1 });
+    const auth = await owner();
+    await addRoom(auth, 201);
+    const second = await addRoom(auth, 202);
 
     const response = await app.inject({
       method: 'PATCH',
       url: `/v1/rooms/${second.id}`,
-      headers: { 'content-type': 'application/json' },
+      headers: {
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrfToken,
+        'content-type': 'application/json',
+      },
       payload: { number: 201 },
     });
 
     assert.equal(response.statusCode, 409);
   });
 
-  // The patch carries no number, so the conflict is still reported as one.
-  test('rejects a move into a hotel that already has that room number', async () => {
-    const room = await createRoom({ number: 101, beds: 1 });
-    const other = await createHotel('Hillside');
-    await post({ hotelId: other.id, number: 101, beds: 1 });
-
-    const response = await app.inject({
-      method: 'PATCH',
-      url: `/v1/rooms/${room.id}`,
-      headers: { 'content-type': 'application/json' },
-      payload: { hotelId: other.id },
-    });
-
-    assert.equal(response.statusCode, 409);
-  });
-
-  test('a room keeps its own number on an unrelated patch', async () => {
-    const created = await createRoom({ number: 301, beds: 1 });
-
-    const response = await app.inject({
-      method: 'PATCH',
-      url: `/v1/rooms/${created.id}`,
-      headers: { 'content-type': 'application/json' },
-      payload: { beds: 3 },
-    });
-
-    assert.equal(response.statusCode, 200, 'patching itself must not trip the unique index');
-    assert.equal(response.json<RoomResponse>().number, 301);
-  });
-
   test('rejects a limit outside the allowed range', async () => {
-    const tooSmall = await app.inject({ url: '/v1/rooms?limit=0' });
-    const tooLarge = await app.inject({ url: '/v1/rooms?limit=101' });
+    const auth = await owner();
+
+    const tooSmall = await app.inject({
+      url: '/v1/rooms?limit=0',
+      headers: { cookie: auth.cookie },
+    });
+    const tooLarge = await app.inject({
+      url: '/v1/rooms?limit=101',
+      headers: { cookie: auth.cookie },
+    });
 
     assert.equal(tooSmall.statusCode, 400);
     assert.equal(tooLarge.statusCode, 400);

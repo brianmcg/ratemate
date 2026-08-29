@@ -263,10 +263,11 @@ describe('auth routes', () => {
     }
 
     // Not /health, which is exempt from rate limiting altogether and so would
-    // pass whether the counters were shared or not.
+    // pass whether the counters were shared or not. /v1/rooms answers 401
+    // without a session; what matters is that it is not 429.
     const elsewhere = await app.inject({ url: '/v1/rooms' });
 
-    assert.equal(elsewhere.statusCode, 200, 'login MUST NOT spend another route allowance');
+    assert.notEqual(elsewhere.statusCode, 429, 'login MUST NOT spend another route allowance');
   });
 
   // SameSite=lax already blocks a cross-site form POST, and a JSON-only API

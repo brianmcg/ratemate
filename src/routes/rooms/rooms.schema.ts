@@ -4,9 +4,10 @@ export const idParametersSchema = z.object({
   id: z.uuid(),
 });
 
+// No hotel id, and strict: the hotel comes from the session, so a body naming
+// one is a request the API refuses to interpret rather than one it ignores.
 export const roomBodySchema = z
   .object({
-    hotelId: z.uuid(),
     number: z.number().int().positive(),
     beds: z.number().int().positive(),
   })
@@ -18,12 +19,16 @@ export const roomUpdateBodySchema = roomBodySchema
     message: 'At least one field must be provided',
   });
 
-export const roomListQuerySchema = z.object({
-  hotelId: z.uuid().optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-  offset: z.coerce.number().int().min(0).default(0),
-});
+// Strict for the same reason as the body: ?hotelId= MUST be a 400, not a
+// parameter that is quietly dropped.
+export const roomListQuerySchema = z
+  .object({
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+    offset: z.coerce.number().int().min(0).default(0),
+  })
+  .strict();
 
+// The hotel id is reported, not accepted. It is always the caller's own.
 export const roomResponseSchema = z.object({
   id: z.uuid(),
   hotelId: z.uuid(),

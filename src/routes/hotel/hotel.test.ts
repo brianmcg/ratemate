@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
-import { hotels } from '@api/db/schema/index.js';
+import { hotels, rooms } from '@api/db/schema/index.js';
 import { loginAs, resetState, startTestApp } from '@api/test/helpers.js';
 import type { HotelResponse, SessionResponse } from '@api/test/types.js';
 
@@ -187,13 +187,22 @@ describe('own hotel routes', () => {
       headers: { cookie: auth.cookie, 'x-csrf-token': auth.csrfToken },
     });
 
-  const addRoom = async (hotelId: string, number: number) =>
-    app.inject({
+  // Rooms are scoped to the caller's own hotel, so there is no hotel id to pass.
+  const addRoom = async (auth: { cookie: string; csrfToken: string }, number: number) => {
+    const response = await app.inject({
       method: 'POST',
       url: '/v1/rooms',
-      headers: { 'content-type': 'application/json' },
-      payload: { hotelId, number, beds: 2 },
+      headers: {
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrfToken,
+        'content-type': 'application/json',
+      },
+      payload: { number, beds: 2 },
     });
+    assert.equal(response.statusCode, 201, response.payload);
+
+    return response.json<{ id: string }>();
+  };
 
   test('renames the hotel', async () => {
     const auth = await loginAs(app);
@@ -288,27 +297,31 @@ describe('own hotel routes', () => {
   // ON DELETE CASCADE, decided when ownership was settled.
   test('deleting takes the hotel rooms with it', async () => {
     const auth = await loginAs(app);
-    const hotel = await createHotel(auth);
-    const room = await addRoom(hotel.json<HotelResponse>().id, 101);
-    assert.equal(room.statusCode, 201);
+    await createHotel(auth);
+    await addRoom(auth, 101);
 
     await remove(auth);
 
-    const readBack = await app.inject({ url: `/v1/rooms/${room.json<{ id: string }>().id}` });
-    assert.equal(readBack.statusCode, 404);
+    // Read from the database, not the API: the owner now has no hotel, so
+    // every room route answers 403 rather than telling us the row is gone.
+    const remaining = await app.db.select().from(rooms);
+    assert.equal(remaining.length, 0);
   });
 
   test('deleting leaves another hotel rooms alone', async () => {
     const first = await loginAs(app, 'first@example.com');
     const second = await loginAs(app, 'second@example.com');
-    const doomed = await createHotel(first, { name: 'Seaview' });
-    const spared = await createHotel(second, { name: 'Hillside' });
-    await addRoom(doomed.json<HotelResponse>().id, 101);
-    const survivor = await addRoom(spared.json<HotelResponse>().id, 101);
+    await createHotel(first, { name: 'Seaview' });
+    await createHotel(second, { name: 'Hillside' });
+    await addRoom(first, 101);
+    const survivor = await addRoom(second, 101);
 
     await remove(first);
 
-    const readBack = await app.inject({ url: `/v1/rooms/${survivor.json<{ id: string }>().id}` });
+    const readBack = await app.inject({
+      url: `/v1/rooms/${survivor.id}`,
+      headers: { cookie: second.cookie },
+    });
     assert.equal(readBack.statusCode, 200);
   });
 

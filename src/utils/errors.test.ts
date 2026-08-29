@@ -1,8 +1,10 @@
 /* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
+import { z } from 'zod';
 import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@api/test/helpers.js';
+import { httpError } from '@api/utils/index.js';
 import type { ErrorResponse } from '@api/test/types.js';
 
 describe('error contract', () => {
@@ -15,6 +17,18 @@ describe('error contract', () => {
     app.get('/__throws', async () => {
       throw new Error('connection string postgres://user:hunter2@db:5432 exploded');
     });
+
+    // Anonymous probes, so this suite asserts the error shape rather than an
+    // application route's authorisation.
+    app.get('/__missing', async () => {
+      throw httpError(404, 'Room not found');
+    });
+
+    app.post(
+      '/__validates',
+      { schema: { body: z.object({ number: z.number().int() }).strict() } },
+      async () => ({ ok: true }),
+    );
   });
 
   beforeEach(async () => {
@@ -30,10 +44,10 @@ describe('error contract', () => {
 
   test('a thrown error, a bad body, and an unrouted url share one shape', async () => {
     const responses = await Promise.all([
-      app.inject({ url: '/v1/rooms/00000000-0000-4000-8000-000000000000' }),
+      app.inject({ url: '/__missing' }),
       app.inject({
         method: 'POST',
-        url: '/v1/rooms',
+        url: '/__validates',
         headers: { 'content-type': 'application/json' },
         payload: { number: 'not a number' },
       }),
@@ -55,9 +69,9 @@ describe('error contract', () => {
   test('a 4xx keeps its message, because it describes what the caller sent', async () => {
     const response = await app.inject({
       method: 'POST',
-      url: '/v1/rooms',
+      url: '/__validates',
       headers: { 'content-type': 'application/json' },
-      payload: { number: 'not a number', beds: 1 },
+      payload: { number: 'not a number' },
     });
 
     const body = response.json<ErrorResponse>();

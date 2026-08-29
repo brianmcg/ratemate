@@ -22,6 +22,11 @@ describe('rate limiting', () => {
       { config: { rateLimit: { max: TIGHT_MAX, timeWindow: '15 minutes' } } },
       async () => ({ ok: true }),
     );
+
+    // Anonymous, and on the global allowance. Borrowing an application route
+    // would tie this suite to whatever that route comes to require.
+    app.get('/__plain', async () => ({ ok: true }));
+    app.get('/__plain/other', async () => ({ ok: true }));
   });
 
   beforeEach(async () => {
@@ -49,8 +54,8 @@ describe('rate limiting', () => {
   // Nothing else asserts the limiter limits: skipOnError is true, so a broken
   // store serves every request unlimited.
   test('the global limit rejects once the allowance is spent', async () => {
-    const allowed = await spend('/v1/rooms', env.RATE_LIMIT_MAX);
-    const rejected = await app.inject({ url: '/v1/rooms' });
+    const allowed = await spend('/__plain', env.RATE_LIMIT_MAX);
+    const rejected = await app.inject({ url: '/__plain' });
 
     assert.deepEqual([...new Set(allowed)], [200], 'every request up to the max should be served');
     assert.equal(rejected.statusCode, 429);
@@ -58,11 +63,9 @@ describe('rate limiting', () => {
 
   // Keyed per client, not per route.
   test('the global allowance is shared across routes', async () => {
-    await spend('/v1/rooms', env.RATE_LIMIT_MAX);
+    await spend('/__plain', env.RATE_LIMIT_MAX);
 
-    const otherRoute = await app.inject({
-      url: '/v1/rooms/00000000-0000-4000-8000-000000000000',
-    });
+    const otherRoute = await app.inject({ url: '/__plain/other' });
 
     assert.equal(otherRoute.statusCode, 429, 'a different route should see the same spent counter');
   });
@@ -70,7 +73,7 @@ describe('rate limiting', () => {
   // Regression: child() returned the same instance, keyed only on the client
   // address, so an overridden route shared one counter and one window.
   test('a route with its own limit does not spend the global counter', async () => {
-    await spend('/v1/rooms', TIGHT_MAX + 1);
+    await spend('/__plain', TIGHT_MAX + 1);
 
     const tight = await app.inject({ url: '/__tight' });
 
@@ -88,11 +91,11 @@ describe('rate limiting', () => {
   // Leaves the global counter one short, so the override's traffic would push
   // it over. Expecting the next request to succeed passes either way.
   test('a route with its own limit does not spend the global allowance', async () => {
-    await spend('/v1/rooms', env.RATE_LIMIT_MAX - 1);
+    await spend('/__plain', env.RATE_LIMIT_MAX - 1);
     await spend('/__tight', TIGHT_MAX);
 
-    const lastAllowed = await app.inject({ url: '/v1/rooms' });
-    const rejected = await app.inject({ url: '/v1/rooms' });
+    const lastAllowed = await app.inject({ url: '/__plain' });
+    const rejected = await app.inject({ url: '/__plain' });
 
     assert.equal(lastAllowed.statusCode, 200, 'the override must not have been counted globally');
     assert.equal(rejected.statusCode, 429, 'the global allowance should be spent exactly now');
