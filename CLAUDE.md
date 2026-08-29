@@ -16,6 +16,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`; barrelled at `@api/utils`.
 - `src/test/` — `helpers.ts` (`startTestApp`, `resetState`), `types.ts` (response shapes).
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db` and `redis`.
+- `docs/specs/` — one spec per phase of work. A new spec MUST be `NNNN-name.md`, numbered in order.
 
 ## Commands
 
