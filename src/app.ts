@@ -10,7 +10,7 @@ import {
   authRoutes,
   healthRoutes,
   ownHotelRoutes,
-  roomRoutes,
+  tenantRoomRoutes,
 } from '@api/routes/index.js';
 import {
   authPlugin,
@@ -87,7 +87,7 @@ export const buildApp = async () => {
     prefix: `/${API_VERSION}/admin`,
   });
 
-  await server.register(roomRoutes, {
+  await server.register(tenantRoomRoutes, {
     prefix: `/${API_VERSION}/rooms`,
   });
 

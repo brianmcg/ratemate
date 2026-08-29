@@ -2,8 +2,17 @@ import { z } from 'zod';
 import type { Room } from '@api/db/schema/index.js';
 import { paginationQuerySchema } from '@api/utils/index.js';
 
-export const idParametersSchema = z.object({
+// `hotelId` is present only where these routes are mounted under a prefix that
+// carries it -- the admin surface. The tenant mount has no such segment, so it
+// is absent there and the resolver never looks at it. Declared so that when it
+// IS present it is validated rather than trusted.
+export const roomParametersSchema = z.object({
   id: z.uuid(),
+  hotelId: z.uuid().optional(),
+});
+
+export const roomCollectionParametersSchema = z.object({
+  hotelId: z.uuid().optional(),
 });
 
 // No hotel id, and strict: the hotel comes from the session, so a body naming
