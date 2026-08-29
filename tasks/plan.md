@@ -209,13 +209,21 @@ TypeBox versions of the pagination and error schemas beside the Zod ones, and mi
 - [ ] `pagination.ts` and `errors.ts` each export a TypeBox schema **alongside** the Zod one.
       Both files carry a comment naming the task that deletes the Zod copy: T5 and T6.
 - [ ] `pageResponseSchema` stays generic: `<T extends TSchema>(item: T) => Type.Object({...})`.
+- [ ] `PaginationQuery` stays the zod inference until Task 5. `exactOptionalPropertyTypes`
+      makes zod's `cursor?: string | undefined` and TypeBox's `cursor?: string` distinct, and
+      users still passes the zod shape. The wider type accepts both.
 - [ ] `paginationQuerySchema` keeps `minimum: 1`, `maximum: 100`, `default: 50` and
       `additionalProperties: false`.
 - [ ] `roomUpdateBodySchema` becomes `Type.Partial(roomBodySchema, { minProperties: 1 })`. The
       `.refine()` is deleted, not translated.
 - [ ] `hotelBodySchema`'s name becomes
       `Type.String({ minLength: 1, maxLength: 256, pattern: '\\S' })`, with no `.trim()`.
-- [ ] The 204 on `DELETE /rooms/:id` declares no response schema. `z.void()` is deleted.
+- [ ] `z.void()` is deleted. The 204 is declared `Type.Null()`, **not** omitted as this plan
+      first said: the type provider derives the codes `reply.code()` accepts from the response
+      map, so omitting 204 makes `reply.code(204)` a type error. `Type.Void()` is not an
+      option either -- it emits `{"type":"void"}`, which Fastify refuses at boot. Both deletes
+      were verified to send an empty body with no content-length regardless, so this is a
+      documentation wrinkle only, and spec 0005 MUST emit it as an empty response.
 - [ ] Neither plugin sets a compiler, and neither imports `zod`.
 
 **Verification:**
