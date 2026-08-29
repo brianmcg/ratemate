@@ -1,0 +1,40 @@
+import { and, eq, isNull } from 'drizzle-orm';
+import type { HotelBody } from './hotel.schema.js';
+import type { Database } from '@api/db/index.js';
+import { type Hotel, hotels, users } from '@api/db/schema/index.js';
+import { httpError } from '@api/utils/index.js';
+
+// One transaction, and the claim is an UPDATE guarded by `hotel_id IS NULL`
+// rather than a prior SELECT. Two concurrent creates would both pass a
+// check-then-write, and the loser's hotel would be left with no owner.
+export const createOwnHotel = async (
+  database: Database,
+  userId: string,
+  body: HotelBody,
+): Promise<Hotel> =>
+  database.transaction(async (tx) => {
+    const [hotel] = await tx.insert(hotels).values(body).returning();
+
+    if (!hotel) {
+      throw new Error('Failed to create hotel');
+    }
+
+    const claimed = await tx
+      .update(users)
+      .set({ hotelId: hotel.id })
+      .where(and(eq(users.id, userId), isNull(users.hotelId)))
+      .returning({ id: users.id });
+
+    if (claimed.length === 0) {
+      // Rolls back the insert too, so a refused create leaves nothing behind.
+      throw httpError(409, 'This account already has a hotel');
+    }
+
+    return hotel;
+  });
+
+export const findHotelById = async (database: Database, id: string): Promise<Hotel | undefined> => {
+  const [hotel] = await database.select().from(hotels).where(eq(hotels.id, id));
+
+  return hotel;
+};
