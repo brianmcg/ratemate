@@ -88,7 +88,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 
 - Route tests use `app.inject()`. The suite MUST NOT bind a port.
 - `startTestApp()` from `src/test/helpers.ts` creates the test database if absent, migrates it, and returns a fresh app. Close it in `after()`.
-- `resetState(app)` in `beforeEach` clears tables **and** the Redis rate-limit keys. Rooms MUST be deleted before hotels; the foreign key restricts. The limiter's state outlives an app instance and is shared by every suite — without clearing it one file spends another's allowance and failures depend on file order.
+- `resetState(app)` in `beforeEach` clears tables **and** the Redis rate-limit keys. The limiter's state outlives an app instance and is shared by every suite — without clearing it one file spends another's allowance and failures depend on file order.
 - The suite is serialised (`--test-concurrency=1`) because suites migrate the same database in `before()`.
 - Assert against typed shapes from `src/test/types.ts` via `response.json<T>()` — `json()` defaults to `any`, so an untyped read of a dropped field silently compares `undefined`.
 - `tsconfig.build.json` excludes tests from `dist`. `tsconfig.json` stays inclusive, so `yarn typecheck` and the editor still check them.

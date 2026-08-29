@@ -43,6 +43,13 @@
       "when": 1787975446530,
       "tag": "0005_natural_romulus",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1787975687040,
+      "tag": "0006_rainy_masque",
+      "breakpoints": true
     }
   ]
 }

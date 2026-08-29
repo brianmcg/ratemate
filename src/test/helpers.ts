@@ -77,7 +77,6 @@ const resetRateLimits = async () => {
 
 // Between tests, so a failing test leaves its rows but cannot leak them.
 export const resetState = async (app: AppInstance) => {
-  // Rooms first: their foreign key onto hotels is ON DELETE RESTRICT.
   await app.db.delete(rooms);
   await app.db.delete(hotels);
   await app.db.delete(users);
