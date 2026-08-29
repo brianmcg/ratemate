@@ -1,9 +1,5 @@
-import {
-  type FastifyPluginAsyncZod,
-  serializerCompiler,
-  validatorCompiler,
-} from 'fastify-type-provider-zod';
-import { z } from 'zod';
+import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
+import { Type } from 'typebox';
 import { loginBodySchema, sessionResponseSchema, registerBodySchema } from './auth.schema.js';
 import { authenticateUser, registerUser } from './auth.service.js';
 import type { User } from '@api/db/schema/index.js';
@@ -13,7 +9,7 @@ import {
   createSession,
   destroySession,
   env,
-  errorResponseSchemaZod,
+  errorResponseSchema,
   requireCsrf,
   setSessionCookie,
 } from '@api/utils/index.js';
@@ -28,13 +24,7 @@ const toSessionResponse = (user: User, csrfToken: string) => ({
   csrfToken,
 });
 
-export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
-  // Zod, set here rather than on the root instance, so this module keeps
-  // validating as it does today while other modules move to JSON Schema.
-  // Task 6 deletes these two lines. See docs/decisions/0002.
-  fastify.setValidatorCompiler(validatorCompiler);
-  fastify.setSerializerCompiler(serializerCompiler);
-
+export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.post(
     '/register',
     {
@@ -49,7 +39,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
       },
       schema: {
         body: registerBodySchema,
-        response: { 201: sessionResponseSchema, 409: errorResponseSchemaZod },
+        response: { 201: sessionResponseSchema, 409: errorResponseSchema },
       },
     },
     async (request, reply) => {
@@ -76,7 +66,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
       },
       schema: {
         body: loginBodySchema,
-        response: { 200: sessionResponseSchema, 401: errorResponseSchemaZod },
+        response: { 200: sessionResponseSchema, 401: errorResponseSchema },
       },
     },
     async (request, reply) => {
@@ -95,7 +85,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
     {
       preHandler: authenticate,
       schema: {
-        response: { 200: sessionResponseSchema, 401: errorResponseSchemaZod },
+        response: { 200: sessionResponseSchema, 401: errorResponseSchema },
       },
     },
     async (request) => ({
@@ -110,9 +100,12 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
       preHandler: [authenticate, requireCsrf],
       schema: {
         response: {
-          204: z.void(),
-          401: errorResponseSchemaZod,
-          403: errorResponseSchemaZod,
+          // Type.Null() rather than omitted: the type provider derives the
+          // codes reply.code() accepts from this map. No body is sent either
+          // way. See docs/decisions/0002.
+          204: Type.Null(),
+          401: errorResponseSchema,
+          403: errorResponseSchema,
         },
       },
     },

@@ -1,23 +1,26 @@
-import { z } from 'zod';
+import { type Static, Type } from 'typebox';
 
 // Strict, so a caller cannot smuggle a role or a hotel into a new account.
-export const registerBodySchema = z
-  .object({
-    email: z.email().max(256),
+export const registerBodySchema = Type.Object(
+  {
+    email: Type.String({ format: 'email', maxLength: 256 }),
     // Length is the whole policy. Composition rules push people towards
     // predictable substitutions without adding entropy.
-    password: z.string().min(8).max(200),
-  })
-  .strict();
+    password: Type.String({ minLength: 8, maxLength: 200 }),
+  },
+  { additionalProperties: false },
+);
 
-// Deliberately looser than registration: an existing account MUST NOT be locked
-// out by a policy that tightened after it was created.
-export const loginBodySchema = z
-  .object({
-    email: z.string().max(256),
-    password: z.string().max(200),
-  })
-  .strict();
+// Deliberately looser than registration: no format and no minimum length, so an
+// existing account MUST NOT be locked out by a policy that tightened after it
+// was created.
+export const loginBodySchema = Type.Object(
+  {
+    email: Type.String({ maxLength: 256 }),
+    password: Type.String({ maxLength: 200 }),
+  },
+  { additionalProperties: false },
+);
 
 // One shape for every response that starts or reports a session, so a client
 // gets the csrf token it needs from whichever it called.
@@ -25,13 +28,13 @@ export const loginBodySchema = z
 // Its own shape, not the stored row plus a field: authenticate loads only what
 // authorisation needs, and inventing timestamps to satisfy a shared schema
 // would put fabricated data on the wire.
-export const sessionResponseSchema = z.object({
-  id: z.uuid(),
-  email: z.string(),
-  role: z.string(),
-  hotelId: z.uuid().nullable(),
-  csrfToken: z.string(),
+export const sessionResponseSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  email: Type.String(),
+  role: Type.String(),
+  hotelId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
+  csrfToken: Type.String(),
 });
 
-export type RegisterBody = z.infer<typeof registerBodySchema>;
-export type LoginBody = z.infer<typeof loginBodySchema>;
+export type RegisterBody = Static<typeof registerBodySchema>;
+export type LoginBody = Static<typeof loginBodySchema>;
