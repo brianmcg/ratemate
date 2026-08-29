@@ -17,6 +17,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `src/test/` — `helpers.ts` (`startTestApp`, `resetState`), `types.ts` (response shapes).
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db` and `redis`.
 - `docs/specs/` — one spec per phase of work. A new spec MUST be `NNNN-name.md`, numbered in order.
+- `tasks/plan.md` — the active plan. Tooling expects that exact path, so it MUST NOT be renamed. On completion it MUST move to `docs/plans/NNNN-name.md`, numbered to match its spec.
 
 ## Commands
 
