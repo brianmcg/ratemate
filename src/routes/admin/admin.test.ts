@@ -86,6 +86,34 @@ describe('admin routes', () => {
     assert.equal(body.total, 2);
   });
 
+  // The threat this codebase actually has: a tenant names their hotel, and the
+  // operator's screen is where that name is rendered alongside every other
+  // tenant's. A payload here would run with an admin session, not the author's.
+  // The API's job is to deliver it unaltered; encoding is the renderer's.
+  test('a tenant name reaches the operator listing unaltered', async () => {
+    const hostile = '<img src=x onerror=alert(document.cookie)>';
+    const auth = await loginAs(app, 'first@example.com');
+    await app.inject({
+      method: 'POST',
+      url: '/v1/hotel',
+      headers: {
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrfToken,
+        'content-type': 'application/json',
+      },
+      payload: { name: hostile },
+    });
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      url: '/v1/admin/hotels',
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(response.json<HotelListResponse>().items[0]?.name, hostile);
+    assert.match(String(response.headers['content-type']), /^application\/json/v);
+  });
+
   test('the listing paginates', async () => {
     await tenant('first@example.com', 'Seaview');
     await tenant('second@example.com', 'Hillside');

@@ -125,6 +125,22 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - The token is a synchroniser bound to the session, returned by register, login and `/v1/auth/me`, and echoed in `X-CSRF-Token`.
 - `register` and `login` are exempt. There is no session to protect yet.
 
+## When handling text a user typed
+
+- **`hotels.name` is the only free-text field in the API.** Room numbers and bed counts are integers, and `z.email()` rejects `<` and `>`, so neither can carry markup. A new free-text column widens this surface and MUST be added to this list.
+- Text is stored **raw** and encoded by whatever renders it. Escaping on the way in is the classic mistake: it double-encodes, and the correct escaping depends on the output context — HTML body, attribute, URL, CSS — which an API cannot know.
+- `src/routes/hotel/hotel.test.ts` asserts a hostile name round-trips byte for byte. That test exists to fail if someone adds input sanitisation, so do NOT "fix" it by escaping on write.
+- `nosniff` plus `application/json` is what stops a browser rendering a response as HTML. Neither MUST be relaxed.
+- A 400 from a strict schema echoes the **key** the caller sent, verbatim (`Unrecognized key: "<img src=x>"`). Values are not echoed. So an error message is attacker-influenced text: the frontend MUST NOT render it as HTML.
+
+### What the frontend inherits
+
+The real risk is on the operator's screen: a tenant names their hotel, and the admin's listing renders every tenant's name. A payload there runs with an **admin** session, not the author's. React escapes by default, so the rule is a short list of ways to lose that:
+
+- No `dangerouslySetInnerHTML` with a name, an email, or an error message.
+- No name in an `href` or `src` — `javascript:` executes. Check the scheme.
+- No name assigned to `document.title`, injected into a `<style>`, or passed to a table/chart library that accepts HTML.
+
 ## When adding or reading configuration
 
 - Read config through the exported `env` object, never `process.env`.

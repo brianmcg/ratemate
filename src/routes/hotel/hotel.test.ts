@@ -168,6 +168,40 @@ describe('own hotel routes', () => {
     assert.equal(response.statusCode, 401);
   });
 
+  // Names are stored raw and encoded by whatever renders them. Escaping on the
+  // way in is the classic mistake: it double-encodes, and the right escaping
+  // depends on the output context, which an API cannot know. This test exists
+  // to fail if someone later adds "helpful" input sanitisation.
+  const hostileName = '<script>alert(1)</script> & "quoted" \'sq\' </div>';
+
+  test('a hostile name is stored and returned byte for byte', async () => {
+    const auth = await loginAs(app);
+
+    const created = await createHotel(auth, { name: hostileName });
+    const read = await app.inject({ url: '/v1/hotel', headers: { cookie: auth.cookie } });
+    const [stored] = await app.db.select().from(hotels);
+
+    assert.equal(created.json<HotelResponse>().name, hostileName);
+    assert.equal(read.json<HotelResponse>().name, hostileName);
+    assert.equal(
+      stored?.name,
+      hostileName,
+      'the database MUST hold the original, not an escaping of it',
+    );
+  });
+
+  // Nosniff plus this content type is what stops a browser pointed straight at
+  // the endpoint rendering the payload as HTML.
+  test('a hostile name is served as json, never as html', async () => {
+    const auth = await loginAs(app);
+    await createHotel(auth, { name: hostileName });
+
+    const response = await app.inject({ url: '/v1/hotel', headers: { cookie: auth.cookie } });
+
+    assert.match(String(response.headers['content-type']), /^application\/json/v);
+    assert.equal(response.headers['x-content-type-options'], 'nosniff');
+  });
+
   const rename = async (auth: { cookie: string; csrfToken: string }, name: unknown) =>
     app.inject({
       method: 'PATCH',
