@@ -4,7 +4,14 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { rooms, users } from '@api/db/schema/index.js';
 import { loginAs, loginAsAdmin, resetState, startTestApp } from '@api/test/helpers.js';
-import type { ErrorResponse, HotelListResponse, HotelResponse } from '@api/test/types.js';
+import type {
+  AdminUserListResponse,
+  ErrorResponse,
+  HotelListResponse,
+  HotelResponse,
+  RoomListResponse,
+  RoomResponse,
+} from '@api/test/types.js';
 
 type Auth = { cookie: string; csrfToken: string };
 
@@ -216,6 +223,167 @@ describe('admin routes', () => {
       responses.map((response) => response.statusCode),
       [401, 401],
     );
+  });
+
+  const roomsUrl = (hotelId: string) => `/v1/admin/hotels/${hotelId}/rooms`;
+
+  test('lists the rooms of a hotel it does not own', async () => {
+    const owner = await tenant('first@example.com', 'Seaview');
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      url: roomsUrl(owner.hotelId),
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(response.statusCode, 200);
+
+    const body = response.json<RoomListResponse>();
+    assert.deepEqual(
+      body.items.map((room) => room.number),
+      [101],
+    );
+    assert.equal(body.total, 1);
+  });
+
+  test('creates a room in a hotel it does not own', async () => {
+    const owner = await tenant('first@example.com', 'Seaview');
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: roomsUrl(owner.hotelId),
+      headers: asAdmin(admin, { 'content-type': 'application/json' }),
+      payload: { number: 202, beds: 1 },
+    });
+
+    const asOwner = await app.inject({ url: '/v1/rooms', headers: { cookie: owner.cookie } });
+
+    assert.equal(response.statusCode, 201);
+    assert.deepEqual(
+      asOwner.json<RoomListResponse>().items.map((room) => room.number),
+      [101, 202],
+      'the owner MUST see the room the operator added',
+    );
+  });
+
+  test('reads, patches and deletes a room it does not own', async () => {
+    const owner = await tenant('first@example.com', 'Seaview');
+    const admin = await loginAsAdmin(app);
+    const listed = await app.inject({
+      url: roomsUrl(owner.hotelId),
+      headers: { cookie: admin.cookie },
+    });
+    const roomId = listed.json<RoomListResponse>().items[0]?.id ?? '';
+
+    const read = await app.inject({
+      url: `${roomsUrl(owner.hotelId)}/${roomId}`,
+      headers: { cookie: admin.cookie },
+    });
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `${roomsUrl(owner.hotelId)}/${roomId}`,
+      headers: asAdmin(admin, { 'content-type': 'application/json' }),
+      payload: { beds: 6 },
+    });
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `${roomsUrl(owner.hotelId)}/${roomId}`,
+      headers: asAdmin(admin),
+    });
+
+    assert.equal(read.statusCode, 200);
+    assert.equal(patched.statusCode, 200);
+    assert.equal(patched.json<RoomResponse>().beds, 6);
+    assert.equal(deleted.statusCode, 204);
+  });
+
+  // The room exists, but not in the hotel the path names. Answering 200 would
+  // let the operator edit a room through the wrong hotel.
+  test('a room that belongs to another hotel answers 404', async () => {
+    const first = await tenant('first@example.com', 'Seaview');
+    const second = await tenant('second@example.com', 'Hillside');
+    const admin = await loginAsAdmin(app);
+
+    const listed = await app.inject({
+      url: roomsUrl(second.hotelId),
+      headers: { cookie: admin.cookie },
+    });
+    const theirRoomId = listed.json<RoomListResponse>().items[0]?.id ?? '';
+
+    const response = await app.inject({
+      url: `${roomsUrl(first.hotelId)}/${theirRoomId}`,
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(response.statusCode, 404);
+  });
+
+  test('rooms of a hotel that does not exist answer 404', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      url: roomsUrl('00000000-0000-4000-8000-000000000000'),
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(response.statusCode, 404);
+  });
+
+  test('an ordinary account cannot reach the nested room routes', async () => {
+    const owner = await tenant('first@example.com', 'Seaview');
+
+    const response = await app.inject({
+      url: roomsUrl(owner.hotelId),
+      headers: { cookie: owner.cookie },
+    });
+
+    assert.equal(response.statusCode, 403);
+  });
+
+  test('lists accounts without ever exposing a password hash', async () => {
+    await tenant('first@example.com', 'Seaview');
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      url: '/v1/admin/users',
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.ok(!response.payload.includes('passwordHash'));
+    assert.ok(!response.payload.includes('password_hash'));
+    assert.ok(!response.payload.includes('$argon2'));
+
+    const body = response.json<AdminUserListResponse>();
+    assert.equal(body.total, 2);
+    assert.deepEqual(body.items.map((user) => user.role).toSorted(), ['admin', 'user']);
+  });
+
+  test('the account listing paginates', async () => {
+    await tenant('first@example.com', 'Seaview');
+    await tenant('second@example.com', 'Hillside');
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      url: '/v1/admin/users?limit=1',
+      headers: { cookie: admin.cookie },
+    });
+    const body = response.json<AdminUserListResponse>();
+
+    assert.equal(body.items.length, 1);
+    assert.equal(body.total, 3);
+  });
+
+  test('an ordinary account cannot list accounts', async () => {
+    const owner = await tenant('first@example.com', 'Seaview');
+
+    const response = await app.inject({
+      url: '/v1/admin/users',
+      headers: { cookie: owner.cookie },
+    });
+
+    assert.equal(response.statusCode, 403);
   });
 
   test('an admin mutation still needs a csrf token', async () => {
