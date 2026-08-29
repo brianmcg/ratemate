@@ -9,7 +9,7 @@ describe('cursors', () => {
   const id = '7a8e47eb-2cbf-4a6a-baa5-af0829dc14cd';
 
   test('a cursor round-trips its position', () => {
-    const decoded = decodeCursor(encodeCursor({ createdAt: at, id }));
+    const decoded = decodeCursor('rooms', encodeCursor('rooms', { createdAt: at, id }));
 
     assert.equal(decoded?.createdAt.toISOString(), at.toISOString());
     assert.equal(decoded?.id, id);
@@ -18,14 +18,32 @@ describe('cursors', () => {
   // Opaque, so the sort key can change later without breaking a client that
   // decided to read it.
   test('a cursor is opaque, not the values in the clear', () => {
-    const cursor = encodeCursor({ createdAt: at, id });
+    const cursor = encodeCursor('rooms', { createdAt: at, id });
 
     assert.doesNotMatch(cursor, /2026-08-29/v);
     assert.doesNotMatch(cursor, new RegExp(id, 'v'));
   });
 
   test('undefined means the first page', () => {
-    assert.equal(decodeCursor(undefined), undefined);
+    assert.equal(decodeCursor('rooms', undefined), undefined);
+  });
+
+  // A cursor from another list decodes cleanly on its own -- it is a timestamp
+  // and a uuid -- so it must be rejected by name, or it returns a plausible page
+  // from the wrong collection.
+  test('a cursor from another collection is refused', () => {
+    const fromUsers = encodeCursor('users', { createdAt: at, id });
+
+    assert.throws(
+      () => decodeCursor('rooms', fromUsers),
+      (error: unknown) => (error as { code?: string }).code === 'ERR_INVALID_CURSOR',
+    );
+  });
+
+  test('a cursor is accepted by the collection that issued it', () => {
+    const fromUsers = encodeCursor('users', { createdAt: at, id });
+
+    assert.equal(decodeCursor('users', fromUsers)?.id, id);
   });
 
   // A cursor is client input and MUST NOT reach a query half-parsed.
@@ -37,7 +55,7 @@ describe('cursors', () => {
   ]) {
     test(`a malformed cursor is rejected: ${JSON.stringify(bad)}`, () => {
       assert.throws(
-        () => decodeCursor(bad),
+        () => decodeCursor('rooms', bad),
         (error: unknown) => (error as { code?: string }).code === 'ERR_INVALID_CURSOR',
       );
     });

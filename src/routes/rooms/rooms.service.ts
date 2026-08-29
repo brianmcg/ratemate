@@ -1,4 +1,4 @@
-import { and, count, eq } from 'drizzle-orm';
+import { and, asc, count, eq } from 'drizzle-orm';
 import type { RoomBody, RoomUpdateBody } from './rooms.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Room, rooms } from '@api/db/schema/index.js';
@@ -6,11 +6,9 @@ import {
   afterCursor,
   decodeCursor,
   isConstraintViolation,
-  orderByKeyset,
   type Page,
   type PaginationQuery,
   RoomNumberTaken,
-  scopedWhere,
   toPage,
 } from '@api/utils/index.js';
 
@@ -50,14 +48,14 @@ export const findAllRooms = async (
   { limit, cursor, includeTotal }: PaginationQuery,
 ): Promise<Page<Room>> => {
   const scope = eq(rooms.hotelId, hotelId);
-  const seek = afterCursor(rooms.createdAt, rooms.id, decodeCursor(cursor));
+  const seek = afterCursor(rooms.createdAt, rooms.id, decodeCursor('rooms', cursor));
 
   // One row more than the page: its arrival is what hasMore reports.
   const rowsPromise = database
     .select()
     .from(rooms)
-    .where(scopedWhere(scope, seek))
-    .orderBy(...orderByKeyset(rooms.createdAt, rooms.id))
+    .where(and(scope, seek))
+    .orderBy(asc(rooms.createdAt), asc(rooms.id))
     .limit(limit + 1);
 
   // Scoped, and only when asked for. An unscoped count would report how many
@@ -67,7 +65,7 @@ export const findAllRooms = async (
     : undefined;
 
   const [rows, totals] = await Promise.all([rowsPromise, totalPromise]);
-  const page = toPage(rows, limit);
+  const page = toPage('rooms', rows, limit);
 
   return totals === undefined ? page : { ...page, total: totals[0]?.value ?? 0 };
 };

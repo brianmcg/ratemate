@@ -1,6 +1,6 @@
-import { and, asc, type SQL, sql } from 'drizzle-orm';
+import { type SQL, sql } from 'drizzle-orm';
 import type { PgColumn } from 'drizzle-orm/pg-core';
-import { type Cursor, encodeCursor } from './pagination.js';
+import { type Cursor, type CursorCollection, encodeCursor } from './pagination.js';
 
 export type Page<T> = {
   items: T[];
@@ -24,11 +24,10 @@ export const afterCursor = (
     ? undefined
     : sql`(${createdAt}, ${id}) > (${cursor.createdAt.toISOString()}, ${cursor.id})`;
 
-export const orderByKeyset = (createdAt: PgColumn, id: PgColumn) => [asc(createdAt), asc(id)];
-
 // Asks for one row more than the page. Its arrival is what `hasMore` reports,
 // which costs nothing beyond the row itself.
 export const toPage = <T extends { id: string; createdAt: Date }>(
+  collection: CursorCollection,
   rows: T[],
   limit: number,
 ): Page<T> => {
@@ -39,12 +38,10 @@ export const toPage = <T extends { id: string; createdAt: Date }>(
   return {
     items,
     hasMore,
-    nextCursor: hasMore && last ? encodeCursor({ createdAt: last.createdAt, id: last.id }) : null,
+    nextCursor:
+      hasMore && last ? encodeCursor(collection, { createdAt: last.createdAt, id: last.id }) : null,
   };
 };
-
-export const scopedWhere = (...parts: Array<SQL | undefined>): SQL | undefined =>
-  and(...parts.filter((part): part is SQL => part !== undefined));
 
 // Maps a page's rows to their wire form, leaving the pagination fields alone.
 export const mapPage = <T, U>(page: Page<T>, toResponse: (row: T) => U): Page<U> => ({

@@ -85,6 +85,18 @@ migration you would rather run against empty ones.
 `bookings`, when it arrives, MUST be created with `(hotel_id, starts_at, id)` or whichever key
 it is ordered by.
 
+## Consequences of the precision change
+
+Timestamps move to `precision: 3` so a value read out through a JS `Date` and sent back as a
+cursor round-trips exactly. Postgres' default of microseconds cannot survive that trip: the
+cursor truncates downward and then compares as EARLIER than the row it came from, returning
+that row again on the next page.
+
+**Altering a timestamp's precision rewrites the table.** Postgres takes an `ACCESS EXCLUSIVE`
+lock for the duration, so the migration is instant on empty tables and an outage on populated
+ones. It MUST be applied before there is data. `bookings` MUST be created at `precision: 3`
+from the start rather than altered later.
+
 ## What is preserved
 
 - Scope is still a `WHERE` clause on every statement. The cursor is an additional predicate,

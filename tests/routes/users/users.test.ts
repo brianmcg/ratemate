@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { createHotel, loginAs, loginAsAdmin, resetState, startTestApp } from '@tests/helpers.js';
-import type { AdminUserListResponse } from '@tests/types.js';
+import type { AdminUserListResponse, ErrorResponse } from '@tests/types.js';
 
 describe('account listing', () => {
   let app: AppInstance;
@@ -59,6 +59,44 @@ describe('account listing', () => {
 
     assert.equal(body.items.length, 1);
     assert.equal(body.total, 3);
+  });
+
+  test('pages the account listing with a cursor, seeing each account once', async () => {
+    await tenant('first@example.com', 'Seaview');
+    await tenant('second@example.com', 'Hillside');
+    const admin = await loginAsAdmin(app);
+
+    const seen: string[] = [];
+    // eslint-disable-next-line @typescript-eslint/no-restricted-types -- the wire carries JSON null on the last page
+    let cursor: string | null = '';
+
+    for (let page = 0; page < 5 && cursor !== null; page++) {
+      const query: string = cursor === '' ? '' : `&cursor=${encodeURIComponent(cursor)}`;
+      // eslint-disable-next-line no-await-in-loop -- paging is sequential by definition
+      const response = await app.inject({
+        url: `/v1/users?limit=2${query}`,
+        headers: { cookie: admin.cookie },
+      });
+      const body = response.json<AdminUserListResponse>();
+      seen.push(...body.items.map((account) => account.email));
+      cursor = body.nextCursor;
+    }
+
+    assert.equal(seen.length, 3, 'two tenants and the operator, each exactly once');
+    assert.equal(new Set(seen).size, 3, 'no duplicate across pages');
+    assert.equal(cursor, null, 'the walk MUST terminate');
+  });
+
+  test('a malformed cursor is refused', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      url: '/v1/users?cursor=nonsense',
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json<ErrorResponse>().code, 'ERR_INVALID_CURSOR');
   });
 
   test('an ordinary account cannot list accounts', async () => {

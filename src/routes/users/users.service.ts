@@ -1,14 +1,12 @@
-import { count } from 'drizzle-orm';
+import { asc, count } from 'drizzle-orm';
 import type { AccountSummary } from './users.schema.js';
 import type { Database } from '@api/db/index.js';
 import { users } from '@api/db/schema/index.js';
 import {
   afterCursor,
   decodeCursor,
-  orderByKeyset,
   type Page,
   type PaginationQuery,
-  scopedWhere,
   toPage,
 } from '@api/utils/index.js';
 
@@ -19,7 +17,7 @@ export const findAllUsers = async (
   database: Database,
   { limit, cursor, includeTotal }: PaginationQuery,
 ): Promise<Page<AccountSummary>> => {
-  const seek = afterCursor(users.createdAt, users.id, decodeCursor(cursor));
+  const seek = afterCursor(users.createdAt, users.id, decodeCursor('users', cursor));
 
   const rowsPromise = database
     .select({
@@ -31,14 +29,14 @@ export const findAllUsers = async (
       updatedAt: users.updatedAt,
     })
     .from(users)
-    .where(scopedWhere(seek))
-    .orderBy(...orderByKeyset(users.createdAt, users.id))
+    .where(seek)
+    .orderBy(asc(users.createdAt), asc(users.id))
     .limit(limit + 1);
 
   const totalPromise = includeTotal ? database.select({ value: count() }).from(users) : undefined;
 
   const [rows, totals] = await Promise.all([rowsPromise, totalPromise]);
-  const page = toPage(rows, limit);
+  const page = toPage('users', rows, limit);
 
   return totals === undefined ? page : { ...page, total: totals[0]?.value ?? 0 };
 };

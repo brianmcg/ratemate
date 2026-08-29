@@ -9,27 +9,50 @@ export type Cursor = {
   id: string;
 };
 
-const cursorPayloadSchema = z.object({ t: z.iso.datetime(), i: z.uuid() });
+// The collections that paginate. Naming it in the cursor is what makes a
+// cursor from one list rejected by another rather than silently returning a
+// plausible page, and it is where a version would go if the sort key changed.
+export type CursorCollection = 'hotels' | 'rooms' | 'users';
+
+const cursorPayloadSchema = z.object({
+  c: z.enum(['hotels', 'rooms', 'users']),
+  t: z.iso.datetime(),
+  i: z.uuid(),
+});
 
 // Opaque on purpose. A client that decodes this would couple itself to the sort
 // key, and the encoding is what leaves that free to change.
-export const encodeCursor = ({ createdAt, id }: Cursor): string =>
-  Buffer.from(JSON.stringify({ t: createdAt.toISOString(), i: id })).toString('base64url');
+export const encodeCursor = (collection: CursorCollection, { createdAt, id }: Cursor): string => {
+  const payload = JSON.stringify({ c: collection, t: createdAt.toISOString(), i: id });
+
+  return Buffer.from(payload).toString('base64url');
+};
 
 // Client input, so a malformed one is a 400 and MUST NOT reach a query.
-export const decodeCursor = (cursor: string | undefined): Cursor | undefined => {
+export const decodeCursor = (
+  collection: CursorCollection,
+  cursor: string | undefined,
+): Cursor | undefined => {
   if (cursor === undefined) {
     return undefined;
   }
 
+  let payload;
+
   try {
     const json: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
-    const payload = cursorPayloadSchema.parse(json);
-
-    return { createdAt: new Date(payload.t), id: payload.i };
+    payload = cursorPayloadSchema.parse(json);
   } catch {
     throw new InvalidCursor();
   }
+
+  // A cursor from another list decodes cleanly -- it is only a timestamp and a
+  // uuid -- and would return a plausible page from the wrong collection.
+  if (payload.c !== collection) {
+    throw new InvalidCursor();
+  }
+
+  return { createdAt: new Date(payload.t), id: payload.i };
 };
 
 // One definition for every list endpoint. Strict, so an unexpected parameter is

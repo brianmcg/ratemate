@@ -1,4 +1,4 @@
-import { and, count, eq, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, isNull } from 'drizzle-orm';
 import type { HotelBody } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
@@ -6,10 +6,8 @@ import {
   afterCursor,
   decodeCursor,
   HotelAlreadyOwned,
-  orderByKeyset,
   type Page,
   type PaginationQuery,
-  scopedWhere,
   toPage,
 } from '@api/utils/index.js';
 
@@ -69,19 +67,19 @@ export const findAllHotels = async (
   database: Database,
   { limit, cursor, includeTotal }: PaginationQuery,
 ): Promise<Page<Hotel>> => {
-  const seek = afterCursor(hotels.createdAt, hotels.id, decodeCursor(cursor));
+  const seek = afterCursor(hotels.createdAt, hotels.id, decodeCursor('hotels', cursor));
 
   const rowsPromise = database
     .select()
     .from(hotels)
-    .where(scopedWhere(seek))
-    .orderBy(...orderByKeyset(hotels.createdAt, hotels.id))
+    .where(seek)
+    .orderBy(asc(hotels.createdAt), asc(hotels.id))
     .limit(limit + 1);
 
   const totalPromise = includeTotal ? database.select({ value: count() }).from(hotels) : undefined;
 
   const [rows, totals] = await Promise.all([rowsPromise, totalPromise]);
-  const page = toPage(rows, limit);
+  const page = toPage('hotels', rows, limit);
 
   return totals === undefined ? page : { ...page, total: totals[0]?.value ?? 0 };
 };

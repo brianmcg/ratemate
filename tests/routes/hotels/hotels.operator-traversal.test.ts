@@ -123,6 +123,52 @@ describe('the operator traversing the hotels tree', () => {
     assert.notEqual(body.nextCursor, null, 'a next page MUST be reachable');
   });
 
+  // The operator's listing is one of the collections that grows first, so its
+  // paging is worth proving rather than assuming from the rooms suite.
+  test('pages the hotel listing with a cursor, seeing each hotel once', async () => {
+    await tenant('first@example.com', 'Seaview');
+    await tenant('second@example.com', 'Hillside');
+    await tenant('third@example.com', 'Lakeside');
+    const admin = await loginAsAdmin(app);
+
+    const seen: string[] = [];
+    // eslint-disable-next-line @typescript-eslint/no-restricted-types -- the wire carries JSON null on the last page
+    let cursor: string | null = '';
+
+    for (let page = 0; page < 5 && cursor !== null; page++) {
+      const query: string = cursor === '' ? '' : `&cursor=${encodeURIComponent(cursor)}`;
+      // eslint-disable-next-line no-await-in-loop -- paging is sequential by definition
+      const response = await app.inject({
+        url: `/v1/hotels?limit=2${query}`,
+        headers: { cookie: admin.cookie },
+      });
+      const body = response.json<HotelListResponse>();
+      seen.push(...body.items.map((hotel) => hotel.name));
+      cursor = body.nextCursor;
+    }
+
+    assert.deepEqual(seen.toSorted(), ['Hillside', 'Lakeside', 'Seaview']);
+    assert.equal(cursor, null, 'the walk MUST terminate');
+  });
+
+  test('a cursor issued for rooms is refused by the hotel listing', async () => {
+    const owner = await tenant('first@example.com', 'Seaview');
+    const admin = await loginAsAdmin(app);
+    const roomPage = await app.inject({
+      url: `${roomsUrl(owner.hotelId)}?limit=1`,
+      headers: { cookie: admin.cookie },
+    });
+    const roomCursor = roomPage.json<RoomListResponse>().nextCursor ?? '';
+
+    const response = await app.inject({
+      url: `/v1/hotels?cursor=${encodeURIComponent(roomCursor)}`,
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json<ErrorResponse>().code, 'ERR_INVALID_CURSOR');
+  });
+
   test('reads any hotel by id', async () => {
     const owner = await tenant('first@example.com', 'Seaview');
     const admin = await loginAsAdmin(app);
