@@ -3,11 +3,12 @@ import type { Room } from '@api/db/schema/index.js';
 import { hotelScopeParametersSchema } from '@api/routes/scope.js';
 import { paginationQuerySchema } from '@api/utils/index.js';
 
-// These routes are always mounted under a hotel, so the segment is always
-// present. Validated here; resolved and authorized by the subtree's scope hook,
+// Adds the room id to the hotel segment these routes are always mounted under.
+// The hotel part is validated here and resolved by the subtree's scope hook,
 // which runs after validation and before the handler.
-export { hotelScopeParametersSchema as roomCollectionParametersSchema } from '@api/routes/scope.js';
-
+//
+// A collection route uses hotelScopeParametersSchema directly: there is no room
+// id to add, and an alias for it would be a second name for one thing.
 export const roomParametersSchema = hotelScopeParametersSchema.extend({
   id: z.uuid(),
 });

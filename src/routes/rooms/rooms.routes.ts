@@ -2,7 +2,6 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import {
   roomBodySchema,
-  roomCollectionParametersSchema,
   roomListQuerySchema,
   roomListResponseSchema,
   roomParametersSchema,
@@ -11,6 +10,7 @@ import {
   toRoomResponse,
 } from './rooms.schema.js';
 import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service.js';
+import { hotelScopeParametersSchema } from '@api/routes/scope.js';
 import { errorResponseSchema, httpError } from '@api/utils/index.js';
 
 // Mounted once, beneath the hotel subtree. `request.hotelId` is whichever hotel
@@ -21,7 +21,7 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
     '/',
     {
       schema: {
-        params: roomCollectionParametersSchema,
+        params: hotelScopeParametersSchema,
         querystring: roomListQuerySchema,
         response: {
           200: roomListResponseSchema,
@@ -42,7 +42,7 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
     '/',
     {
       schema: {
-        params: roomCollectionParametersSchema,
+        params: hotelScopeParametersSchema,
         body: roomBodySchema,
         response: {
           201: roomResponseSchema,
