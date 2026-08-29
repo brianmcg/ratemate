@@ -167,7 +167,7 @@ export const postHotel = async (
 ) =>
   app.inject({
     method: 'POST',
-    url: '/v1/hotel',
+    url: '/v1/hotels',
     headers: {
       cookie: auth.cookie,
       'x-csrf-token': auth.csrfToken,
@@ -194,7 +194,7 @@ export const createHotel = async (
 // Reads the caller's own hotel. For suites that need to verify a hotel from the
 // owner's side without restating the URL of a route they are not testing.
 export const readOwnHotel = async (app: AppInstance, auth: TestAuth) =>
-  app.inject({ url: '/v1/hotel', headers: { cookie: auth.cookie } });
+  app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
 
 // Between tests, so a failing test leaves its rows but cannot leak them.
 export const resetState = async (app: AppInstance) => {

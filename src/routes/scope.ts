@@ -13,7 +13,13 @@ export type ResolveHotelScope = (request: FastifyRequest) => Promise<string>;
 
 // A getter over the session with no setter, so this cannot be influenced by the
 // caller. It is the reason a tenant route needs no ownership check.
-export const scopeFromSession: ResolveHotelScope = async (request) => request.hotelId;
+export const scopeFromSession: ResolveHotelScope = async (request) => {
+  if (request.user.hotelId === null) {
+    throw httpError(403, 'This account has no hotel');
+  }
+
+  return request.user.hotelId;
+};
 
 // Mounts a hotel-scoped resource on the tenant surface. The three guards are
 // applied here rather than copied into each resource, so a new resource cannot

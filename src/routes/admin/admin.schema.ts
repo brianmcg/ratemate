@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { hotelResponseSchema } from '@api/routes/hotel/hotel.schema.js';
+import { hotelResponseSchema } from '@api/routes/hotels/hotels.schema.js';
 
 export const hotelParametersSchema = z.object({
   hotelId: z.uuid(),

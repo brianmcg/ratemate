@@ -1,5 +1,5 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import type { HotelBody } from './hotel.schema.js';
+import type { HotelBody } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
 import { httpError } from '@api/utils/index.js';

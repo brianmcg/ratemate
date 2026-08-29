@@ -17,7 +17,7 @@ describe('authentication preHandlers', () => {
     // being converted yet.
     app.get('/probe/authenticate', { preHandler: authenticate }, async (request) => request.user);
     app.get('/probe/hotel', { preHandler: [authenticate, requireHotel] }, async (request) => ({
-      hotelId: request.hotelId,
+      hotelId: request.user.hotelId,
     }));
     app.get('/probe/admin', { preHandler: [authenticate, requireAdmin] }, async () => ({
       ok: true,
@@ -113,7 +113,7 @@ describe('authentication preHandlers', () => {
     assert.equal(response.statusCode, 403);
   });
 
-  test('requireHotel passes a caller with one, and hotelId comes from identity', async () => {
+  test('requireHotel passes a caller who has one', async () => {
     const [hotel] = await app.db.insert(hotels).values({ name: 'Seaview' }).returning();
     assert.ok(hotel);
     const user = await makeUser({ hotelId: hotel.id });

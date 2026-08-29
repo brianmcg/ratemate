@@ -78,7 +78,7 @@ describe('own hotel routes', () => {
   test('an anonymous caller cannot create a hotel', async () => {
     const response = await app.inject({
       method: 'POST',
-      url: '/v1/hotel',
+      url: '/v1/hotels',
       headers: { 'content-type': 'application/json' },
       payload: { name: 'Seaview' },
     });
@@ -91,7 +91,7 @@ describe('own hotel routes', () => {
 
     const response = await app.inject({
       method: 'POST',
-      url: '/v1/hotel',
+      url: '/v1/hotels',
       headers: { cookie: auth.cookie, 'content-type': 'application/json' },
       payload: { name: 'Seaview' },
     });
@@ -123,7 +123,7 @@ describe('own hotel routes', () => {
     const auth = await loginAs(app);
     await createHotel(auth);
 
-    const response = await app.inject({ url: '/v1/hotel', headers: { cookie: auth.cookie } });
+    const response = await app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
 
     assert.equal(response.statusCode, 200);
     assert.equal(response.json<HotelResponse>().name, 'Seaview');
@@ -136,8 +136,8 @@ describe('own hotel routes', () => {
     await createHotel(first, { name: 'Seaview' });
     await createHotel(second, { name: 'Hillside' });
 
-    const mine = await app.inject({ url: '/v1/hotel', headers: { cookie: first.cookie } });
-    const theirs = await app.inject({ url: '/v1/hotel', headers: { cookie: second.cookie } });
+    const mine = await app.inject({ url: '/v1/hotels/me', headers: { cookie: first.cookie } });
+    const theirs = await app.inject({ url: '/v1/hotels/me', headers: { cookie: second.cookie } });
 
     assert.equal(mine.json<HotelResponse>().name, 'Seaview');
     assert.equal(theirs.json<HotelResponse>().name, 'Hillside');
@@ -146,13 +146,13 @@ describe('own hotel routes', () => {
   test('an account with no hotel yet is refused', async () => {
     const auth = await loginAs(app);
 
-    const response = await app.inject({ url: '/v1/hotel', headers: { cookie: auth.cookie } });
+    const response = await app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
 
     assert.equal(response.statusCode, 403);
   });
 
   test('an anonymous caller cannot read a hotel', async () => {
-    const response = await app.inject({ url: '/v1/hotel' });
+    const response = await app.inject({ url: '/v1/hotels/me' });
 
     assert.equal(response.statusCode, 401);
   });
@@ -167,7 +167,7 @@ describe('own hotel routes', () => {
     const auth = await loginAs(app);
 
     const created = await createHotel(auth, { name: hostileName });
-    const read = await app.inject({ url: '/v1/hotel', headers: { cookie: auth.cookie } });
+    const read = await app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
     const [stored] = await app.db.select().from(hotels);
 
     assert.equal(created.json<HotelResponse>().name, hostileName);
@@ -185,16 +185,69 @@ describe('own hotel routes', () => {
     const auth = await loginAs(app);
     await createHotel(auth, { name: hostileName });
 
-    const response = await app.inject({ url: '/v1/hotel', headers: { cookie: auth.cookie } });
+    const response = await app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
 
     assert.match(String(response.headers['content-type']), /^application\/json/v);
     assert.equal(response.headers['x-content-type-options'], 'nosniff');
   });
 
+  // The id form, which the flat surface had no way to express. A tenant naming
+  // someone else's hotel is the case this whole tree has to get right.
+  test('an owner may address their hotel by id as well as by me', async () => {
+    const auth = await loginAs(app);
+    const created = await createHotel(auth);
+    const hotel = created.json<HotelResponse>();
+
+    const response = await app.inject({
+      url: `/v1/hotels/${hotel.id}`,
+      headers: { cookie: auth.cookie },
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json<HotelResponse>().name, 'Seaview');
+  });
+
+  test('another hotel answers 404 on read, rename and delete alike', async () => {
+    const mine = await loginAs(app, 'first@example.com');
+    await createHotel(mine, { name: 'Seaview' });
+    const theirs = await loginAs(app, 'second@example.com');
+    const created = await createHotel(theirs, { name: 'Hillside' });
+    const theirHotel = created.json<HotelResponse>();
+
+    const read = await app.inject({
+      url: `/v1/hotels/${theirHotel.id}`,
+      headers: { cookie: mine.cookie },
+    });
+    const renamed = await app.inject({
+      method: 'PATCH',
+      url: `/v1/hotels/${theirHotel.id}`,
+      headers: {
+        cookie: mine.cookie,
+        'x-csrf-token': mine.csrfToken,
+        'content-type': 'application/json',
+      },
+      payload: { name: 'Stolen' },
+    });
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/v1/hotels/${theirHotel.id}`,
+      headers: { cookie: mine.cookie, 'x-csrf-token': mine.csrfToken },
+    });
+
+    assert.deepEqual(
+      [read.statusCode, renamed.statusCode, deleted.statusCode],
+      [404, 404, 404],
+      'existence MUST NOT be disclosed on any verb',
+    );
+
+    const survivor = await app.inject({ url: '/v1/hotels/me', headers: { cookie: theirs.cookie } });
+    assert.equal(survivor.json<HotelResponse>().name, 'Hillside', 'the row MUST be untouched');
+  });
+
   const rename = async (auth: TestAuth, name: unknown) =>
     app.inject({
       method: 'PATCH',
-      url: '/v1/hotel',
+      url: '/v1/hotels/me',
       headers: {
         cookie: auth.cookie,
         'x-csrf-token': auth.csrfToken,
@@ -206,7 +259,7 @@ describe('own hotel routes', () => {
   const remove = async (auth: TestAuth) =>
     app.inject({
       method: 'DELETE',
-      url: '/v1/hotel',
+      url: '/v1/hotels/me',
       headers: { cookie: auth.cookie, 'x-csrf-token': auth.csrfToken },
     });
 
@@ -245,7 +298,7 @@ describe('own hotel routes', () => {
 
     await rename(first, 'Renamed');
 
-    const theirs = await app.inject({ url: '/v1/hotel', headers: { cookie: second.cookie } });
+    const theirs = await app.inject({ url: '/v1/hotels/me', headers: { cookie: second.cookie } });
     assert.equal(theirs.json<HotelResponse>().name, 'Hillside');
   });
 
@@ -265,13 +318,13 @@ describe('own hotel routes', () => {
     await createHotel(auth);
     const anonymous = await app.inject({
       method: 'PATCH',
-      url: '/v1/hotel',
+      url: '/v1/hotels/me',
       headers: { 'content-type': 'application/json' },
       payload: { name: 'The Grand' },
     });
     const noToken = await app.inject({
       method: 'PATCH',
-      url: '/v1/hotel',
+      url: '/v1/hotels/me',
       headers: { cookie: auth.cookie, 'content-type': 'application/json' },
       payload: { name: 'The Grand' },
     });
@@ -353,10 +406,10 @@ describe('own hotel routes', () => {
 
     const noHotel = await remove(auth);
     await createHotel(auth);
-    const anonymous = await app.inject({ method: 'DELETE', url: '/v1/hotel' });
+    const anonymous = await app.inject({ method: 'DELETE', url: '/v1/hotels/me' });
     const noToken = await app.inject({
       method: 'DELETE',
-      url: '/v1/hotel',
+      url: '/v1/hotels/me',
       headers: { cookie: auth.cookie },
     });
 

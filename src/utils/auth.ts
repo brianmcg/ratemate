@@ -134,21 +134,10 @@ export const requireAdmin = async (request: FastifyRequest): Promise<void> => {
   }
 };
 
-// `user` itself is assigned by the authenticate hook: Fastify 5 does not allow
-// decorating a request with a reference-type default.
-export const authPlugin = fp(async (fastify: FastifyInstance) => {
-  // A getter, so scope can only ever be derived from identity. There is no
-  // setter, so no handler can widen its own scope from client input.
-  fastify.decorateRequest('hotelId', {
-    getter(this: FastifyRequest) {
-      const hotelId = this.user?.hotelId;
-
-      if (hotelId === undefined || hotelId === null) {
-        // A wiring mistake, not a client error: requireHotel did not run.
-        throw new Error('requireHotel MUST run before request.hotelId is read');
-      }
-
-      return hotelId;
-    },
-  });
+// `user` and `hotelId` are both assigned by hooks: Fastify 5 does not allow
+// decorating a request with a reference-type default, and `hotelId` is resolved
+// per request by routes/scope.ts rather than derived here.
+export const authPlugin = fp(async (_fastify: FastifyInstance) => {
+  // Nothing to decorate. Kept as the seam where request-level auth state would
+  // be registered if it ever needs a default.
 });

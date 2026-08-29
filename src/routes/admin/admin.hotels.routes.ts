@@ -2,7 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { hotelBodySchema, hotelListResponseSchema, hotelParametersSchema } from './admin.schema.js';
 import { deleteHotel, findAllHotels, findHotel, renameHotel } from './admin.service.js';
-import { hotelResponseSchema, toHotelResponse } from '@api/routes/hotel/hotel.schema.js';
+import { hotelResponseSchema, toHotelResponse } from '@api/routes/hotels/hotels.schema.js';
 import { errorResponseSchema, httpError, paginationQuerySchema } from '@api/utils/index.js';
 
 // Any hotel, by id. There is deliberately no POST: a hotel created here would
