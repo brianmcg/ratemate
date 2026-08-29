@@ -45,6 +45,9 @@ const envSchema = z.object({
   RATE_LIMIT_WINDOW: z.string().default('1 minute'),
   // Pino's levels. 'info' carries the per-request lines.
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // Read only by `yarn db:seed`. Optional, so the app boots without them.
+  ADMIN_EMAIL: z.string().optional(),
+  ADMIN_PASSWORD: z.string().optional(),
   // Refreshed on every read, so this bounds idle time, not total session age.
   SESSION_TTL_S: z.coerce.number().int().positive().default(604_800),
   // SHOULD stay below the orchestrator's grace period (Kubernetes: 30s).

@@ -19,6 +19,7 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:migrate:dist": "node dist/db/migrate.js",
+    "db:seed": "tsx src/db/seed.ts",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "NODE_ENV=test LOG_LEVEL=silent DATABASE_URL=${TEST_DATABASE_URL:-postgres://user:password@127.0.0.1:5432/fastify_drizzle_test} tsx --test --test-concurrency=1 \"src/**/*.test.ts\"",
     "test:watch": "yarn test --watch",
