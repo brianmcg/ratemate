@@ -65,7 +65,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `yarn db:generate`, then `yarn db:migrate`. Migrations are generated files — do NOT hand-edit them.
 - Primary keys use the shared `id()` helper (uuid), not `serial` — so IDs aren't enumerable ahead of auth.
 - Spread the shared `timestamps` object. `updatedAt` uses `$onUpdate()`, so it only refreshes on writes issued through Drizzle, not raw SQL.
-- `rooms.hotel_id` is `NOT NULL` and `ON DELETE RESTRICT`. Deleting a hotel that still has rooms raises SQLSTATE `23001`, not `23503` — the code an insert against a missing hotel raises. Both are handled, and they are not interchangeable.
+- `rooms.hotel_id` is `NOT NULL` and `ON DELETE CASCADE`. Deleting a hotel deletes its rooms. That is one irreversible statement, and it is deliberate: a hotel is owned by one account.
 - Room numbers are unique per hotel (`rooms_hotel_number_unique`), not globally. Two hotels MAY each have a room 101.
 - `users.email` is unique via a functional index on `lower(email)`, not a column constraint — any lookup by email MUST compare on `lower(email)` to be case-insensitive and hit that index.
 

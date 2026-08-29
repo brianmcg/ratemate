@@ -145,28 +145,31 @@ describe('hotels routes', () => {
     assert.equal(deletedAgain.statusCode, 404);
   });
 
-  // ON DELETE RESTRICT, so the rooms are not taken with it.
-  test('refuses to delete a hotel that still has rooms, and keeps them', async () => {
+  // ON DELETE CASCADE, so the rooms go with it. One statement, irreversible.
+  test('deletes a hotel that still has rooms, and takes the rooms with it', async () => {
     const hotel = await createHotel({ name: 'Seaview' });
     const room = await createRoom({ hotelId: hotel.id, number: 101, beds: 2 });
 
-    const response = await app.inject({ method: 'DELETE', url: `/v1/hotels/${hotel.id}` });
-
-    assert.equal(response.statusCode, 409);
-    assert.equal(response.json<ErrorResponse>().message, 'Hotel still has rooms');
-
-    const survivor = await app.inject({ method: 'GET', url: `/v1/rooms/${room.id}` });
-    assert.equal(survivor.statusCode, 200);
-  });
-
-  test('deletes a hotel once its rooms are gone', async () => {
-    const hotel = await createHotel({ name: 'Seaview' });
-    const room = await createRoom({ hotelId: hotel.id, number: 101, beds: 2 });
-
-    await app.inject({ method: 'DELETE', url: `/v1/rooms/${room.id}` });
     const response = await app.inject({ method: 'DELETE', url: `/v1/hotels/${hotel.id}` });
 
     assert.equal(response.statusCode, 204);
+
+    const gone = await app.inject({ method: 'GET', url: `/v1/rooms/${room.id}` });
+    assert.equal(gone.statusCode, 404, 'the room MUST be deleted with its hotel');
+  });
+
+  // Cascading MUST NOT reach past the hotel that was deleted.
+  test('leaves another hotel rooms alone', async () => {
+    const doomed = await createHotel({ name: 'Seaview' });
+    const spared = await createHotel({ name: 'Hillside' });
+    await createRoom({ hotelId: doomed.id, number: 101, beds: 2 });
+    const survivor = await createRoom({ hotelId: spared.id, number: 101, beds: 2 });
+
+    const deleted = await app.inject({ method: 'DELETE', url: `/v1/hotels/${doomed.id}` });
+    assert.equal(deleted.statusCode, 204, 'the delete MUST succeed, or this proves nothing');
+
+    const response = await app.inject({ method: 'GET', url: `/v1/rooms/${survivor.id}` });
+    assert.equal(response.statusCode, 200);
   });
 
   test('lists hotels oldest first, and paginates', async () => {

@@ -101,7 +101,7 @@ export const hotelRoutes: FastifyPluginAsyncZod = async (fastify) => {
     {
       schema: {
         params: idParametersSchema,
-        response: { 204: z.void(), 404: errorResponseSchema, 409: errorResponseSchema },
+        response: { 204: z.void(), 404: errorResponseSchema },
       },
     },
     async (request, reply) => {

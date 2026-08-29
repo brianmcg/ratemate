@@ -2,11 +2,6 @@ import { asc, count, eq } from 'drizzle-orm';
 import type { HotelBody, HotelListQuery, HotelUpdateBody } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels } from '@api/db/schema/index.js';
-import { httpError, isConstraintViolation } from '@api/utils/index.js';
-
-// The rooms foreign key is ON DELETE RESTRICT, so Postgres raises this rather
-// than removing a hotel's rooms.
-const ROOMS_HOTEL_CONSTRAINT = 'rooms_hotel_id_hotels_id_fk';
 
 // The total lets a caller tell a short page from the last one.
 export const findAllHotels = async (
@@ -52,16 +47,9 @@ export const updateHotel = async (
   return hotel;
 };
 
+// The rooms foreign key cascades, so this takes the hotel's rooms with it.
 export const deleteHotel = async (database: Database, id: string): Promise<Hotel | undefined> => {
-  try {
-    const [hotel] = await database.delete(hotels).where(eq(hotels.id, id)).returning();
+  const [hotel] = await database.delete(hotels).where(eq(hotels.id, id)).returning();
 
-    return hotel;
-  } catch (error: unknown) {
-    if (isConstraintViolation(error, 'restrictViolation', ROOMS_HOTEL_CONSTRAINT)) {
-      throw httpError(409, 'Hotel still has rooms');
-    }
-
-    throw error;
-  }
+  return hotel;
 };

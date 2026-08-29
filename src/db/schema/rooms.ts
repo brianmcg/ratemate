@@ -8,9 +8,9 @@ export const rooms = pgTable(
     id: id(),
     hotelId: uuid('hotel_id')
       .notNull()
-      // Restricted, not cascaded: deleting a hotel MUST NOT silently take its
-      // rooms with it. The service answers 409.
-      .references(() => hotels.id, { onDelete: 'restrict' }),
+      // Cascaded: a hotel is owned by one account, and deleting it is that
+      // owner closing their own property. One irreversible statement.
+      .references(() => hotels.id, { onDelete: 'cascade' }),
     number: integer('number').notNull(),
     beds: integer('beds').notNull(),
     ...timestamps,

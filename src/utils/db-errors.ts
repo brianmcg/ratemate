@@ -2,9 +2,6 @@
 const constraintCodes = {
   uniqueViolation: '23505',
   foreignKeyViolation: '23503',
-  // Raised instead of 23503 when the foreign key is declared ON DELETE
-  // RESTRICT, which checks immediately rather than at the end of the statement.
-  restrictViolation: '23001',
 } as const;
 
 export type ConstraintViolation = keyof typeof constraintCodes;
