@@ -41,10 +41,11 @@ correctly on one instance.
   written while Zod still satisfies them, so they become the contract Task 4 MUST preserve
   rather than a description of whatever it produces.
 - **`removeAdditional` is guarded in Task 1, not at the end.** It is the one failure in this
-  migration that fails **open**: the route keeps working and silently stops enforcing. Four
-  existing tests already catch it incidentally -- `rejects a body that tries to set the role`
-  asserts both a 400 and that no user was stored -- but incidental coverage does not tell a
-  reader what broke.
+  migration that fails **open**: the route keeps working and silently stops enforcing. Until
+  Task 6 nothing else covers it. The strict-body tests in `auth.test.ts` look like they would,
+  but `auth` validates with zod until Task 6, and `removeAdditional` is an `ajv` option -- so
+  they are blind to it. That was verified by reverting the option: only the two new tests go
+  red. The guard MUST therefore be explicit from the start.
 
 ## Dependency graph
 
@@ -99,8 +100,9 @@ this task's new assertions live.
 
 - [ ] `yarn test` green. Test count rises by exactly 2.
 - [ ] `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn build`.
-- [ ] Reverting only the `removeAdditional` line turns the two new tests red, plus
-      `rejects a body that tries to set the role`. Confirm this by hand; do not commit it.
+- [ ] Reverting only the `removeAdditional` line turns **both** new tests red, and nothing
+      else. Confirm by hand; do not commit it. No existing test covers this at Task 1: every
+      real route still validates with zod, which `removeAdditional` does not reach.
 
 **Dependencies:** None.
 
