@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { Room } from '@api/db/schema/index.js';
 import { hotelScopeParametersSchema } from '@api/routes/scope.js';
-import { paginationQuerySchema } from '@api/utils/index.js';
+import { pageResponseSchema, paginationQuerySchema } from '@api/utils/index.js';
 
 // Adds the room id to the hotel segment these routes are always mounted under.
 // The hotel part is validated here and resolved by the subtree's scope hook,
@@ -41,10 +41,7 @@ export const roomResponseSchema = z.object({
 });
 
 // A bare array cannot say whether more rows exist.
-export const roomListResponseSchema = z.object({
-  items: z.array(roomResponseSchema),
-  total: z.number().int().nonnegative(),
-});
+export const roomListResponseSchema = pageResponseSchema(roomResponseSchema);
 
 export type RoomListQuery = z.infer<typeof roomListQuerySchema>;
 export type RoomBody = z.infer<typeof roomBodySchema>;

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { Hotel } from '@api/db/schema/index.js';
+import { pageResponseSchema } from '@api/utils/index.js';
 // Strict, and carrying no id: the caller's hotel is addressed by who they are,
 // never by a value they supply.
 export const hotelBodySchema = z
@@ -27,7 +28,4 @@ export const toHotelResponse = (hotel: Hotel) => ({
 });
 
 // A bare array cannot say whether more rows exist.
-export const hotelListResponseSchema = z.object({
-  items: z.array(hotelResponseSchema),
-  total: z.number().int().nonnegative(),
-});
+export const hotelListResponseSchema = pageResponseSchema(hotelResponseSchema);

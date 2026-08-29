@@ -1,8 +1,17 @@
-import { and, asc, count, eq, isNull } from 'drizzle-orm';
+import { and, count, eq, isNull } from 'drizzle-orm';
 import type { HotelBody } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
-import { HotelAlreadyOwned, type PaginationQuery } from '@api/utils/index.js';
+import {
+  afterCursor,
+  decodeCursor,
+  HotelAlreadyOwned,
+  orderByKeyset,
+  type Page,
+  type PaginationQuery,
+  scopedWhere,
+  toPage,
+} from '@api/utils/index.js';
 
 // One transaction, and the claim is an UPDATE guarded by `hotel_id IS NULL`
 // rather than a prior SELECT. Two concurrent creates would both pass a
@@ -58,17 +67,21 @@ export const deleteOwnHotel = async (database: Database, hotelId: string): Promi
 // Unscoped, and the only query here that is. Reachable only by the operator.
 export const findAllHotels = async (
   database: Database,
-  { limit, offset }: PaginationQuery,
-): Promise<{ items: Hotel[]; total: number }> => {
-  const [items, totals] = await Promise.all([
-    database
-      .select()
-      .from(hotels)
-      .orderBy(asc(hotels.createdAt), asc(hotels.id))
-      .limit(limit)
-      .offset(offset),
-    database.select({ value: count() }).from(hotels),
-  ]);
+  { limit, cursor, includeTotal }: PaginationQuery,
+): Promise<Page<Hotel>> => {
+  const seek = afterCursor(hotels.createdAt, hotels.id, decodeCursor(cursor));
 
-  return { items, total: totals[0]?.value ?? 0 };
+  const rowsPromise = database
+    .select()
+    .from(hotels)
+    .where(scopedWhere(seek))
+    .orderBy(...orderByKeyset(hotels.createdAt, hotels.id))
+    .limit(limit + 1);
+
+  const totalPromise = includeTotal ? database.select({ value: count() }).from(hotels) : undefined;
+
+  const [rows, totals] = await Promise.all([rowsPromise, totalPromise]);
+  const page = toPage(rows, limit);
+
+  return totals === undefined ? page : { ...page, total: totals[0]?.value ?? 0 };
 };

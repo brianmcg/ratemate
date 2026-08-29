@@ -72,7 +72,7 @@ describe('the operator traversing the hotels tree', () => {
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({
-      url: '/v1/hotels',
+      url: '/v1/hotels?includeTotal=true',
       headers: { cookie: admin.cookie },
     });
 
@@ -112,13 +112,15 @@ describe('the operator traversing the hotels tree', () => {
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({
-      url: '/v1/hotels?limit=1&offset=0',
+      url: '/v1/hotels?limit=1&includeTotal=true',
       headers: { cookie: admin.cookie },
     });
     const body = response.json<HotelListResponse>();
 
     assert.equal(body.items.length, 1);
     assert.equal(body.total, 3, 'the total counts every hotel, not the page');
+    assert.equal(body.hasMore, true);
+    assert.notEqual(body.nextCursor, null, 'a next page MUST be reachable');
   });
 
   test('reads any hotel by id', async () => {
@@ -232,7 +234,8 @@ describe('the operator traversing the hotels tree', () => {
       body.items.map((room) => room.number),
       [101],
     );
-    assert.equal(body.total, 1);
+    assert.equal(body.hasMore, false);
+    assert.equal(body.nextCursor, null);
   });
 
   test('creates a room in a hotel it does not own', async () => {

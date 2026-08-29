@@ -501,7 +501,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1/hotels/me/rooms?limit=50&offset=0",
+              "raw": "{{baseUrl}}/v1/hotels/me/rooms?limit=50",
               "host": ["{{baseUrl}}"],
               "path": ["v1", "hotels", "me", "rooms"],
               "query": [
@@ -510,12 +510,18 @@
                   "value": "50"
                 },
                 {
-                  "key": "offset",
-                  "value": "0"
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "includeTotal",
+                  "value": "true",
+                  "disabled": true
                 }
               ]
             },
-            "description": "The total counts only your hotel's rooms. An unscoped count would report how many rooms every other hotel has."
+            "description": "The total counts only your hotel's rooms. An unscoped count would report how many rooms every other hotel has.\n\nPagination is keyset. Send the `nextCursor` from a response back as `cursor` for the next page; `hasMore` says whether there is one. `includeTotal=true` adds a total and costs a COUNT, so it is off by default."
           },
           "event": [
             {
@@ -670,7 +676,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1/hotels?limit=50&offset=0",
+              "raw": "{{baseUrl}}/v1/hotels?limit=50",
               "host": ["{{baseUrl}}"],
               "path": ["v1", "hotels"],
               "query": [
@@ -679,12 +685,18 @@
                   "value": "50"
                 },
                 {
-                  "key": "offset",
-                  "value": "0"
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "includeTotal",
+                  "value": "true",
+                  "disabled": true
                 }
               ]
             },
-            "description": "The only hotels route that names no hotel, so the only one needing an explicit role check. A tenant gets 403."
+            "description": "The only hotels route that names no hotel, so the only one needing an explicit role check. A tenant gets 403.\n\nPagination is keyset. Send the `nextCursor` from a response back as `cursor` for the next page; `hasMore` says whether there is one. `includeTotal=true` adds a total and costs a COUNT, so it is off by default."
           },
           "event": [
             {
@@ -706,7 +718,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{baseUrl}}/v1/users?limit=50&offset=0",
+              "raw": "{{baseUrl}}/v1/users?limit=50",
               "host": ["{{baseUrl}}"],
               "path": ["v1", "users"],
               "query": [
@@ -715,12 +727,18 @@
                   "value": "50"
                 },
                 {
-                  "key": "offset",
-                  "value": "0"
+                  "key": "cursor",
+                  "value": "",
+                  "disabled": true
+                },
+                {
+                  "key": "includeTotal",
+                  "value": "true",
+                  "disabled": true
                 }
               ]
             },
-            "description": "Selected field by field, so a column added to users later cannot leak by being forgotten."
+            "description": "Selected field by field, so a column added to users later cannot leak by being forgotten.\n\nPagination is keyset. Send the `nextCursor` from a response back as `cursor` for the next page; `hasMore` says whether there is one. `includeTotal=true` adds a total and costs a COUNT, so it is off by default."
           },
           "event": [
             {

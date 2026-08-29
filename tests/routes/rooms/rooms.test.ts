@@ -301,14 +301,84 @@ describe('rooms routes', () => {
       [1, 2, 3],
     );
 
-    const page = await app.inject({
-      url: '/v1/hotels/me/rooms?limit=2&offset=1',
+    // A cursor from the first page, not an offset. Paging is a seek.
+    const first = await app.inject({
+      url: '/v1/hotels/me/rooms?limit=2',
       headers: { cookie: auth.cookie },
     });
+    const firstPage = first.json<RoomListResponse>();
+
     assert.deepEqual(
-      page.json<RoomListResponse>().items.map((room) => room.number),
-      [2, 3],
+      firstPage.items.map((room) => room.number),
+      [1, 2],
     );
+    assert.equal(firstPage.hasMore, true);
+
+    const second = await app.inject({
+      url: `/v1/hotels/me/rooms?limit=2&cursor=${encodeURIComponent(firstPage.nextCursor ?? '')}`,
+      headers: { cookie: auth.cookie },
+    });
+    const secondPage = second.json<RoomListResponse>();
+
+    assert.deepEqual(
+      secondPage.items.map((room) => room.number),
+      [3],
+    );
+    assert.equal(secondPage.hasMore, false, 'the last page MUST say so');
+    assert.equal(secondPage.nextCursor, null);
+  });
+
+  // A row inserted before the reader's position is what breaks offset paging.
+  // A cursor holds a value, so it cannot be shifted by one.
+  test('paging is not disturbed by rows inserted behind the reader', async () => {
+    const auth = await owner();
+    await addRoom(auth, 1);
+    await addRoom(auth, 2);
+    await addRoom(auth, 3);
+
+    const first = await app.inject({
+      url: '/v1/hotels/me/rooms?limit=2',
+      headers: { cookie: auth.cookie },
+    });
+    const firstPage = first.json<RoomListResponse>();
+
+    // Arrives after the reader has page one, and sorts after it.
+    await addRoom(auth, 4);
+
+    const second = await app.inject({
+      url: `/v1/hotels/me/rooms?limit=2&cursor=${encodeURIComponent(firstPage.nextCursor ?? '')}`,
+      headers: { cookie: auth.cookie },
+    });
+
+    const seen = [
+      ...firstPage.items.map((room) => room.number),
+      ...second.json<RoomListResponse>().items.map((room) => room.number),
+    ];
+
+    assert.deepEqual(seen, [1, 2, 3, 4], 'every row exactly once, no duplicate and no gap');
+  });
+
+  test('a malformed cursor is refused rather than reaching a query', async () => {
+    const auth = await owner();
+
+    const response = await app.inject({
+      url: '/v1/hotels/me/rooms?cursor=not-a-real-cursor',
+      headers: { cookie: auth.cookie },
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json<ErrorResponse>().code, 'ERR_INVALID_CURSOR');
+  });
+
+  test('offset is no longer accepted', async () => {
+    const auth = await owner();
+
+    const response = await app.inject({
+      url: '/v1/hotels/me/rooms?offset=10',
+      headers: { cookie: auth.cookie },
+    });
+
+    assert.equal(response.statusCode, 400);
   });
 
   // Scope MUST reach the count as well as the page, or a caller learns how many
@@ -323,7 +393,7 @@ describe('rooms routes', () => {
     await addRoom(theirs, 3);
 
     const response = await app.inject({
-      url: '/v1/hotels/me/rooms',
+      url: '/v1/hotels/me/rooms?includeTotal=true',
       headers: { cookie: mine.cookie },
     });
     const body = response.json<RoomListResponse>();
@@ -335,7 +405,7 @@ describe('rooms routes', () => {
     assert.equal(body.total, 2, 'the total MUST NOT count another hotel rooms');
   });
 
-  test('an empty hotel lists as an empty page with a zero total', async () => {
+  test('an empty hotel lists as an empty page with no next cursor', async () => {
     const auth = await owner();
 
     const response = await app.inject({
@@ -343,7 +413,11 @@ describe('rooms routes', () => {
       headers: { cookie: auth.cookie },
     });
 
-    assert.deepEqual(response.json<RoomListResponse>(), { items: [], total: 0 });
+    assert.deepEqual(response.json<RoomListResponse>(), {
+      items: [],
+      nextCursor: null,
+      hasMore: false,
+    });
   });
 
   // A query parameter is client input, so it MUST NOT be able to name a hotel.

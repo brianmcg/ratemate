@@ -4,6 +4,7 @@ import { findAllUsers } from './users.service.js';
 import {
   authenticate,
   errorResponseSchema,
+  mapPage,
   paginationQuerySchema,
   requireAdmin,
 } from '@api/utils/index.js';
@@ -33,9 +34,9 @@ export const userRoutes: FastifyPluginAsyncZod = async (fastify) => {
       },
     },
     async (request) => {
-      const { items, total } = await findAllUsers(request.db, request.query);
+      const page = await findAllUsers(request.db, request.query);
 
-      return { items: items.map((account) => toAccountResponse(account)), total };
+      return mapPage(page, toAccountResponse);
     },
   );
 };

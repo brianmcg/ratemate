@@ -11,7 +11,7 @@ import {
 } from './rooms.schema.js';
 import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service.js';
 import { hotelScopeParametersSchema } from '@api/routes/scope.js';
-import { errorResponseSchema, RoomNotFound } from '@api/utils/index.js';
+import { errorResponseSchema, mapPage, RoomNotFound } from '@api/utils/index.js';
 
 // Mounted once, beneath the hotel subtree. `request.hotelId` is whichever hotel
 // that subtree's scope hook resolved and authorized, so these handlers serve a
@@ -32,9 +32,9 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
       },
     },
     async (request) => {
-      const { items, total } = await findAllRooms(request.db, request.hotelId, request.query);
+      const page = await findAllRooms(request.db, request.hotelId, request.query);
 
-      return { items: items.map((room) => toRoomResponse(room)), total };
+      return mapPage(page, toRoomResponse);
     },
   );
 

@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, pgTable, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
+import { check, index, pgTable, uniqueIndex, uuid, varchar } from 'drizzle-orm/pg-core';
 import { id, timestamps } from './columns.js';
 import { hotels } from './hotels.js';
 
@@ -23,6 +23,8 @@ export const users = pgTable(
     // A varchar with a check, not a pg enum: a future hotel-level role is then
     // an edited constraint rather than ALTER TYPE.
     check('users_role_valid', sql`${table.role} in ('admin', 'user')`),
+    // The keyset sort order for the operator's account listing.
+    index('users_created_id').on(table.createdAt, table.id),
   ],
 );
 

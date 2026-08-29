@@ -1,0 +1,45 @@
+/* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
+import assert from 'node:assert/strict';
+import { Buffer } from 'node:buffer';
+import { describe, test } from 'node:test';
+import { decodeCursor, encodeCursor } from '@api/utils/index.js';
+
+describe('cursors', () => {
+  const at = new Date('2026-08-29T10:02:02.719Z');
+  const id = '7a8e47eb-2cbf-4a6a-baa5-af0829dc14cd';
+
+  test('a cursor round-trips its position', () => {
+    const decoded = decodeCursor(encodeCursor({ createdAt: at, id }));
+
+    assert.equal(decoded?.createdAt.toISOString(), at.toISOString());
+    assert.equal(decoded?.id, id);
+  });
+
+  // Opaque, so the sort key can change later without breaking a client that
+  // decided to read it.
+  test('a cursor is opaque, not the values in the clear', () => {
+    const cursor = encodeCursor({ createdAt: at, id });
+
+    assert.doesNotMatch(cursor, /2026-08-29/v);
+    assert.doesNotMatch(cursor, new RegExp(id, 'v'));
+  });
+
+  test('undefined means the first page', () => {
+    assert.equal(decodeCursor(undefined), undefined);
+  });
+
+  // A cursor is client input and MUST NOT reach a query half-parsed.
+  for (const bad of [
+    'not-base64!!',
+    'aGVsbG8=',
+    Buffer.from('{"t":"nonsense","i":"x"}').toString('base64url'),
+    '',
+  ]) {
+    test(`a malformed cursor is rejected: ${JSON.stringify(bad)}`, () => {
+      assert.throws(
+        () => decodeCursor(bad),
+        (error: unknown) => (error as { code?: string }).code === 'ERR_INVALID_CURSOR',
+      );
+    });
+  }
+});

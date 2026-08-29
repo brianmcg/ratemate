@@ -61,7 +61,11 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - Every `/v1` route except `auth/register` and `auth/login` MUST carry `authenticate`. A route reachable without it is anonymous, and nothing else will catch that. A resource mounted inside the hotels tree inherits it.
 - Services take the db instance as a parameter — never import a module-level one.
 - A response shape and the mapper that produces it live together in the module's `*.schema.ts`. The admin surface imports both rather than restating them: the shape of a resource MUST NOT differ by who is asking.
-- List endpoints use `paginationQuerySchema` from `@api/utils`. It is `.strict()`, so an unexpected parameter is a 400 rather than one quietly dropped.
+- List endpoints use `paginationQuerySchema` from `@api/utils` and answer with `pageResponseSchema`: `{items, nextCursor, hasMore, total?}`. It is `.strict()`, so an unexpected parameter -- `offset` included -- is a 400.
+- Pagination is **keyset**, never offset. The seek is a row-value comparison on `(created_at, id)`, and each table MUST carry an index matching that order or it degrades to a scan. A new paginated table MUST be created with one.
+- `hasMore` is free: the query asks for `limit + 1` rows. `total` costs a `COUNT` and appears only for `?includeTotal=true`.
+- The cursor is opaque. Clients MUST NOT parse or construct one, which is what leaves the sort key free to change.
+- Timestamps are `precision: 3`. A JS Date cannot hold more, and a cursor that truncates a microsecond value compares as earlier than its own row -- returning it again on the next page. Do NOT widen this.
 
 ## When returning an error
 

@@ -19,6 +19,7 @@ import {
   AdminCannotOwnHotel,
   authenticate,
   errorResponseSchema,
+  mapPage,
   HotelNotFound,
   paginationQuerySchema,
   requireAdmin,
@@ -135,9 +136,9 @@ export const hotelRoutes: FastifyPluginAsyncZod = async (fastify) => {
       },
     },
     async (request) => {
-      const { items, total } = await findAllHotels(request.db, request.query);
+      const page = await findAllHotels(request.db, request.query);
 
-      return { items: items.map((hotel) => toHotelResponse(hotel)), total };
+      return mapPage(page, toHotelResponse);
     },
   );
 

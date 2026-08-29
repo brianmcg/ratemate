@@ -1,3 +1,13 @@
+// Every list endpoint answers with this. `total` is present only when the
+// caller asked for it with ?includeTotal=true.
+type Page<T> = {
+  items: T[];
+  // eslint-disable-next-line @typescript-eslint/no-restricted-types -- the wire carries JSON null on the last page
+  nextCursor: string | null;
+  hasMore: boolean;
+  total?: number;
+};
+
 // Declared, not inferred: json() defaults to `any`, so an untyped read of a
 // dropped field silently compares undefined.
 export type RoomResponse = {
@@ -9,10 +19,7 @@ export type RoomResponse = {
   updatedAt: string;
 };
 
-export type RoomListResponse = {
-  items: RoomResponse[];
-  total: number;
-};
+export type RoomListResponse = Page<RoomResponse>;
 
 export type HotelResponse = {
   id: string;
@@ -21,10 +28,7 @@ export type HotelResponse = {
   updatedAt: string;
 };
 
-export type HotelListResponse = {
-  items: HotelResponse[];
-  total: number;
-};
+export type HotelListResponse = Page<HotelResponse>;
 
 export type UserResponse = {
   id: string;
@@ -55,10 +59,7 @@ export type AdminUserResponse = {
   updatedAt: string;
 };
 
-export type AdminUserListResponse = {
-  items: AdminUserResponse[];
-  total: number;
-};
+export type AdminUserListResponse = Page<AdminUserResponse>;
 
 export type ErrorResponse = {
   statusCode: number;

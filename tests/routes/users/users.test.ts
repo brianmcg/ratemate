@@ -32,7 +32,7 @@ describe('account listing', () => {
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({
-      url: '/v1/users',
+      url: '/v1/users?includeTotal=true',
       headers: { cookie: admin.cookie },
     });
 
@@ -52,7 +52,7 @@ describe('account listing', () => {
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({
-      url: '/v1/users?limit=1',
+      url: '/v1/users?limit=1&includeTotal=true',
       headers: { cookie: admin.cookie },
     });
     const body = response.json<AdminUserListResponse>();
@@ -65,7 +65,7 @@ describe('account listing', () => {
     const owner = await tenant('first@example.com', 'Seaview');
 
     const response = await app.inject({
-      url: '/v1/users',
+      url: '/v1/users?includeTotal=true',
       headers: { cookie: owner.cookie },
     });
 

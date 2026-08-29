@@ -1,8 +1,18 @@
-import { and, asc, count, eq } from 'drizzle-orm';
-import type { RoomBody, RoomListQuery, RoomUpdateBody } from './rooms.schema.js';
+import { and, count, eq } from 'drizzle-orm';
+import type { RoomBody, RoomUpdateBody } from './rooms.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Room, rooms } from '@api/db/schema/index.js';
-import { isConstraintViolation, RoomNumberTaken } from '@api/utils/index.js';
+import {
+  afterCursor,
+  decodeCursor,
+  isConstraintViolation,
+  orderByKeyset,
+  type Page,
+  type PaginationQuery,
+  RoomNumberTaken,
+  scopedWhere,
+  toPage,
+} from '@api/utils/index.js';
 
 // Matched by name, so another constraint on rooms is not reported as a
 // duplicate number.
@@ -37,24 +47,29 @@ const asConflict = async <T>(work: Promise<T>, number: number | undefined): Prom
 export const findAllRooms = async (
   database: Database,
   hotelId: string,
-  { limit, offset }: RoomListQuery,
-): Promise<{ items: Room[]; total: number }> => {
+  { limit, cursor, includeTotal }: PaginationQuery,
+): Promise<Page<Room>> => {
   const scope = eq(rooms.hotelId, hotelId);
+  const seek = afterCursor(rooms.createdAt, rooms.id, decodeCursor(cursor));
 
-  const [items, totals] = await Promise.all([
-    database
-      .select()
-      .from(rooms)
-      .where(scope)
-      .orderBy(asc(rooms.createdAt), asc(rooms.id))
-      .limit(limit)
-      .offset(offset),
-    // The total is scoped too. An unscoped count would report how many rooms
-    // every other hotel has.
-    database.select({ value: count() }).from(rooms).where(scope),
-  ]);
+  // One row more than the page: its arrival is what hasMore reports.
+  const rowsPromise = database
+    .select()
+    .from(rooms)
+    .where(scopedWhere(scope, seek))
+    .orderBy(...orderByKeyset(rooms.createdAt, rooms.id))
+    .limit(limit + 1);
 
-  return { items, total: totals[0]?.value ?? 0 };
+  // Scoped, and only when asked for. An unscoped count would report how many
+  // rooms every other hotel has.
+  const totalPromise = includeTotal
+    ? database.select({ value: count() }).from(rooms).where(scope)
+    : undefined;
+
+  const [rows, totals] = await Promise.all([rowsPromise, totalPromise]);
+  const page = toPage(rows, limit);
+
+  return totals === undefined ? page : { ...page, total: totals[0]?.value ?? 0 };
 };
 
 export const findRoomById = async (
