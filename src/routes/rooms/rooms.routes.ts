@@ -1,5 +1,4 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import {
   roomBodySchema,
@@ -12,25 +11,11 @@ import {
   toRoomResponse,
 } from './rooms.schema.js';
 import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service.js';
-import {
-  authenticate,
-  errorResponseSchema,
-  httpError,
-  requireCsrf,
-  requireHotel,
-} from '@api/utils/index.js';
+import type { ResolveHotelScope } from '@api/routes/scope.js';
+import { errorResponseSchema, httpError } from '@api/utils/index.js';
 
-// Which hotel a request operates on. This is the ONLY thing that differs
-// between the tenant surface and the operator's, so it is the only thing
-// parameterised. Everything below is shared.
-export type ResolveHotelScope = (request: FastifyRequest) => Promise<string>;
-
-// Scope from identity. There is no path segment to read and no setter on the
-// getter, so this cannot be influenced by the caller.
-export const scopeFromSession: ResolveHotelScope = async (request) => request.hotelId;
-
-// One definition, mounted twice. A second mount is a prefix and a resolver, not
-// a second copy of five handlers.
+// One definition. Every mount is a prefix and a resolver, never a second copy
+// of these five handlers.
 export const roomRoutes = (resolveScope: ResolveHotelScope): FastifyPluginAsyncZod =>
   async function (fastify) {
     fastify.get(
@@ -161,13 +146,3 @@ export const roomRoutes = (resolveScope: ResolveHotelScope): FastifyPluginAsyncZ
       },
     );
   };
-
-// The tenant mount: the caller's own hotel, with its own guards. The operator's
-// mount lives in routes/admin and supplies a different resolver.
-export const tenantRoomRoutes: FastifyPluginAsyncZod = async (fastify) => {
-  fastify.addHook('preHandler', authenticate);
-  fastify.addHook('preHandler', requireHotel);
-  fastify.addHook('preHandler', requireCsrf);
-
-  await fastify.register(roomRoutes(scopeFromSession));
-};

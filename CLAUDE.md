@@ -117,7 +117,10 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - Scope MUST be a `WHERE` clause on every statement, including the pagination count, never a check applied after a row is fetched. A missed check reads another hotel's data; a missing clause returns nothing.
 - Another hotel's row answers **404, not 403**. Its existence is not disclosed.
 - `/v1/admin/*` is the only unscoped surface. Its guards are hooks on the plugin, not options per route, so a route added later inherits them.
-- A hotel-scoped child resource is written **once** and mounted twice: `roomRoutes(resolveScope)` in `routes/rooms/` is registered at `/v1/rooms` with `scopeFromSession` and under `/v1/admin/hotels/:hotelId/rooms` with a resolver reading the path. Where the hotel id comes from is the only difference between the two surfaces, so it is the only thing parameterised. Do NOT write a second copy of the handlers for the admin surface.
+- A hotel-scoped child resource is written **once**, as `xRoutes(resolveScope)`, and mounted twice. Adding one costs two lines and no new file under `routes/admin/`:
+  - `src/app.ts`: `server.register(tenantScoped(xRoutes), { prefix: '/v1/xs' })`
+  - `routes/admin/admin.routes.ts`: `fastify.register(xRoutes(scopeFromPath), { prefix: '/hotels/:hotelId/xs' })`
+- `src/routes/scope.ts` owns how scope is obtained. `tenantScoped` applies `authenticate`, `requireHotel` and `requireCsrf`, so a tenant resource cannot be added with a guard missing. Do NOT hand-roll those hooks per resource, and do NOT write a second copy of the handlers for the admin surface.
 - This does NOT apply to the hotel itself. `/v1/hotel` takes no id and `/v1/admin/hotels/:hotelId` does, and that asymmetry is the point.
 - `requireHotel` MUST run before `request.hotelId` is read. Reading it without one throws — a wiring mistake, not a client error.
 
