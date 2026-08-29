@@ -1,7 +1,7 @@
 {
   "compilerOptions": {
     // nodenext rather than a bare "CommonJS": it is the resolver that reads a
-    // package's "exports" field, which modern dependencies (zod, redis) use to
+    // package's "exports" field, which modern dependencies (typebox, redis) use to
     // declare their entry points and types. The legacy node10 resolver ignores
     // it and finds them only by lucky filesystem layout.
     //

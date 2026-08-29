@@ -155,7 +155,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 
 ## When handling text a user typed
 
-- **`hotels.name` is the only free-text field in the API.** Room numbers and bed counts are integers, and `z.email()` rejects `<` and `>`, so neither can carry markup. A new free-text column widens this surface and MUST be added to this list.
+- **`hotels.name` is the only free-text field in the API.** Room numbers and bed counts are integers. `registerBodySchema` carries `format: 'email'`, which rejects `<` and `>`, and register is the only writer of `users.email`. So no stored text except a hotel name can carry markup. `loginBodySchema` is deliberately looser and sets no format, so a hostile address does reach the handler. It is never stored and never echoed: login answers one fixed message. A new free-text column widens this surface and MUST be added to this list.
 - Text is stored **raw** and encoded by whatever renders it. Escaping on the way in is the classic mistake: it double-encodes, and the correct escaping depends on the output context — HTML body, attribute, URL, CSS — which an API cannot know.
 - `src/routes/hotels/hotels.test.ts` asserts a hostile name round-trips byte for byte. That test exists to fail if someone adds input sanitisation, so do NOT "fix" it by escaping on write.
 - `nosniff` plus `application/json` is what stops a browser rendering a response as HTML. Neither MUST be relaxed.

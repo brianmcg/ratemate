@@ -314,10 +314,12 @@ describe('own hotel routes', () => {
     assert.equal(response.json<HotelResponse>().name, 'The Grand');
   });
 
-  // Normalisation, pinned before it moves. Zod's .trim() does this today. Task 4
-  // replaces the schema with a JSON Schema `pattern`, which validates but cannot
-  // rewrite, so the trim moves into the service. These four tests are the
-  // contract that migration MUST preserve.
+  // Normalisation is split between the schema and the service, because JSON
+  // Schema validates but cannot rewrite. The schema's `pattern` refuses a name
+  // with no non-whitespace character; the trim itself is normalise() in
+  // hotels.service.ts. Both tests assert the stored row as well as the
+  // response: a trim applied on the way out would satisfy a response-only
+  // assertion while the database held the padded name.
   test('a surrounding-whitespace name is stored trimmed on create', async () => {
     const auth = await loginAs(app);
 

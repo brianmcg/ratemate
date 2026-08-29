@@ -5,9 +5,9 @@ import { pageResponseSchema } from '@api/utils/index.js';
 // Strict, and carrying no id: the caller's hotel is addressed by who they are,
 // never by a value they supply.
 //
-// The `pattern` refuses a name with no non-whitespace character, which is the
-// half of zod's .trim().min(1) that was a rule. The other half rewrote the
-// value, which JSON Schema cannot do, so hotels.service.ts trims on write.
+// The `pattern` refuses a name with no non-whitespace character. Refusing is
+// all a schema can do: JSON Schema validates but cannot rewrite a value, so
+// hotels.service.ts trims on write.
 export const hotelBodySchema = Type.Object(
   {
     name: Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` }),

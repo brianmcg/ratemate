@@ -24,8 +24,8 @@ describe('error contract', () => {
       throw new RoomNotFound();
     });
 
-    // JSON Schema, on the root instance, which carries no zod compiler. It is
-    // also the only probe that proves the root compiles JSON Schema at all.
+    // Registered on the root instance, so this is the only probe that proves
+    // the root compiles JSON Schema at all.
     app.post(
       '/__validates',
       {

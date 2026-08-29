@@ -12,7 +12,7 @@ Quick start for Fastify, TypeScript, ESlint, Prettier and DrizzleORM
 - Prettier
 - DrizzleORM
 - Fastify
-- Zod
+- TypeBox
 
 ### Prerequisites
 

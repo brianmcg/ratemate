@@ -28,8 +28,8 @@ export const roomBodySchema = Type.Object(
   { additionalProperties: false },
 );
 
-// A standard keyword, so unlike zod's .refine() `minProperties` survives into
-// the generated documentation instead of being silently dropped.
+// Standard JSON Schema, so the "at least one field" rule survives into the
+// generated documentation instead of living only in code.
 export const roomUpdateBodySchema = Type.Partial(roomBodySchema, {
   minProperties: 1,
   additionalProperties: false,
