@@ -45,6 +45,8 @@ const envSchema = z.object({
   RATE_LIMIT_WINDOW: z.string().default('1 minute'),
   // Pino's levels. 'info' carries the per-request lines.
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // Refreshed on every read, so this bounds idle time, not total session age.
+  SESSION_TTL_S: z.coerce.number().int().positive().default(604_800),
   // SHOULD stay below the orchestrator's grace period (Kubernetes: 30s).
   SHUTDOWN_TIMEOUT_MS: z.coerce.number().int().positive().default(10_000),
 });

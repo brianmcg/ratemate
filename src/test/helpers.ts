@@ -57,15 +57,16 @@ export const startTestApp = async (): Promise<AppInstance> => {
   return buildApp();
 };
 
-// Limiter state outlives an app instance and is shared by every suite, so one
-// file would spend another's allowance. Uses a raw client because RedisClient
-// exposes only what the app calls.
-const resetRateLimits = async () => {
+// Redis state outlives an app instance and is shared by every suite. Limiter
+// keys let one file spend another's allowance; a surviving session would let
+// one file authenticate as another file's user. Uses a raw client because
+// RedisClient exposes only what the app calls.
+const resetRedis = async () => {
   const client = createClient({ url: env.REDIS_URL, disableOfflineQueue: true });
   await client.connect();
 
   try {
-    const keys = await client.keys('ratelimit:*');
+    const keys = [...(await client.keys('ratelimit:*')), ...(await client.keys('session:*'))];
 
     if (keys.length > 0) {
       await client.del(keys);
@@ -80,5 +81,5 @@ export const resetState = async (app: AppInstance) => {
   await app.db.delete(rooms);
   await app.db.delete(hotels);
   await app.db.delete(users);
-  await resetRateLimits();
+  await resetRedis();
 };

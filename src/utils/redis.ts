@@ -7,7 +7,7 @@ import { logger } from './logger.js';
 
 // A namespace SHOULD be added here with the method that writes it, not passed
 // as an arbitrary string.
-type RedisPrefixes = 'ratelimit';
+type RedisPrefixes = 'ratelimit' | 'session';
 type RedisKey = `${RedisPrefixes}:${string | number}` | RedisPrefixes;
 
 class RedisClient {
@@ -44,6 +44,41 @@ class RedisClient {
     }
 
     return { current, ttl };
+  }
+
+  /**
+   Stores a value that expires on its own.
+   @param key Key to write
+   @param value Value to store
+   @param ttlSeconds Lifetime in seconds
+   */
+  async setWithTtl(key: RedisKey, value: string, ttlSeconds: number): Promise<void> {
+    await this.client.set(key, value, { expiration: { type: 'EX', value: ttlSeconds } });
+  }
+
+  /**
+   Reads a value and pushes its expiry out, so a key in active use does not
+   expire underneath its owner. Missing keys read as undefined; a failure to
+   reach redis rejects.
+   @param key Key to read
+   @param ttlSeconds Lifetime to reset the key to
+   */
+  async getAndRefresh(key: RedisKey, ttlSeconds: number): Promise<string | undefined> {
+    const replies = await this.client.multi().get(key).expire(key, ttlSeconds).exec();
+
+    // The client types exec() as `any`, so the reply MUST be verified.
+    const [value] = replies as unknown[];
+
+    if (value !== null && typeof value !== 'string') {
+      throw new TypeError(`Unexpected redis reply for ${key}: expected a string from GET`);
+    }
+
+    return value ?? undefined;
+  }
+
+  /** Removes a key. Removing one that is already gone is not an error. */
+  async remove(key: RedisKey): Promise<void> {
+    await this.client.del(key);
   }
 
   /**
