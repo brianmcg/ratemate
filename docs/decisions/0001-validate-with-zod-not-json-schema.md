@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted.
+Superseded by [ADR-0002](0002-validate-with-json-schema-via-typebox.md).
 
 ## Date
 
@@ -87,3 +87,11 @@ Benefits kept:
 - `fastify-type-provider-zod` blocks a Fastify or Zod major upgrade for a meaningful period.
 
 None of these is true today. Absent one of them, do not re-open this.
+
+## Superseded
+
+Two of those three conditions occurred, and ADR-0002 records the reversal. Two of this
+ADR's arguments were also unsound. It rejected JSON Schema on the assumption that types
+must be hand-written or inferred with `as const satisfies JSONSchema`, having not
+considered TypeBox; and it argued from serving one hotel at low volume, which is not a
+premise this project accepts.
