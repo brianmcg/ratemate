@@ -11,6 +11,11 @@ import {
   toPage,
 } from '@api/utils/index.js';
 
+// Normalising a value is not validating it, so it belongs here rather than in
+// the schema. JSON Schema refuses a name with no non-whitespace character; it
+// cannot rewrite one. Every write of `hotels.name` MUST pass through this.
+const normalise = ({ name }: HotelBody): HotelBody => ({ name: name.trim() });
+
 // One transaction, and the claim is an UPDATE guarded by `hotel_id IS NULL`
 // rather than a prior SELECT. Two concurrent creates would both pass a
 // check-then-write, and the loser's hotel would be left with no owner.
@@ -20,7 +25,7 @@ export const createOwnHotel = async (
   body: HotelBody,
 ): Promise<Hotel> =>
   database.transaction(async (tx) => {
-    const [hotel] = await tx.insert(hotels).values(body).returning();
+    const [hotel] = await tx.insert(hotels).values(normalise(body)).returning();
 
     if (!hotel) {
       throw new Error('Failed to create hotel');
@@ -51,7 +56,11 @@ export const renameOwnHotel = async (
   hotelId: string,
   body: HotelBody,
 ): Promise<Hotel | undefined> => {
-  const [hotel] = await database.update(hotels).set(body).where(eq(hotels.id, hotelId)).returning();
+  const [hotel] = await database
+    .update(hotels)
+    .set(normalise(body))
+    .where(eq(hotels.id, hotelId))
+    .returning();
 
   return hotel;
 };

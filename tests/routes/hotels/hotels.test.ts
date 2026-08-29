@@ -106,12 +106,16 @@ describe('own hotel routes', () => {
     assert.equal(response.statusCode, 403);
   });
 
+  // Whitespace-only, not empty string: the rule is that a name MUST carry a
+  // non-whitespace character. Task 4 keeps it as a JSON Schema `pattern`.
   test('rejects an empty name', async () => {
     const auth = await loginAs(app);
 
     const response = await createHotel(auth, { name: ' ' });
+    const stored = await app.db.select().from(hotels);
 
     assert.equal(response.statusCode, 400);
+    assert.equal(stored.length, 0, 'nothing MUST be stored');
   });
 
   // The route takes no hotel id, so the strict schema is what proves it.
@@ -310,6 +314,33 @@ describe('own hotel routes', () => {
     assert.equal(response.json<HotelResponse>().name, 'The Grand');
   });
 
+  // Normalisation, pinned before it moves. Zod's .trim() does this today. Task 4
+  // replaces the schema with a JSON Schema `pattern`, which validates but cannot
+  // rewrite, so the trim moves into the service. These four tests are the
+  // contract that migration MUST preserve.
+  test('a surrounding-whitespace name is stored trimmed on create', async () => {
+    const auth = await loginAs(app);
+
+    const created = await createHotel(auth, { name: '  Seaview  ' });
+    const [stored] = await app.db.select().from(hotels);
+
+    assert.equal(created.statusCode, 201);
+    assert.equal(created.json<HotelResponse>().name, 'Seaview');
+    assert.equal(stored?.name, 'Seaview', 'the database MUST hold the trimmed name');
+  });
+
+  test('a surrounding-whitespace name is stored trimmed on rename', async () => {
+    const auth = await loginAs(app);
+    await createHotel(auth);
+
+    const response = await rename(auth, '  The Grand  ');
+    const [stored] = await app.db.select().from(hotels);
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json<HotelResponse>().name, 'The Grand');
+    assert.equal(stored?.name, 'The Grand', 'the database MUST hold the trimmed name');
+  });
+
   test('a rename touches only the caller own hotel', async () => {
     const first = await loginAs(app, 'first@example.com');
     const second = await loginAs(app, 'second@example.com');
@@ -327,8 +358,10 @@ describe('own hotel routes', () => {
     await createHotel(auth);
 
     const response = await rename(auth, ' ');
+    const [stored] = await app.db.select().from(hotels);
 
     assert.equal(response.statusCode, 400);
+    assert.equal(stored?.name, 'Seaview', 'a refused rename MUST leave the name alone');
   });
 
   test('a rename needs a session, a hotel and a csrf token', async () => {
