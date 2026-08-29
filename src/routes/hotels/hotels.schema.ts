@@ -25,3 +25,9 @@ export const toHotelResponse = (hotel: Hotel) => ({
   createdAt: hotel.createdAt.toISOString(),
   updatedAt: hotel.updatedAt.toISOString(),
 });
+
+// A bare array cannot say whether more rows exist.
+export const hotelListResponseSchema = z.object({
+  items: z.array(hotelResponseSchema),
+  total: z.number().int().nonnegative(),
+});

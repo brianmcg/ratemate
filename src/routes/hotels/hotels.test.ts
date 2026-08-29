@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { hotels, rooms } from '@api/db/schema/index.js';
-import { loginAs, postHotel, resetState, startTestApp, type TestAuth } from '@api/test/helpers.js';
+import {
+  loginAs,
+  loginAsAdmin,
+  postHotel,
+  resetState,
+  startTestApp,
+  type TestAuth,
+} from '@api/test/helpers.js';
 import type { HotelResponse, SessionResponse } from '@api/test/types.js';
 
 describe('own hotel routes', () => {
@@ -242,6 +249,19 @@ describe('own hotel routes', () => {
 
     const survivor = await app.inject({ url: '/v1/hotels/me', headers: { cookie: theirs.cookie } });
     assert.equal(survivor.json<HotelResponse>().name, 'Hillside', 'the row MUST be untouched');
+  });
+
+  // The admin owns no hotel, and `me` depends on that staying true. Nothing
+  // stopped them claiming one: the create route only checked authentication.
+  test('the admin cannot create and claim a hotel', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await createHotel(admin, { name: 'Should not exist' });
+
+    assert.equal(response.statusCode, 403);
+
+    const me = await app.inject({ url: '/v1/auth/me', headers: { cookie: admin.cookie } });
+    assert.equal(me.json<SessionResponse>().hotelId, null, 'the admin MUST still own none');
   });
 
   const rename = async (auth: TestAuth, name: unknown) =>

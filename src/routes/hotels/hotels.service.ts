@@ -1,8 +1,8 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, count, eq, isNull } from 'drizzle-orm';
 import type { HotelBody } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
-import { httpError } from '@api/utils/index.js';
+import { httpError, type PaginationQuery } from '@api/utils/index.js';
 
 // One transaction, and the claim is an UPDATE guarded by `hotel_id IS NULL`
 // rather than a prior SELECT. Two concurrent creates would both pass a
@@ -53,4 +53,22 @@ export const renameOwnHotel = async (
 // statement empties the hotel and returns its owner to zero.
 export const deleteOwnHotel = async (database: Database, hotelId: string): Promise<void> => {
   await database.delete(hotels).where(eq(hotels.id, hotelId));
+};
+
+// Unscoped, and the only query here that is. Reachable only by the operator.
+export const findAllHotels = async (
+  database: Database,
+  { limit, offset }: PaginationQuery,
+): Promise<{ items: Hotel[]; total: number }> => {
+  const [items, totals] = await Promise.all([
+    database
+      .select()
+      .from(hotels)
+      .orderBy(asc(hotels.createdAt), asc(hotels.id))
+      .limit(limit)
+      .offset(offset),
+    database.select({ value: count() }).from(hotels),
+  ]);
+
+  return { items, total: totals[0]?.value ?? 0 };
 };

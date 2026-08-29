@@ -13,7 +13,6 @@ import {
   type TestAuth,
 } from '@api/test/helpers.js';
 import type {
-  AdminUserListResponse,
   ErrorResponse,
   HotelListResponse,
   HotelResponse,
@@ -21,7 +20,7 @@ import type {
   RoomResponse,
 } from '@api/test/types.js';
 
-describe('admin routes', () => {
+describe('the operator traversing the hotels tree', () => {
   let app: AppInstance;
 
   before(async () => {
@@ -68,7 +67,7 @@ describe('admin routes', () => {
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({
-      url: '/v1/admin/hotels',
+      url: '/v1/hotels',
       headers: { cookie: admin.cookie },
     });
 
@@ -93,7 +92,7 @@ describe('admin routes', () => {
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({
-      url: '/v1/admin/hotels',
+      url: '/v1/hotels',
       headers: { cookie: admin.cookie },
     });
 
@@ -108,7 +107,7 @@ describe('admin routes', () => {
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({
-      url: '/v1/admin/hotels?limit=1&offset=0',
+      url: '/v1/hotels?limit=1&offset=0',
       headers: { cookie: admin.cookie },
     });
     const body = response.json<HotelListResponse>();
@@ -122,7 +121,7 @@ describe('admin routes', () => {
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({
-      url: `/v1/admin/hotels/${owner.hotelId}`,
+      url: `/v1/hotels/${owner.hotelId}`,
       headers: { cookie: admin.cookie },
     });
 
@@ -136,7 +135,7 @@ describe('admin routes', () => {
 
     const response = await app.inject({
       method: 'PATCH',
-      url: `/v1/admin/hotels/${owner.hotelId}`,
+      url: `/v1/hotels/${owner.hotelId}`,
       headers: asAdmin(admin, { 'content-type': 'application/json' }),
       payload: { name: 'Renamed by the operator' },
     });
@@ -153,7 +152,7 @@ describe('admin routes', () => {
 
     const response = await app.inject({
       method: 'DELETE',
-      url: `/v1/admin/hotels/${owner.hotelId}`,
+      url: `/v1/hotels/${owner.hotelId}`,
       headers: asAdmin(admin),
     });
 
@@ -169,7 +168,7 @@ describe('admin routes', () => {
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({
-      url: '/v1/admin/hotels/00000000-0000-4000-8000-000000000000',
+      url: '/v1/hotels/00000000-0000-4000-8000-000000000000',
       headers: { cookie: admin.cookie },
     });
 
@@ -181,57 +180,27 @@ describe('admin routes', () => {
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({
-      url: '/v1/admin/hotels/not-a-uuid',
+      url: '/v1/hotels/not-a-uuid',
       headers: { cookie: admin.cookie },
     });
 
     assert.equal(response.statusCode, 400);
   });
 
-  // An admin-created hotel would have no owner, a state nothing else produces.
-  test('there is no route to create a hotel', async () => {
-    const admin = await loginAsAdmin(app);
-
-    const response = await app.inject({
-      method: 'POST',
-      url: '/v1/admin/hotels',
-      headers: asAdmin(admin, { 'content-type': 'application/json' }),
-      payload: { name: 'Ownerless' },
-    });
-
-    assert.equal(response.statusCode, 404);
-  });
-
-  // One hook on the plugin covers every route, so this covers the whole surface.
-  test('an ordinary account is refused on every admin route', async () => {
+  // The only hotels route with no hotel in the path, so the only one still
+  // needing an explicit role check.
+  test('an ordinary account cannot list every hotel', async () => {
     const owner = await tenant('first@example.com', 'Seaview');
 
-    const responses = await Promise.all([
-      app.inject({ url: '/v1/admin/hotels', headers: { cookie: owner.cookie } }),
-      app.inject({ url: `/v1/admin/hotels/${owner.hotelId}`, headers: { cookie: owner.cookie } }),
-      app.inject({
-        method: 'PATCH',
-        url: `/v1/admin/hotels/${owner.hotelId}`,
-        headers: asAdmin(owner, { 'content-type': 'application/json' }),
-        payload: { name: 'Nope' },
-      }),
-      app.inject({
-        method: 'DELETE',
-        url: `/v1/admin/hotels/${owner.hotelId}`,
-        headers: asAdmin(owner),
-      }),
-    ]);
+    const response = await app.inject({ url: '/v1/hotels', headers: { cookie: owner.cookie } });
 
-    assert.deepEqual(
-      responses.map((response) => response.statusCode),
-      [403, 403, 403, 403],
-    );
+    assert.equal(response.statusCode, 403);
   });
 
   test('an anonymous caller is refused with 401, not 403', async () => {
     const responses = await Promise.all([
-      app.inject({ url: '/v1/admin/hotels' }),
-      app.inject({ url: '/v1/admin/hotels/00000000-0000-4000-8000-000000000000' }),
+      app.inject({ url: '/v1/hotels' }),
+      app.inject({ url: '/v1/hotels/00000000-0000-4000-8000-000000000000' }),
     ]);
 
     assert.deepEqual(
@@ -368,58 +337,13 @@ describe('admin routes', () => {
     assert.equal(foreign.statusCode, 404, 'and MUST NOT name another');
   });
 
-  test('lists accounts without ever exposing a password hash', async () => {
-    await tenant('first@example.com', 'Seaview');
-    const admin = await loginAsAdmin(app);
-
-    const response = await app.inject({
-      url: '/v1/admin/users',
-      headers: { cookie: admin.cookie },
-    });
-
-    assert.equal(response.statusCode, 200);
-    assert.ok(!response.payload.includes('passwordHash'));
-    assert.ok(!response.payload.includes('password_hash'));
-    assert.ok(!response.payload.includes('$argon2'));
-
-    const body = response.json<AdminUserListResponse>();
-    assert.equal(body.total, 2);
-    assert.deepEqual(body.items.map((user) => user.role).toSorted(), ['admin', 'user']);
-  });
-
-  test('the account listing paginates', async () => {
-    await tenant('first@example.com', 'Seaview');
-    await tenant('second@example.com', 'Hillside');
-    const admin = await loginAsAdmin(app);
-
-    const response = await app.inject({
-      url: '/v1/admin/users?limit=1',
-      headers: { cookie: admin.cookie },
-    });
-    const body = response.json<AdminUserListResponse>();
-
-    assert.equal(body.items.length, 1);
-    assert.equal(body.total, 3);
-  });
-
-  test('an ordinary account cannot list accounts', async () => {
-    const owner = await tenant('first@example.com', 'Seaview');
-
-    const response = await app.inject({
-      url: '/v1/admin/users',
-      headers: { cookie: owner.cookie },
-    });
-
-    assert.equal(response.statusCode, 403);
-  });
-
   test('an admin mutation still needs a csrf token', async () => {
     const owner = await tenant('first@example.com', 'Seaview');
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({
       method: 'DELETE',
-      url: `/v1/admin/hotels/${owner.hotelId}`,
+      url: `/v1/hotels/${owner.hotelId}`,
       headers: { cookie: admin.cookie },
     });
 

@@ -1,10 +1,28 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
-import { hotelBodySchema, hotelResponseSchema, toHotelResponse } from './hotels.schema.js';
-import { createOwnHotel, deleteOwnHotel, findHotelById, renameOwnHotel } from './hotels.service.js';
+import {
+  hotelBodySchema,
+  hotelListResponseSchema,
+  hotelResponseSchema,
+  toHotelResponse,
+} from './hotels.schema.js';
+import {
+  createOwnHotel,
+  deleteOwnHotel,
+  findAllHotels,
+  findHotelById,
+  renameOwnHotel,
+} from './hotels.service.js';
 import { roomRoutes } from '@api/routes/rooms/rooms.routes.js';
 import { hotelScopeParametersSchema, resolveHotelScope } from '@api/routes/scope.js';
-import { authenticate, errorResponseSchema, httpError, requireCsrf } from '@api/utils/index.js';
+import {
+  authenticate,
+  errorResponseSchema,
+  httpError,
+  paginationQuerySchema,
+  requireAdmin,
+  requireCsrf,
+} from '@api/utils/index.js';
 
 // Everything a caller may reach with a hotel named in the path. The scope hook
 // is registered once here, so a route added beneath it inherits authorization
@@ -98,6 +116,28 @@ export const hotelRoutes: FastifyPluginAsyncZod = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
   fastify.addHook('preHandler', requireCsrf);
 
+  // The only hotels route with no hotel named, so it carries no scope and needs
+  // its own guard. Everything else here is authorized by the subtree hook.
+  fastify.get(
+    '/',
+    {
+      preHandler: requireAdmin,
+      schema: {
+        querystring: paginationQuerySchema,
+        response: {
+          200: hotelListResponseSchema,
+          401: errorResponseSchema,
+          403: errorResponseSchema,
+        },
+      },
+    },
+    async (request) => {
+      const { items, total } = await findAllHotels(request.db, request.query);
+
+      return { items: items.map((hotel) => toHotelResponse(hotel)), total };
+    },
+  );
+
   fastify.post(
     '/',
     {
@@ -112,6 +152,12 @@ export const hotelRoutes: FastifyPluginAsyncZod = async (fastify) => {
       },
     },
     async (request, reply) => {
+      // The operator owns no hotel, and `me` depends on that staying true.
+      // Nothing else in the model produces an administrator with one.
+      if (request.user.role === 'admin') {
+        throw httpError(403, 'An administrator cannot own a hotel');
+      }
+
       const hotel = await createOwnHotel(request.db, request.user.id, request.body);
 
       return reply.code(201).send(toHotelResponse(hotel));

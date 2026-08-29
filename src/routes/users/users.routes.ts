@@ -1,7 +1,12 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { userListResponseSchema } from './admin.schema.js';
-import { type AccountSummary, findAllUsers } from './admin.service.js';
-import { errorResponseSchema, paginationQuerySchema } from '@api/utils/index.js';
+import { type AccountSummary, accountListResponseSchema } from './users.schema.js';
+import { findAllUsers } from './users.service.js';
+import {
+  authenticate,
+  errorResponseSchema,
+  paginationQuerySchema,
+  requireAdmin,
+} from '@api/utils/index.js';
 
 const toAccountResponse = (account: AccountSummary) => ({
   ...account,
@@ -9,15 +14,19 @@ const toAccountResponse = (account: AccountSummary) => ({
   updatedAt: account.updatedAt.toISOString(),
 });
 
-// The guards live on the parent plugin.
-export const adminUserRoutes: FastifyPluginAsyncZod = async (fastify) => {
+// The account list, which only the operator may see. It is not hotel-scoped, so
+// it sits outside the hotels tree with its own guard.
+export const userRoutes: FastifyPluginAsyncZod = async (fastify) => {
+  fastify.addHook('preHandler', authenticate);
+  fastify.addHook('preHandler', requireAdmin);
+
   fastify.get(
-    '/users',
+    '/',
     {
       schema: {
         querystring: paginationQuerySchema,
         response: {
-          200: userListResponseSchema,
+          200: accountListResponseSchema,
           401: errorResponseSchema,
           403: errorResponseSchema,
         },

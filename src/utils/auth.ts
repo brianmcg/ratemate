@@ -127,7 +127,8 @@ export const requireHotel = async (request: FastifyRequest): Promise<void> => {
   }
 };
 
-// Registered once on the /v1/admin plugin, never per route.
+// For the routes that are not hotel-scoped and so have no resolver to defer to:
+// the hotel listing and the account listing.
 export const requireAdmin = async (request: FastifyRequest): Promise<void> => {
   if (request.user.role !== 'admin') {
     throw httpError(403, 'Administrator access required');
