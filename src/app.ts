@@ -17,43 +17,49 @@ import {
 
 const API_VERSION = 'v1';
 
+// @fastify/ajv-compiler 4.0.6 describes itself inaccurately for the mode this
+// project runs, in two ways. It declares a compiler as `(schema) => fn`, when
+// Fastify in fact calls it with the whole route definition -- the only way to
+// reach `httpPart`. And it types its options as a union whose JTD branch
+// forbids `coerceTypes`, which this project needs to set.
+//
+// The correction is applied once, here. Everything below it is plain code.
+// Delete this and use the package's own types once it narrows them.
+type ExternalSchemas = Parameters<BuildCompilerFromPool>[0];
+type CompilerOptions = { customOptions?: Record<string, unknown> };
+type RouteValidator = (route: { httpPart?: string }) => unknown;
+type AjvFactory = () => (schemas: ExternalSchemas, options: CompilerOptions) => RouteValidator;
+
+const createCompiler = createAjvCompiler as unknown as AjvFactory;
+
 // Two ajv instances, chosen by which part of the request is being validated.
 //
 // A query string, a path segment and a header carry only text, so `50` has to
 // be coerced to a number for any schema to accept it. A JSON body already has
 // real types, and coercing one silently rewrites what the caller sent: without
-// this split, `{"name": 42}` stores the hotel name "42", and `{"number": true}`
-// stores room number 1. Both were 400s before this API validated with ajv.
+// this split `{"name": 42}` stores the hotel name "42", `{"number": true}`
+// stores room number 1, and `{"number": null}` stores 0. All were 400s before
+// this API validated with ajv. Fastify declined to add an option for this and
+// pointed at this hook instead -- fastify/fastify#3121.
+//
+// An unrecognised part coerces, which is what every part except the body wants.
 //
 // Built through the schema controller rather than setValidatorCompiler, because
 // this form receives the schemas registered with addSchema. There are none
 // today; a $ref added later would silently fail to resolve otherwise.
-const buildValidator: BuildCompilerFromPool = (externalSchemas, serverOptions) => {
-  const factory = createAjvCompiler();
+const buildValidator = ((
+  externalSchemas: ExternalSchemas,
+  serverOptions: CompilerOptions,
+): RouteValidator => {
+  const factory = createCompiler();
   const coercing = factory(externalSchemas, serverOptions);
-  // Cast because the options are a union with a JTD variant, in which
-  // coerceTypes is `never`. This project never runs the compiler in JTD mode.
-  // Everything else in serverOptions is carried through, so an ajv plugin added
-  // in buildApp reaches both instances.
-  //
-  // Accurate for @fastify/ajv-compiler 4.0.6. Re-check both casts in this
-  // function on a major upgrade; neither is needed if the package narrows these
-  // types itself.
   const forBody = factory(externalSchemas, {
     ...serverOptions,
-    customOptions: { ...serverOptions?.customOptions, coerceTypes: false },
-  } as Parameters<typeof factory>[1]);
+    customOptions: { ...serverOptions.customOptions, coerceTypes: false },
+  });
 
-  // The package types a compiler as (schema) => fn, but Fastify calls it with
-  // the whole route definition, which is the only way to reach httpPart. Also
-  // accurate for 4.0.6. An unrecognised part coerces, which is what every part
-  // except the body needs.
-  return (...args) => {
-    const { httpPart } = args[0] as { httpPart?: string };
-
-    return httpPart === 'body' ? forBody(...args) : coercing(...args);
-  };
-};
+  return (route) => (route.httpPart === 'body' ? forBody(route) : coercing(route));
+}) as BuildCompilerFromPool;
 
 export const buildApp = async () => {
   const server = fastify({
