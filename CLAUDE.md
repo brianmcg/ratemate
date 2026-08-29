@@ -22,6 +22,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db`, `redis`, `user` and `hotelId`.
 - `docs/decisions/` — ADRs, `NNNN-name.md`. A decision that would be expensive to reverse MUST be recorded here rather than re-argued.
 - `docs/specs/` — one spec per phase of work. A new spec MUST be `NNNN-name.md`, numbered in order.
+- A spec MUST be implemented on its own branch, `feat/<name>`, branched from the commit that added it. The spec and its plan land on `main`; the implementation stays on the branch until reviewed. Implementing a spec directly on `main` leaves no diff to review.
 - `docs/postman/` — an importable collection for manual testing. Its URLs MUST be updated with the routes.
 - `tasks/plan.md` — the active plan, when there is one. Tooling expects that exact path, so it MUST NOT be renamed. On completion it MUST move to `docs/plans/NNNN-name.md`, numbered to match its spec.
 - `docs/plans/` — completed plans, numbered to match their spec.
