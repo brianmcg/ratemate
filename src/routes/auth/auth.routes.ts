@@ -1,8 +1,22 @@
 import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { registerBodySchema, userResponseSchema } from './auth.schema.js';
-import { registerUser } from './auth.service.js';
+import { z } from 'zod';
+import {
+  loginBodySchema,
+  meResponseSchema,
+  registerBodySchema,
+  userResponseSchema,
+} from './auth.schema.js';
+import { authenticateUser, registerUser } from './auth.service.js';
 import type { User } from '@api/db/schema/index.js';
-import { createSession, errorResponseSchema, setSessionCookie } from '@api/utils/index.js';
+import {
+  authenticate,
+  clearSessionCookie,
+  createSession,
+  destroySession,
+  env,
+  errorResponseSchema,
+  setSessionCookie,
+} from '@api/utils/index.js';
 
 // Drizzle returns Date; the wire carries ISO strings. The hash is dropped here
 // rather than in the query, so a new column cannot leak by being forgotten.
@@ -32,6 +46,64 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
       const { id } = await createSession(request.redis, user.id);
 
       return setSessionCookie(reply, id).code(201).send(toUserResponse(user));
+    },
+  );
+
+  fastify.post(
+    '/login',
+    {
+      // Its own allowance, keyed by method and url, so credential stuffing
+      // cannot hide inside the global per-minute budget.
+      config: {
+        rateLimit: {
+          max: env.LOGIN_RATE_LIMIT_MAX,
+          timeWindow: env.LOGIN_RATE_LIMIT_WINDOW,
+        },
+      },
+      schema: {
+        body: loginBodySchema,
+        response: { 200: userResponseSchema, 401: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      const user = await authenticateUser(request.db, request.body);
+
+      // A fresh id on every login: reusing one would let a stolen cookie
+      // survive a password change.
+      const { id } = await createSession(request.redis, user.id);
+
+      return setSessionCookie(reply, id).code(200).send(toUserResponse(user));
+    },
+  );
+
+  fastify.get(
+    '/me',
+    {
+      preHandler: authenticate,
+      schema: {
+        response: { 200: meResponseSchema, 401: errorResponseSchema },
+      },
+    },
+    async (request) => ({
+      ...request.user,
+      csrfToken: request.session.csrfToken,
+    }),
+  );
+
+  fastify.post(
+    '/logout',
+    {
+      preHandler: authenticate,
+      schema: {
+        response: { 204: z.void(), 401: errorResponseSchema },
+      },
+    },
+    async (request, reply) => {
+      // Removed server side, not merely cleared in the browser: a copy of the
+      // cookie MUST stop working too.
+      await destroySession(request.redis, request.session.id);
+
+      return clearSessionCookie(reply).code(204).send();
     },
   );
 };

@@ -20,4 +20,25 @@ export const userResponseSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 
+// Deliberately looser than registration: an existing account MUST NOT be locked
+// out by a policy that tightened after it was created.
+export const loginBodySchema = z
+  .object({
+    email: z.string().max(256),
+    password: z.string().max(200),
+  })
+  .strict();
+
+// Its own shape, not the stored row plus a field: authenticate loads only what
+// authorisation needs, and inventing timestamps to satisfy a shared schema
+// would put fabricated data on the wire.
+export const meResponseSchema = z.object({
+  id: z.uuid(),
+  email: z.string(),
+  role: z.string(),
+  hotelId: z.uuid().nullable(),
+  csrfToken: z.string(),
+});
+
 export type RegisterBody = z.infer<typeof registerBodySchema>;
+export type LoginBody = z.infer<typeof loginBodySchema>;

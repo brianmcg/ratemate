@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { users } from '@api/db/schema/index.js';
-import { resetState, startTestApp } from '@api/test/helpers.js';
-import type { ErrorResponse, UserResponse } from '@api/test/types.js';
+import { registerUser, resetState, startTestApp } from '@api/test/helpers.js';
+import { env } from '@api/utils/index.js';
+import type { ErrorResponse, MeResponse, UserResponse } from '@api/test/types.js';
 
 describe('auth routes', () => {
   let app: AppInstance;
@@ -125,6 +126,147 @@ describe('auth routes', () => {
     const response = await register({ ...valid, hotelId: '00000000-0000-4000-8000-000000000000' });
 
     assert.equal(response.statusCode, 400);
+  });
+
+  const login = async (payload: Record<string, unknown>) =>
+    app.inject({
+      method: 'POST',
+      url: '/v1/auth/login',
+      headers: { 'content-type': 'application/json' },
+      payload,
+    });
+
+  test('logs in with the right password', async () => {
+    await register(valid);
+
+    const response = await login(valid);
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json<UserResponse>().email, 'owner@example.com');
+  });
+
+  test('login sets a session cookie that authenticates', async () => {
+    await register(valid);
+    const response = await login(valid);
+    const raw = response.headers['set-cookie'];
+    const cookie = String(Array.isArray(raw) ? raw[0] : raw).split(';', 1)[0] ?? '';
+
+    const me = await app.inject({ url: '/v1/auth/me', headers: { cookie } });
+
+    assert.equal(me.statusCode, 200);
+    assert.equal(me.json<MeResponse>().email, 'owner@example.com');
+  });
+
+  // The two failures MUST be indistinguishable, or the endpoint reports which
+  // addresses have accounts.
+  test('a wrong password and an unknown address answer identically', async () => {
+    await register(valid);
+
+    const wrongPassword = await login({ ...valid, password: 'not the password' });
+    const unknownEmail = await login({ email: 'nobody@example.com', password: 'a good password' });
+
+    assert.equal(wrongPassword.statusCode, 401);
+    assert.equal(unknownEmail.statusCode, 401);
+
+    const first = wrongPassword.json<ErrorResponse>();
+    const second = unknownEmail.json<ErrorResponse>();
+    assert.equal(first.message, second.message);
+    assert.equal(first.error, second.error);
+  });
+
+  test('login is case-insensitive on the address', async () => {
+    await register(valid);
+
+    const response = await login({ ...valid, email: 'OWNER@EXAMPLE.COM' });
+
+    assert.equal(response.statusCode, 200);
+  });
+
+  test('login never returns the hash', async () => {
+    await register(valid);
+
+    const response = await login(valid);
+
+    assert.ok(!response.payload.includes('passwordHash'));
+    assert.ok(!response.payload.includes('$argon2'));
+  });
+
+  test('me reports the caller and a csrf token', async () => {
+    const { cookie } = await registerUser(app);
+
+    const response = await app.inject({ url: '/v1/auth/me', headers: { cookie } });
+
+    assert.equal(response.statusCode, 200);
+
+    const body = response.json<MeResponse>();
+    assert.equal(body.email, 'owner@example.com');
+    assert.equal(body.hotelId, null);
+    assert.ok(body.csrfToken.length > 0);
+  });
+
+  test('me refuses an anonymous caller', async () => {
+    const response = await app.inject({ url: '/v1/auth/me' });
+
+    assert.equal(response.statusCode, 401);
+  });
+
+  // This is the property a signed token cannot offer, and the reason sessions
+  // were chosen over JWT.
+  test('logout ends the session immediately', async () => {
+    const { cookie } = await registerUser(app);
+
+    const loggedOut = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/logout',
+      headers: { cookie },
+    });
+    const after_ = await app.inject({ url: '/v1/auth/me', headers: { cookie } });
+
+    assert.equal(loggedOut.statusCode, 204);
+    assert.equal(after_.statusCode, 401, 'the cookie MUST stop working at once');
+  });
+
+  test('logout refuses an anonymous caller', async () => {
+    const response = await app.inject({ method: 'POST', url: '/v1/auth/logout' });
+
+    assert.equal(response.statusCode, 401);
+  });
+
+  // A broken store fails silently, so this MUST assert a real 429 rather than
+  // that some requests were allowed.
+  test('repeated failed logins are throttled well before the global limit', async () => {
+    await register(valid);
+
+    const codes: number[] = [];
+
+    // The global allowance is 100 a minute, so 30 attempts would never reach it.
+    // Every 429 here therefore comes from login's own, stricter budget.
+    for (let attempt = 0; attempt < 30; attempt++) {
+      // eslint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
+      const response = await login({ ...valid, password: 'wrong' });
+      codes.push(response.statusCode);
+    }
+
+    const rejected = codes.filter((code) => code === 401).length;
+    const throttled = codes.filter((code) => code === 429).length;
+
+    assert.equal(rejected, env.LOGIN_RATE_LIMIT_MAX, 'the allowance MUST be exactly the limit');
+    assert.equal(throttled, 30 - env.LOGIN_RATE_LIMIT_MAX, 'every attempt after it MUST be 429');
+  });
+
+  test('the login limit does not spend the global allowance', async () => {
+    await register(valid);
+
+    for (let attempt = 0; attempt < 20; attempt++) {
+      // eslint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
+      await login({ ...valid, password: 'wrong' });
+    }
+
+    // Not /health, which is exempt from rate limiting altogether and so would
+    // pass whether the counters were shared or not.
+    const elsewhere = await app.inject({ url: '/v1/rooms' });
+
+    assert.equal(elsewhere.statusCode, 200, 'login MUST NOT spend another route allowance');
   });
 
   test('a 409 says what was wrong without confirming anything else', async () => {

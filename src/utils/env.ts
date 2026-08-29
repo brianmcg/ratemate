@@ -43,6 +43,10 @@ const envSchema = z.object({
   // Counted in Redis, so replicas share one allowance.
   RATE_LIMIT_MAX: z.coerce.number().int().positive().default(100),
   RATE_LIMIT_WINDOW: z.string().default('1 minute'),
+  // Login's own allowance, far stricter than the global one and over a long
+  // window: credential stuffing is slow and patient.
+  LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().positive().default(10),
+  LOGIN_RATE_LIMIT_WINDOW: z.string().default('15 minutes'),
   // Pino's levels. 'info' carries the per-request lines.
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   // Signs the session cookie. Production MUST set its own; the development

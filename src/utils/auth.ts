@@ -16,6 +16,11 @@ export type AuthenticatedUser = {
   hotelId: string | null;
 };
 
+export type RequestSession = {
+  id: string;
+  csrfToken: string;
+};
+
 // Read fresh from the database on every request, not carried in the cookie. A
 // role or hotel change therefore takes effect at once, which is the property a
 // signed token cannot offer.
@@ -57,6 +62,7 @@ export const authenticate = async (request: FastifyRequest): Promise<void> => {
   }
 
   request.user = user;
+  request.session = { id: unsigned.value, csrfToken: session.csrfToken };
 };
 
 // A registered account has no hotel until it creates one.

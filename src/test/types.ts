@@ -36,6 +36,15 @@ export type UserResponse = {
   updatedAt: string;
 };
 
+export type MeResponse = {
+  id: string;
+  email: string;
+  role: string;
+  // eslint-disable-next-line @typescript-eslint/no-restricted-types -- the column is nullable and the wire carries JSON null
+  hotelId: string | null;
+  csrfToken: string;
+};
+
 export type ErrorResponse = {
   statusCode: number;
   error: string;

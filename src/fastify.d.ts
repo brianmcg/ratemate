@@ -1,5 +1,5 @@
 import type { Database } from './db/index.js';
-import type { AuthenticatedUser, RedisClient } from './utils/index.js';
+import type { AuthenticatedUser, RedisClient, RequestSession } from './utils/index.js';
 
 declare module 'fastify' {
   // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
@@ -16,6 +16,8 @@ declare module 'fastify' {
     // ergonomics: reading it on a route without that preHandler is a wiring
     // mistake, and throws rather than scoping silently to nothing.
     user: AuthenticatedUser;
+    // Set alongside `user`. Carries the csrf token and the id logout destroys.
+    session: RequestSession;
     // Derived from `user`, never from client input.
     hotelId: string;
   }
