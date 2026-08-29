@@ -25,7 +25,6 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "outDir": "dist",
-    "rootDir": "./src",
     "esModuleInterop": true,
     "exactOptionalPropertyTypes": true,
     "noImplicitReturns": true,
@@ -35,7 +34,8 @@
     // a per-file transform, so dev and build cannot diverge.
     "isolatedModules": true,
     "paths": {
-      "@api/*": ["./src/*"]
+      "@api/*": ["./src/*"],
+      "@tests/*": ["./tests/*"]
     },
     "skipLibCheck": true
   },

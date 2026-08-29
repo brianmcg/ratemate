@@ -7,10 +7,12 @@ import { createDbClient } from '@api/db/client.js';
 import { seedAdmin } from '@api/db/seed.js';
 import { hotels, rooms, users } from '@api/db/schema/index.js';
 import { env, logger } from '@api/utils/index.js';
-import type { HotelResponse } from '@api/test/types.js';
+import type { HotelResponse } from '@tests/types.js';
 
-// Resolved from this file, so source and build both work.
-const migrationsFolder = path.join(import.meta.dirname, '..', 'db', 'migrations');
+// Resolved from this file to the generated SQL in src. The tests are never
+// compiled into dist, so unlike src/db/migrate.ts this only ever runs from
+// source and needs no build-relative form.
+const migrationsFolder = path.join(import.meta.dirname, '..', 'src', 'db', 'migrations');
 
 // CREATE DATABASE has no IF NOT EXISTS, and cannot run from inside the
 // database it creates.

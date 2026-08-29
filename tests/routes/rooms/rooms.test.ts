@@ -2,14 +2,8 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
-import {
-  createHotel,
-  loginAs,
-  resetState,
-  startTestApp,
-  type TestAuth,
-} from '@api/test/helpers.js';
-import type { ErrorResponse, RoomListResponse, RoomResponse } from '@api/test/types.js';
+import { createHotel, loginAs, resetState, startTestApp, type TestAuth } from '@tests/helpers.js';
+import type { ErrorResponse, RoomListResponse, RoomResponse } from '@tests/types.js';
 
 describe('rooms routes', () => {
   let app: AppInstance;

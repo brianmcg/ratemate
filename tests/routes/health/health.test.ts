@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
-import { resetState, startTestApp } from '@api/test/helpers.js';
-import type { ReadyResponse } from '@api/test/types.js';
+import { resetState, startTestApp } from '@tests/helpers.js';
+import type { ReadyResponse } from '@tests/types.js';
 
 describe('health routes', () => {
   let app: AppInstance;

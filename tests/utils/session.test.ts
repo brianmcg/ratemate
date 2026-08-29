@@ -4,10 +4,10 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import * as redis from 'redis';
 import type { RedisClientType } from 'redis';
-import { RedisClient } from './redis.js';
-import { createSession, destroySession, readSession } from './session.js';
+import { RedisClient } from '@api/utils/redis.js';
+import { createSession, destroySession, readSession } from '@api/utils/session.js';
 import type { AppInstance } from '@api/app.js';
-import { resetState, startTestApp } from '@api/test/helpers.js';
+import { resetState, startTestApp } from '@tests/helpers.js';
 
 describe('sessions', () => {
   let app: AppInstance;

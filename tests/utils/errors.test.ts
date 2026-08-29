@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { z } from 'zod';
 import type { AppInstance } from '@api/app.js';
-import { resetState, startTestApp } from '@api/test/helpers.js';
+import { resetState, startTestApp } from '@tests/helpers.js';
 import { httpError } from '@api/utils/index.js';
-import type { ErrorResponse } from '@api/test/types.js';
+import type { ErrorResponse } from '@tests/types.js';
 
 describe('error contract', () => {
   let app: AppInstance;

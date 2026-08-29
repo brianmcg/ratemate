@@ -10,8 +10,8 @@ import {
   resetState,
   startTestApp,
   type TestAuth,
-} from '@api/test/helpers.js';
-import type { HotelResponse, SessionResponse } from '@api/test/types.js';
+} from '@tests/helpers.js';
+import type { HotelResponse, SessionResponse } from '@tests/types.js';
 
 describe('own hotel routes', () => {
   let app: AppInstance;

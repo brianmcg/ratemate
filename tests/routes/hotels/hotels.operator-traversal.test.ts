@@ -11,14 +11,14 @@ import {
   resetState,
   startTestApp,
   type TestAuth,
-} from '@api/test/helpers.js';
+} from '@tests/helpers.js';
 import type {
   ErrorResponse,
   HotelListResponse,
   HotelResponse,
   RoomListResponse,
   RoomResponse,
-} from '@api/test/types.js';
+} from '@tests/types.js';
 
 // The operator moving through the whole /v1/hotels tree, not just the hotel
 // resource: the listing, a hotel by id, and the rooms nested beneath it. There

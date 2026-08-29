@@ -18,7 +18,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `src/routes/scope.ts` — resolves and authorizes which hotel a request operates on. One file, one decision.
 - `src/routes/auth/`, `routes/users/` — not hotel-scoped: sessions, and the operator's account listing.
 - `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`, `auth`, `session`, `password`, `pagination`; barrelled at `@api/utils`.
-- `src/test/` — `helpers.ts` (`startTestApp`, `resetState`, `registerUser`, `loginAs`, `loginAsAdmin`), `types.ts` (response shapes).
+- `tests/` — every test, mirroring `src/`. `helpers.ts` (`startTestApp`, `resetState`, `registerUser`, `loginAs`, `loginAsAdmin`) and `types.ts` (response shapes) sit at its root, aliased to `@tests/*`.
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db`, `redis`, `user` and `hotelId`.
 - `docs/specs/` — one spec per phase of work. A new spec MUST be `NNNN-name.md`, numbered in order.
 - `docs/postman/` — an importable collection for manual testing. Its URLs MUST be updated with the routes.
@@ -50,6 +50,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - Every relative import needs an explicit `.js` extension; directory imports MUST name `/index.js` (`./utils/index.js`, not `./utils`). Same for `@api/*` — `@api/utils/index.js`. Omitting it fails to compile with TS2835.
 - Order: relative imports first, then `@api/...` (pinned to the internal group in `xo.config.js`).
 - Import shared utils from `@api/utils`, not deep paths.
+- `@tests/*` resolves to `tests/*`. Both aliases are pinned to the internal import group in `xo.config.js`.
 
 ## When adding a route or resource
 
@@ -100,7 +101,9 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `resetState(app)` in `beforeEach` clears tables **and** the Redis `ratelimit:*` and `session:*` keys. A surviving session would let one file authenticate as another file's user. The limiter's state outlives an app instance and is shared by every suite — without clearing it one file spends another's allowance and failures depend on file order.
 - The suite is serialised (`--test-concurrency=1`) because suites migrate the same database in `before()`.
 - Assert against typed shapes from `src/test/types.ts` via `response.json<T>()` — `json()` defaults to `any`, so an untyped read of a dropped field silently compares `undefined`.
-- `tsconfig.build.json` excludes tests from `dist`. `tsconfig.json` stays inclusive, so `yarn typecheck` and the editor still check them.
+- Tests live in `tests/`, mirroring `src/`, and MUST NOT sit beside the code they cover. A test for `src/utils/session.ts` is `tests/utils/session.test.ts`.
+- Import the code under test through `@api/*`, never a relative path: the mirror means a relative path would climb out of `tests/`.
+- `tsconfig.build.json` sets `rootDir` and excludes `tests/`, so nothing test-related reaches `dist`. `tsconfig.json` carries no `rootDir` and stays inclusive, so `yarn typecheck` and the editor still check them.
 - Check a new suite still passes when run alone (`--test-name-pattern`).
 
 ## When touching authentication

@@ -1,16 +1,18 @@
 /**
- This file MUST stay .js: tsconfig.json sets rootDir to ./src, so a root-level
- .ts file joins the program and fails typecheck with TS6059.
+ Stays .js. The TS6059 reason no longer applies -- tsconfig.json dropped rootDir
+ when the tests moved out of src -- but nothing has been verified about loading
+ this as TypeScript, so do not convert it on the strength of that alone.
 
  @type {import('xo').FlatXoConfig}
  */
 const xoConfig = [
   {
     settings: {
-      // Pins @api/* to the internal group, which sorts after relative imports.
+      // Pins @api/* and @tests/* to the internal group, which sorts after relative
+      // imports.
       // Without this the group depends on whether the alias resolved, and an
       // editor that cannot resolve it demands the opposite order.
-      'import-x/internal-regex': '^@api/',
+      'import-x/internal-regex': '^@(api|tests)/',
     },
     rules: {
       // XO 4 keeps these under @stylistic/*. They MUST match .prettierrc.

@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { hashPassword, verifyDummy, verifyPassword } from './password.js';
+import { hashPassword, verifyDummy, verifyPassword } from '@api/utils/password.js';
 
 describe('password hashing', () => {
   test('a hash is not the password, and does not contain it', async () => {

@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { authenticate, requireAdmin, requireHotel, SESSION_COOKIE } from './auth.js';
-import { createSession } from './session.js';
+import { authenticate, requireAdmin, requireHotel, SESSION_COOKIE } from '@api/utils/auth.js';
+import { createSession } from '@api/utils/session.js';
 import type { AppInstance } from '@api/app.js';
 import { hotels, users } from '@api/db/schema/index.js';
-import { resetState, startTestApp } from '@api/test/helpers.js';
+import { resetState, startTestApp } from '@tests/helpers.js';
 
 describe('authentication preHandlers', () => {
   let app: AppInstance;

@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { eq, sql } from 'drizzle-orm';
-import { seedAdmin } from './seed.js';
+import { seedAdmin } from '@api/db/seed.js';
 import type { AppInstance } from '@api/app.js';
 import { users } from '@api/db/schema/index.js';
-import { resetState, startTestApp } from '@api/test/helpers.js';
+import { resetState, startTestApp } from '@tests/helpers.js';
 import { verifyPassword } from '@api/utils/index.js';
 
 describe('admin seed', () => {

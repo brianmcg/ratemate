@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { eq } from 'drizzle-orm';
 import type { AppInstance } from '@api/app.js';
 import { hotels, users } from '@api/db/schema/index.js';
-import { resetState, startTestApp } from '@api/test/helpers.js';
+import { resetState, startTestApp } from '@tests/helpers.js';
 
 // The columns carry guarantees no route can express. They are asserted here,
 // against the database, rather than trusted from the schema file.

@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { hotelScopeParametersSchema, resolveHotelScope } from './scope.js';
+import { hotelScopeParametersSchema, resolveHotelScope } from '@api/routes/scope.js';
 import type { AppInstance } from '@api/app.js';
-import { createHotel, loginAs, loginAsAdmin, resetState, startTestApp } from '@api/test/helpers.js';
+import { createHotel, loginAs, loginAsAdmin, resetState, startTestApp } from '@tests/helpers.js';
 import { authenticate } from '@api/utils/index.js';
 
 // The single place that decides which hotel a request may touch. Exercised here

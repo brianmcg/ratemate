@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { users } from '@api/db/schema/index.js';
-import { loginAs, registerUser, resetState, startTestApp } from '@api/test/helpers.js';
+import { loginAs, registerUser, resetState, startTestApp } from '@tests/helpers.js';
 import { env } from '@api/utils/index.js';
-import type { ErrorResponse, SessionResponse, UserResponse } from '@api/test/types.js';
+import type { ErrorResponse, SessionResponse, UserResponse } from '@tests/types.js';
 
 describe('auth routes', () => {
   let app: AppInstance;
