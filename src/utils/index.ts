@@ -1,3 +1,4 @@
+export * from './auth.js';
 export * from './db-errors.js';
 export * from './errors.js';
 export * from './env.js';

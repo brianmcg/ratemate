@@ -45,6 +45,11 @@ const envSchema = z.object({
   RATE_LIMIT_WINDOW: z.string().default('1 minute'),
   // Pino's levels. 'info' carries the per-request lines.
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  // Signs the session cookie. Production MUST set its own; the development
+  // default is public and signs nothing worth forging.
+  COOKIE_SECRET: isProduction
+    ? z.string().min(32)
+    : z.string().min(32).default('development-cookie-secret-not-for-production'),
   // Read only by `yarn db:seed`. Optional, so the app boots without them.
   ADMIN_EMAIL: z.string().optional(),
   ADMIN_PASSWORD: z.string().optional(),
