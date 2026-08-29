@@ -5,7 +5,13 @@ import cookie from '@fastify/cookie';
 import fastify from 'fastify';
 import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { dbPlugin } from '@api/db/index.js';
-import { authRoutes, healthRoutes, ownHotelRoutes, roomRoutes } from '@api/routes/index.js';
+import {
+  adminRoutes,
+  authRoutes,
+  healthRoutes,
+  ownHotelRoutes,
+  roomRoutes,
+} from '@api/routes/index.js';
 import {
   authPlugin,
   env,
@@ -75,6 +81,10 @@ export const buildApp = async () => {
 
   await server.register(ownHotelRoutes, {
     prefix: `/${API_VERSION}/hotel`,
+  });
+
+  await server.register(adminRoutes, {
+    prefix: `/${API_VERSION}/admin`,
   });
 
   await server.register(roomRoutes, {

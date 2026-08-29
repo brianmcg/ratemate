@@ -4,6 +4,7 @@ import postgres from 'postgres';
 import { createClient } from 'redis';
 import { buildApp, type AppInstance } from '@api/app.js';
 import { createDbClient } from '@api/db/client.js';
+import { seedAdmin } from '@api/db/seed.js';
 import { hotels, rooms, users } from '@api/db/schema/index.js';
 import { env, logger } from '@api/utils/index.js';
 
@@ -121,6 +122,36 @@ export const loginAs = async (
   }
 
   return { cookie, csrfToken: me.json<{ csrfToken: string }>().csrfToken, userId: user.id };
+};
+
+// Seeds the admin through the real script path, then signs in. There is no
+// HTTP route that grants the role, so a test cannot take a shortcut a caller
+// could not.
+export const loginAsAdmin = async (
+  app: AppInstance,
+  email = 'admin@example.com',
+  password = 'a good password',
+): Promise<{ cookie: string; csrfToken: string }> => {
+  await seedAdmin(app.db, email, password);
+
+  const response = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/login',
+    headers: { 'content-type': 'application/json' },
+    payload: { email, password },
+  });
+
+  if (response.statusCode !== 200) {
+    throw new Error(`loginAsAdmin failed: ${response.statusCode} ${response.payload}`);
+  }
+
+  const raw = response.headers['set-cookie'];
+  const header = Array.isArray(raw) ? raw[0] : raw;
+
+  return {
+    cookie: String(header).split(';', 1)[0] ?? '',
+    csrfToken: response.json<{ csrfToken: string }>().csrfToken,
+  };
 };
 
 // Between tests, so a failing test leaves its rows but cannot leak them.
