@@ -10,16 +10,18 @@ export type Cursor = {
   id: string;
 };
 
-// The collections that paginate. Naming it in the cursor is what makes a
+// The collections that paginate. Naming one in the cursor is what makes a
 // cursor from one list rejected by another rather than silently returning a
 // plausible page, and it is where a version would go if the sort key changed.
-export type CursorCollection = 'hotels' | 'rooms' | 'users';
-
 const cursorPayloadSchema = Type.Object({
   c: Type.Union([Type.Literal('hotels'), Type.Literal('rooms'), Type.Literal('users')]),
   t: Type.String({ format: 'date-time' }),
   i: Type.String({ format: 'uuid' }),
 });
+
+// Derived, so a new collection is added in one place. Two declarations of one
+// list can disagree, and nothing would fail when they did.
+export type CursorCollection = Static<typeof cursorPayloadSchema>['c'];
 
 // Opaque on purpose. A client that decodes this would couple itself to the sort
 // key, and the encoding is what leaves that free to change.

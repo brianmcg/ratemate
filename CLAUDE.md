@@ -70,7 +70,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - The cursor is opaque. Clients MUST NOT parse or construct one, which is what leaves the sort key free to change.
 - Timestamps are `precision: 3`. A JS Date cannot hold more, and a cursor that truncates a microsecond value compares as earlier than its own row — returning it again on the next page. Do NOT widen this.
 - Changing a timestamp's precision is **not** a metadata-only change. Postgres rewrites the table and holds an `ACCESS EXCLUSIVE` lock for the duration, so migration `0008` MUST be applied before a table has data. The same applies to any future precision change.
-- The cursor names its collection. A cursor issued for one list is refused by another with `ERR_INVALID_CURSOR`, rather than decoding cleanly and returning a plausible page from the wrong place. A new paginated collection MUST be added to `CursorCollection`.
+- The cursor names its collection. A cursor issued for one list is refused by another with `ERR_INVALID_CURSOR`, rather than decoding cleanly and returning a plausible page from the wrong place. A new paginated collection MUST be added to `cursorPayloadSchema`, which `CursorCollection` is derived from.
 
 ## When returning an error
 
