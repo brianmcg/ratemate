@@ -1,7 +1,7 @@
 # Implementation Plan: Authentication and hotel tenancy
 
 **Spec:** `docs/specs/0001-auth-and-tenancy.md`
-**Status:** awaiting review. No code written.
+**Status:** complete. All fourteen tasks landed on `feat/auth-and-tenancy`; Checkpoint E passed 2026-08-29.
 
 ## Overview
 
@@ -440,8 +440,15 @@ session's value.
 None blocking. Two carried from the spec: the monorepo layout, and moving sessions to
 Postgres if the third managed service becomes unwelcome.
 
-## Note on file layout
+## Deviations from this plan, as built
 
-This skill's default is the plan in `tasks/plan.md` and the checklist in `tasks/todo.md`,
-which is what `/build` expects. Both live here because that is what was asked for. Say the
-word and the task list splits out.
+- **Task 10 was split** into 10a (create and read) and 10b (rename and delete).
+- **`/v1/hotels` was removed in Task 11, not Task 10.** The rooms suite created its hotels
+  through it, and Task 11 rewrote that suite anyway.
+- **`src/utils/password.ts` was added**, as this plan anticipated; the spec's file list omits it.
+- **Register returns the csrf token**, which Task 9 required only of login and `me`. Without it
+  the first mutating request after signup always fails.
+- **The admin room routes share the rooms service** rather than duplicating it. Those queries
+  are already scoped by hotel; only the source of the id differs.
+- **The rate limit and error suites** now register their own anonymous probe routes instead of
+  borrowing `/v1/rooms`, which stopped being anonymous in Task 11.

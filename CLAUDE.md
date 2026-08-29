@@ -12,12 +12,15 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `src/db/client.ts` — `createDbClient()` factory.
 - `src/db/index.ts` — `dbPlugin`, decorates `fastify.db`/`request.db`.
 - `src/db/migrate.ts`, `src/db/migrations/` — one-shot migration runner and generated SQL.
+- `src/db/seed.ts` — `yarn db:seed`, the only writer of the `admin` role.
 - `src/routes/` — route modules + barrel. `routes/health/` is mounted outside `/v1`.
-- `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`; barrelled at `@api/utils`.
-- `src/test/` — `helpers.ts` (`startTestApp`, `resetState`), `types.ts` (response shapes).
-- `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db` and `redis`.
+- `src/routes/auth/`, `routes/hotel/`, `routes/rooms/` — the tenant surface. `routes/admin/` is the operator's.
+- `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`, `auth`, `session`, `password`; barrelled at `@api/utils`.
+- `src/test/` — `helpers.ts` (`startTestApp`, `resetState`, `registerUser`, `loginAs`, `loginAsAdmin`), `types.ts` (response shapes).
+- `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db`, `redis`, `user` and `hotelId`.
 - `docs/specs/` — one spec per phase of work. A new spec MUST be `NNNN-name.md`, numbered in order.
-- `tasks/plan.md` — the active plan. Tooling expects that exact path, so it MUST NOT be renamed. On completion it MUST move to `docs/plans/NNNN-name.md`, numbered to match its spec.
+- `tasks/plan.md` — the active plan, when there is one. Tooling expects that exact path, so it MUST NOT be renamed. On completion it MUST move to `docs/plans/NNNN-name.md`, numbered to match its spec.
+- `docs/plans/` — completed plans, numbered to match their spec.
 
 ## Commands
 
@@ -50,6 +53,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - Follow `src/routes/rooms/` as the template: `rooms.schema.ts` (Zod, passed straight to each route's `schema` option — params and body are typed automatically, no manual generics), `rooms.service.ts` (Drizzle queries), `rooms.routes.ts` (HTTP wiring only), `index.ts` re-exporting the routes.
 - A flat file is fine for something with no schema or DB logic.
 - Re-export from `routes/index.ts` and register in `src/app.ts` with its own prefix.
+- Every `/v1` route except `auth/register` and `auth/login` MUST carry `authenticate`. A route reachable without it is anonymous, and nothing else will catch that.
 - Services take the db instance as a parameter — never import a module-level one.
 
 ## When returning an error
@@ -88,11 +92,36 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 
 - Route tests use `app.inject()`. The suite MUST NOT bind a port.
 - `startTestApp()` from `src/test/helpers.ts` creates the test database if absent, migrates it, and returns a fresh app. Close it in `after()`.
-- `resetState(app)` in `beforeEach` clears tables **and** the Redis rate-limit keys. The limiter's state outlives an app instance and is shared by every suite — without clearing it one file spends another's allowance and failures depend on file order.
+- `resetState(app)` in `beforeEach` clears tables **and** the Redis `ratelimit:*` and `session:*` keys. A surviving session would let one file authenticate as another file's user. The limiter's state outlives an app instance and is shared by every suite — without clearing it one file spends another's allowance and failures depend on file order.
 - The suite is serialised (`--test-concurrency=1`) because suites migrate the same database in `before()`.
 - Assert against typed shapes from `src/test/types.ts` via `response.json<T>()` — `json()` defaults to `any`, so an untyped read of a dropped field silently compares `undefined`.
 - `tsconfig.build.json` excludes tests from `dist`. `tsconfig.json` stays inclusive, so `yarn typecheck` and the editor still check them.
 - Check a new suite still passes when run alone (`--test-name-pattern`).
+
+## When touching authentication
+
+- Sessions, not JWT. The consumer is a first-party browser app, and a token readable by script is stolen by any XSS in it or in a dependency. An `httpOnly` cookie is not readable at all, and a session is revocable: logout and a password change end access at once.
+- The cookie carries no `Domain` attribute, so it stays host-only and is never sent to a sibling subdomain.
+- **The app and the API MUST be served from subdomains of one registrable domain** (`app.example.com`, `api.example.com`). Unrelated domains make the cookie cross-site, which needs `SameSite=None` — blocked by default in Safari. Authentication would then fail for some users and not others. Hosting platforms are irrelevant; the domain is not.
+- Role and hotel are read from the database on every request, never carried in the cookie, so a change takes effect at once.
+- The rate limiter's `skipOnError` MUST NOT extend to authentication. A Redis outage serves traffic unlimited but MUST fail a login closed.
+- Login answers one message for a wrong password and an unknown address, and spends `verifyDummy()` on the unknown branch so it is not the faster answer.
+- There is no HTTP path to the `admin` role. The column default and `yarn db:seed` are the only two writers.
+
+## When scoping a route to a hotel
+
+- `request.hotelId` is a getter over `request.user` with no setter. Scope comes from identity alone.
+- A tenant route MUST NOT read a hotel id from the body, the query, or the path. The body and query schemas are `.strict()`, so one supplied is a 400 rather than a parameter quietly ignored.
+- Scope MUST be a `WHERE` clause on every statement, including the pagination count, never a check applied after a row is fetched. A missed check reads another hotel's data; a missing clause returns nothing.
+- Another hotel's row answers **404, not 403**. Its existence is not disclosed.
+- `/v1/admin/*` is the only unscoped surface. Its guards are hooks on the plugin, not options per route, so a route added later inherits them.
+- `requireHotel` MUST run before `request.hotelId` is read. Reading it without one throws — a wiring mistake, not a client error.
+
+## When adding a mutating route
+
+- `POST`, `PATCH` and `DELETE` MUST carry `requireCsrf` after `authenticate`. It reads the session that hook loads.
+- The token is a synchroniser bound to the session, returned by register, login and `/v1/auth/me`, and echoed in `X-CSRF-Token`.
+- `register` and `login` are exempt. There is no session to protect yet.
 
 ## When adding or reading configuration
 
