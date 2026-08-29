@@ -76,6 +76,35 @@ const resetRedis = async () => {
   }
 };
 
+// Registers an account and hands back the session cookie, so a suite testing
+// something else does not repeat the same eight lines. Returns the raw Cookie
+// header value, ready to pass straight to inject().
+export const registerUser = async (
+  app: AppInstance,
+  email = 'owner@example.com',
+  password = 'a good password',
+): Promise<{ user: { id: string; email: string }; cookie: string }> => {
+  const response = await app.inject({
+    method: 'POST',
+    url: '/v1/auth/register',
+    headers: { 'content-type': 'application/json' },
+    payload: { email, password },
+  });
+
+  if (response.statusCode !== 201) {
+    throw new Error(`registerUser failed: ${response.statusCode} ${response.payload}`);
+  }
+
+  const raw = response.headers['set-cookie'];
+  const header = Array.isArray(raw) ? raw[0] : raw;
+
+  return {
+    user: response.json<{ id: string; email: string }>(),
+    // Only the name=value pair; the attributes are for the browser.
+    cookie: String(header).split(';', 1)[0] ?? '',
+  };
+};
+
 // Between tests, so a failing test leaves its rows but cannot leak them.
 export const resetState = async (app: AppInstance) => {
   await app.db.delete(rooms);

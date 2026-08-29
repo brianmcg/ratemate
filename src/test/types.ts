@@ -26,6 +26,16 @@ export type HotelListResponse = {
   total: number;
 };
 
+export type UserResponse = {
+  id: string;
+  email: string;
+  role: string;
+  // eslint-disable-next-line @typescript-eslint/no-restricted-types -- the column is nullable and the wire carries JSON null
+  hotelId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type ErrorResponse = {
   statusCode: number;
   error: string;
