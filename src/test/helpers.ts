@@ -7,6 +7,7 @@ import { createDbClient } from '@api/db/client.js';
 import { seedAdmin } from '@api/db/seed.js';
 import { hotels, rooms, users } from '@api/db/schema/index.js';
 import { env, logger } from '@api/utils/index.js';
+import type { HotelResponse } from '@api/test/types.js';
 
 // Resolved from this file, so source and build both work.
 const migrationsFolder = path.join(import.meta.dirname, '..', 'db', 'migrations');
@@ -153,6 +154,47 @@ export const loginAsAdmin = async (
     csrfToken: response.json<{ csrfToken: string }>().csrfToken,
   };
 };
+
+// What a mutating request needs. Named so suites stop restating it inline.
+export type TestAuth = { cookie: string; csrfToken: string };
+
+// The raw response, for the suites that assert a rejection. This is the ONLY
+// place the hotel-creation URL appears, so a change to it is one edit.
+export const postHotel = async (
+  app: AppInstance,
+  auth: TestAuth,
+  payload?: Record<string, unknown>,
+) =>
+  app.inject({
+    method: 'POST',
+    url: '/v1/hotel',
+    headers: {
+      cookie: auth.cookie,
+      'x-csrf-token': auth.csrfToken,
+      'content-type': 'application/json',
+    },
+    payload: payload ?? { name: 'Seaview' },
+  });
+
+// The happy path, for suites that need a hotel rather than a response.
+export const createHotel = async (
+  app: AppInstance,
+  auth: TestAuth,
+  name = 'Seaview',
+): Promise<HotelResponse> => {
+  const response = await postHotel(app, auth, { name });
+
+  if (response.statusCode !== 201) {
+    throw new Error(`createHotel failed: ${response.statusCode} ${response.payload}`);
+  }
+
+  return response.json<HotelResponse>();
+};
+
+// Reads the caller's own hotel. For suites that need to verify a hotel from the
+// owner's side without restating the URL of a route they are not testing.
+export const readOwnHotel = async (app: AppInstance, auth: TestAuth) =>
+  app.inject({ url: '/v1/hotel', headers: { cookie: auth.cookie } });
 
 // Between tests, so a failing test leaves its rows but cannot leak them.
 export const resetState = async (app: AppInstance) => {

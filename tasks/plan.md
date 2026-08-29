@@ -57,7 +57,10 @@ helper. Centralise it so the URL change in Task 3 is one edit.
 **Verification:**
 
 - [ ] `yarn test` green, 163 tests, no count change.
-- [ ] `grep -rn "url: '/v1/hotel'" src --include='*.test.ts'` matches only the helper.
+- [ ] `/v1/hotel` appears only in `src/test/helpers.ts` and in `hotel.test.ts`, the suite that
+      tests that route. **Corrected during T1:** the original wording said "only the helper",
+      which was wrong. A suite testing a route SHOULD state its URL explicitly, or it tests the
+      helper instead. Only incidental uses in other suites belong behind a helper.
 
 **Dependencies:** None.
 

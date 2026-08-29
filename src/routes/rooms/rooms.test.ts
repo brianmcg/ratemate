@@ -2,15 +2,14 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
-import { loginAs, resetState, startTestApp } from '@api/test/helpers.js';
-import type {
-  ErrorResponse,
-  HotelResponse,
-  RoomListResponse,
-  RoomResponse,
-} from '@api/test/types.js';
-
-type Auth = { cookie: string; csrfToken: string };
+import {
+  createHotel,
+  loginAs,
+  resetState,
+  startTestApp,
+  type TestAuth,
+} from '@api/test/helpers.js';
+import type { ErrorResponse, RoomListResponse, RoomResponse } from '@api/test/types.js';
 
 describe('rooms routes', () => {
   let app: AppInstance;
@@ -30,22 +29,12 @@ describe('rooms routes', () => {
   // An account with a hotel. Rooms are reachable only through one.
   const owner = async (email = 'owner@example.com', name = 'Seaview') => {
     const auth = await loginAs(app, email);
-    const response = await app.inject({
-      method: 'POST',
-      url: '/v1/hotel',
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
-      payload: { name },
-    });
-    assert.equal(response.statusCode, 201);
+    const hotel = await createHotel(app, auth, name);
 
-    return { ...auth, hotelId: response.json<HotelResponse>().id };
+    return { ...auth, hotelId: hotel.id };
   };
 
-  const post = async (auth: Auth, payload: Record<string, unknown>) =>
+  const post = async (auth: TestAuth, payload: Record<string, unknown>) =>
     app.inject({
       method: 'POST',
       url: '/v1/rooms',
@@ -57,7 +46,7 @@ describe('rooms routes', () => {
       payload,
     });
 
-  const addRoom = async (auth: Auth, number: number, beds = 2) => {
+  const addRoom = async (auth: TestAuth, number: number, beds = 2) => {
     const response = await post(auth, { number, beds });
     assert.equal(response.statusCode, 201, response.payload);
     return response.json<RoomResponse>();

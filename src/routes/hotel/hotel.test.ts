@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { hotels, rooms } from '@api/db/schema/index.js';
-import { loginAs, resetState, startTestApp } from '@api/test/helpers.js';
+import { loginAs, postHotel, resetState, startTestApp, type TestAuth } from '@api/test/helpers.js';
 import type { HotelResponse, SessionResponse } from '@api/test/types.js';
 
 describe('own hotel routes', () => {
@@ -21,20 +21,9 @@ describe('own hotel routes', () => {
     await app.close();
   });
 
-  const createHotel = async (
-    auth: { cookie: string; csrfToken: string },
-    payload?: Record<string, unknown>,
-  ) =>
-    app.inject({
-      method: 'POST',
-      url: '/v1/hotel',
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
-      payload: payload ?? { name: 'Seaview' },
-    });
+  // The raw response, because this suite asserts rejections as well as successes.
+  const createHotel = async (auth: TestAuth, payload?: Record<string, unknown>) =>
+    postHotel(app, auth, payload);
 
   test('creates the hotel and returns 201', async () => {
     const auth = await loginAs(app);
@@ -202,7 +191,7 @@ describe('own hotel routes', () => {
     assert.equal(response.headers['x-content-type-options'], 'nosniff');
   });
 
-  const rename = async (auth: { cookie: string; csrfToken: string }, name: unknown) =>
+  const rename = async (auth: TestAuth, name: unknown) =>
     app.inject({
       method: 'PATCH',
       url: '/v1/hotel',
@@ -214,7 +203,7 @@ describe('own hotel routes', () => {
       payload: { name },
     });
 
-  const remove = async (auth: { cookie: string; csrfToken: string }) =>
+  const remove = async (auth: TestAuth) =>
     app.inject({
       method: 'DELETE',
       url: '/v1/hotel',
@@ -222,7 +211,7 @@ describe('own hotel routes', () => {
     });
 
   // Rooms are scoped to the caller's own hotel, so there is no hotel id to pass.
-  const addRoom = async (auth: { cookie: string; csrfToken: string }, number: number) => {
+  const addRoom = async (auth: TestAuth, number: number) => {
     const response = await app.inject({
       method: 'POST',
       url: '/v1/rooms',

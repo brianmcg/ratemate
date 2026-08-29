@@ -3,7 +3,15 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { rooms, users } from '@api/db/schema/index.js';
-import { loginAs, loginAsAdmin, resetState, startTestApp } from '@api/test/helpers.js';
+import {
+  createHotel,
+  loginAs,
+  loginAsAdmin,
+  readOwnHotel,
+  resetState,
+  startTestApp,
+  type TestAuth,
+} from '@api/test/helpers.js';
 import type {
   AdminUserListResponse,
   ErrorResponse,
@@ -12,8 +20,6 @@ import type {
   RoomListResponse,
   RoomResponse,
 } from '@api/test/types.js';
-
-type Auth = { cookie: string; csrfToken: string };
 
 describe('admin routes', () => {
   let app: AppInstance;
@@ -33,17 +39,7 @@ describe('admin routes', () => {
   // An ordinary account that owns a hotel with one room.
   const tenant = async (email: string, name: string) => {
     const auth = await loginAs(app, email);
-    const created = await app.inject({
-      method: 'POST',
-      url: '/v1/hotel',
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
-      payload: { name },
-    });
-    assert.equal(created.statusCode, 201);
+    const hotel = await createHotel(app, auth, name);
 
     const room = await app.inject({
       method: 'POST',
@@ -57,10 +53,10 @@ describe('admin routes', () => {
     });
     assert.equal(room.statusCode, 201);
 
-    return { ...auth, hotelId: created.json<HotelResponse>().id };
+    return { ...auth, hotelId: hotel.id };
   };
 
-  const asAdmin = (auth: Auth, extra: Record<string, string> = {}) => ({
+  const asAdmin = (auth: TestAuth, extra: Record<string, string> = {}) => ({
     cookie: auth.cookie,
     'x-csrf-token': auth.csrfToken,
     ...extra,
@@ -93,16 +89,7 @@ describe('admin routes', () => {
   test('a tenant name reaches the operator listing unaltered', async () => {
     const hostile = '<img src=x onerror=alert(document.cookie)>';
     const auth = await loginAs(app, 'first@example.com');
-    await app.inject({
-      method: 'POST',
-      url: '/v1/hotel',
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
-      payload: { name: hostile },
-    });
+    await createHotel(app, auth, hostile);
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({
@@ -154,7 +141,7 @@ describe('admin routes', () => {
       payload: { name: 'Renamed by the operator' },
     });
 
-    const asOwner = await app.inject({ url: '/v1/hotel', headers: { cookie: owner.cookie } });
+    const asOwner = await readOwnHotel(app, owner);
 
     assert.equal(response.statusCode, 200);
     assert.equal(asOwner.json<HotelResponse>().name, 'Renamed by the operator');
