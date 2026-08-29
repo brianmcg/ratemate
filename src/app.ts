@@ -27,7 +27,11 @@ const API_VERSION = 'v1';
 // Delete this and use the package's own types once it narrows them.
 type ExternalSchemas = Parameters<BuildCompilerFromPool>[0];
 type CompilerOptions = { customOptions?: Record<string, unknown> };
-type RouteValidator = (route: { httpPart?: string }) => unknown;
+// The four parts Fastify passes, spelled out rather than `string`. This is the
+// one dispatch in the app that fails open: a misspelt `'Body'` would compile,
+// and every body would silently start coercing again.
+type HttpPart = 'body' | 'headers' | 'params' | 'querystring';
+type RouteValidator = (route: { httpPart?: HttpPart }) => unknown;
 type AjvFactory = () => (schemas: ExternalSchemas, options: CompilerOptions) => RouteValidator;
 
 const createCompiler = createAjvCompiler as unknown as AjvFactory;
