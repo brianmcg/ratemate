@@ -138,6 +138,44 @@ This shrinks the surface described in `CLAUDE.md` under "What the frontend inher
 that a frontend MUST NOT render an error message as HTML still stands -- defence in depth --
 but the message is no longer a carrier.
 
+### Serialization is more permissive than validation was, on purpose
+
+`fast-json-stringify` writes a response by following the schema, not by checking the value
+against it. Where the zod serializer parsed and threw, this coerces:
+
+| A handler returns                             | zod serializer | fast-json-stringify    |
+| --------------------------------------------- | -------------- | ---------------------- |
+| `null` in a non-nullable field                | 500            | 200, the field as `""` |
+| `"101"` where an integer is declared          | 500            | 200, written as `101`  |
+| a `Date` where a date-time string is declared | 500            | 200, written as ISO    |
+| an unexpected extra field                     | stripped       | stripped               |
+| an object where an integer is declared        | 500            | 500                    |
+
+This is the trade that buys the throughput measured above, and it is not a defect to fix. It
+does mean a response-shape bug that used to surface as a loud 500 can now surface as quietly
+wrong data. Two things bound it:
+
+- **An unexpected field is still dropped**, so a column added to a table cannot leak by being
+  forgotten. `passwordHash` was checked explicitly.
+- **A value that genuinely cannot be written still fails**, and `errorHandler` replaces it with
+  `ERR_INTERNAL` and generic status text, disclosing nothing. Checked against the real app, not
+  a spike.
+
+The mappers -- `toHotelResponse`, `toRoomResponse`, `toAccountResponse` -- are what keep the
+shapes right, so each MUST stay beside the schema it satisfies. Nothing else now checks them.
+
+### The error schema is repeated, and SHOULD be shared when the docs are
+
+`errorResponseSchema` is written into 42 route response maps. That predates this ADR -- the zod
+version was inlined identically -- and it costs nothing at runtime, because each is compiled
+once either way.
+
+It matters for generated documentation: 42 inlined copies rather than one
+`components/schemas/Error` referenced by `$ref`. `addSchema()` with an `$id` is the fix, and
+`buildValidator` is already built through the schema controller so that registered schemas
+reach both ajv instances. This SHOULD be done as part of the OpenAPI work, where the benefit is
+visible, rather than as a separate change now.
+
 ### `.trim()` has no standard keyword
 
 One schema uses it: `hotels.name`. `ajv-keywords` offers a `transform` keyword, but it is

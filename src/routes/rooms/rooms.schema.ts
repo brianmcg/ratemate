@@ -1,7 +1,7 @@
 import { type Static, Type } from 'typebox';
 import type { Room } from '@api/db/schema/index.js';
 import { hotelScopeParametersSchema } from '@api/routes/scope.js';
-import { pageResponseSchema, paginationQuerySchema } from '@api/utils/index.js';
+import { pageResponseSchema } from '@api/utils/index.js';
 
 // Adds the room id to the hotel segment these routes are always mounted under.
 // The hotel part is validated here and resolved by the subtree's scope hook,
@@ -35,8 +35,6 @@ export const roomUpdateBodySchema = Type.Partial(roomBodySchema, {
   additionalProperties: false,
 });
 
-export const roomListQuerySchema = paginationQuerySchema;
-
 // The hotel id is reported, not accepted. It is always the caller's own.
 export const roomResponseSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
@@ -50,7 +48,6 @@ export const roomResponseSchema = Type.Object({
 // A bare array cannot say whether more rows exist.
 export const roomListResponseSchema = pageResponseSchema(roomResponseSchema);
 
-export type RoomListQuery = Static<typeof roomListQuerySchema>;
 export type RoomBody = Static<typeof roomBodySchema>;
 export type RoomUpdateBody = Static<typeof roomUpdateBodySchema>;
 

@@ -35,13 +35,19 @@ const buildValidator: BuildCompilerFromPool = (externalSchemas, serverOptions) =
   // coerceTypes is `never`. This project never runs the compiler in JTD mode.
   // Everything else in serverOptions is carried through, so an ajv plugin added
   // in buildApp reaches both instances.
+  //
+  // Accurate for @fastify/ajv-compiler 4.0.6. Re-check both casts in this
+  // function on a major upgrade; neither is needed if the package narrows these
+  // types itself.
   const forBody = factory(externalSchemas, {
     ...serverOptions,
     customOptions: { ...serverOptions?.customOptions, coerceTypes: false },
   } as Parameters<typeof factory>[1]);
 
   // The package types a compiler as (schema) => fn, but Fastify calls it with
-  // the whole route definition. httpPart is only reachable through that.
+  // the whole route definition, which is the only way to reach httpPart. Also
+  // accurate for 4.0.6. An unrecognised part coerces, which is what every part
+  // except the body needs.
   return (...args) => {
     const { httpPart } = args[0] as { httpPart?: string };
 

@@ -470,6 +470,21 @@ which then fails the `email` format anyway. The discriminating case is a numeric
 coerces to a valid string. Each of the four guards was checked by reverting the fix and
 confirming it goes red.
 
+### Response serialization is a second R1 exception, and it stands
+
+The sweep above covered request bodies. Reviewing the branch, the response side was diffed too,
+and `fast-json-stringify` is more permissive than the zod serializer: a `null` in a
+non-nullable field is written as `""`, a stringy number is coerced, and a `Date` where a
+date-time string is declared is written as ISO -- all of which the zod serializer answered 500
+to. An unexpected extra field is still stripped by both, and a value that cannot be written
+still fails as `ERR_INTERNAL` with nothing disclosed.
+
+Unlike the body coercion above, this one is **not fixed**. It is the trade that buys the
+throughput this migration was for, and `docs/decisions/0002` records it as a consequence rather
+than a defect. So R1 -- "behaviour is preserved exactly" -- ended up with two exceptions: one
+corrected, one accepted and written down. A plan that asserts exact preservation SHOULD name
+the parts of the request it actually checked.
+
 ### The 204 could not be omitted
 
 The plan said `DELETE` should declare no response schema for its 204. It must declare

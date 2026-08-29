@@ -2,7 +2,6 @@ import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { Type } from 'typebox';
 import {
   roomBodySchema,
-  roomListQuerySchema,
   roomListResponseSchema,
   roomParametersSchema,
   roomResponseSchema,
@@ -11,7 +10,12 @@ import {
 } from './rooms.schema.js';
 import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service.js';
 import { hotelScopeParametersSchema } from '@api/routes/scope.js';
-import { errorResponseSchema, mapPage, RoomNotFound } from '@api/utils/index.js';
+import {
+  errorResponseSchema,
+  mapPage,
+  paginationQuerySchema,
+  RoomNotFound,
+} from '@api/utils/index.js';
 
 // Mounted once, beneath the hotel subtree. `request.hotelId` is whichever hotel
 // that subtree's scope hook resolved and authorized, so these handlers serve a
@@ -22,7 +26,7 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     {
       schema: {
         params: hotelScopeParametersSchema,
-        querystring: roomListQuerySchema,
+        querystring: paginationQuerySchema,
         response: {
           200: roomListResponseSchema,
           401: errorResponseSchema,
