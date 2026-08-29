@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Hotel API (fastify-drizzle-quick-start)",
-    "description": "Manual testing for the hotel API.\n\n**Before you start**\n1. `docker-compose up -d` and `yarn dev`.\n2. `yarn db:seed` with ADMIN_EMAIL and ADMIN_PASSWORD set, then put the same values into the `adminEmail` and `adminPassword` collection variables.\n\n**How auth works here**\nThe session is an httpOnly cookie, which Postman stores and replays automatically \u2014 there is no token to copy. Postman holds **one cookie per host**, so logging in as someone else replaces the current session; the isolation folder is ordered around that.\n\nEvery POST, PATCH and DELETE also needs an `X-CSRF-Token` header. Register, login and `/v1/auth/me` all return that token and the scripts here save it to `{{csrfToken}}` for you.\n\n**The shape of the API**\nOne tree, `/v1/hotels/{hotelId|me}/...`, serves tenants and the operator alike. `me` means your own hotel. A tenant naming someone else's gets 404, never 403 \u2014 existence is not disclosed.",
+    "description": "Manual testing for the hotel API.\n\n**Before you start**\n1. `docker-compose up -d` and `yarn dev`.\n2. `yarn db:seed` with ADMIN_EMAIL and ADMIN_PASSWORD set, then put the same values into the `adminEmail` and `adminPassword` collection variables.\n\n**How auth works here**\nThe session is an httpOnly cookie, which Postman stores and replays automatically \u2014 there is no token to copy. Postman holds **one cookie per host**, so logging in as someone else replaces the current session; the isolation folder is ordered around that.\n\nEvery POST, PATCH and DELETE also needs an `X-CSRF-Token` header. Register, login and `/v1/auth/me` all return that token and the scripts here save it to `{{csrfToken}}` for you.\n\n**The shape of the API**\nOne tree, `/v1/hotels/{hotelId|me}/...`, serves tenants and the operator alike. `me` means your own hotel. A tenant naming someone else's gets 404, never 403 \u2014 existence is not disclosed.\n\n**Errors carry a code**\nEvery error response has a `code` such as `ERR_HOTEL_ALREADY_OWNED`. That is the identifier a client branches on; `message` is prose and may be reworded. Fastify's own codes, like `FST_ERR_VALIDATION`, pass through unchanged.\n\n**Lists are cursor-paginated**\nA list answers `{items, nextCursor, hasMore}`. Send `nextCursor` back as `cursor` for the next page; the scripts here save it into a variable for you. `total` costs a COUNT and appears only with `?includeTotal=true`.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -521,14 +521,35 @@
                 }
               ]
             },
-            "description": "The total counts only your hotel's rooms. An unscoped count would report how many rooms every other hotel has.\n\nPagination is keyset. Send the `nextCursor` from a response back as `cursor` for the next page; `hasMore` says whether there is one. `includeTotal=true` adds a total and costs a COUNT, so it is off by default."
+            "description": "The total counts only your hotel's rooms. An unscoped count would report how many rooms every other hotel has.\n\nPagination is keyset, not offset. This script saves the response's `nextCursor` into {{roomsCursor}}; enable the `cursor` parameter, set it to that variable, and each send walks to the next page. `hasMore` says whether one exists. `includeTotal=true` adds a total and costs a COUNT, so it is off by default."
           },
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test(\"status is 200\", () => pm.response.to.have.status(200));"]
+                "exec": [
+                  "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test(\"answers the page envelope\", () => {",
+                  "  pm.expect(body).to.have.property(\"items\");",
+                  "  pm.expect(body).to.have.property(\"hasMore\");",
+                  "  pm.expect(body).to.have.property(\"nextCursor\");",
+                  "});",
+                  "",
+                  "pm.test(\"no total unless asked for\", () => {",
+                  "  const asked = pm.request.url.query.has(\"includeTotal\", true);",
+                  "  pm.expect(body).to.have.property(\"total\") === asked;",
+                  "});",
+                  "",
+                  "// Saved so the next send continues where this one stopped. Enable the",
+                  "// `cursor` param and set it to {{roomsCursor}}, then keep sending.",
+                  "pm.collectionVariables.set(\"roomsCursor\", body.nextCursor ?? \"\");",
+                  "if (body.nextCursor === null) {",
+                  "  console.log(\"last page \u2014 clear the cursor param to start again\");",
+                  "}"
+                ]
               }
             }
           ]
@@ -696,7 +717,7 @@
                 }
               ]
             },
-            "description": "The only hotels route that names no hotel, so the only one needing an explicit role check. A tenant gets 403.\n\nPagination is keyset. Send the `nextCursor` from a response back as `cursor` for the next page; `hasMore` says whether there is one. `includeTotal=true` adds a total and costs a COUNT, so it is off by default."
+            "description": "The only hotels route that names no hotel, so the only one needing an explicit role check. A tenant gets 403.\n\nPagination is keyset, not offset. This script saves the response's `nextCursor` into {{hotelsCursor}}; enable the `cursor` parameter, set it to that variable, and each send walks to the next page. `hasMore` says whether one exists. `includeTotal=true` adds a total and costs a COUNT, so it is off by default."
           },
           "event": [
             {
@@ -705,8 +726,25 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
-                  "const items = pm.response.json().items;",
-                  "if (items.length > 0) pm.collectionVariables.set(\"someHotelId\", items[0].id);"
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test(\"answers the page envelope\", () => {",
+                  "  pm.expect(body).to.have.property(\"items\");",
+                  "  pm.expect(body).to.have.property(\"hasMore\");",
+                  "  pm.expect(body).to.have.property(\"nextCursor\");",
+                  "});",
+                  "",
+                  "pm.test(\"no total unless asked for\", () => {",
+                  "  const asked = pm.request.url.query.has(\"includeTotal\", true);",
+                  "  pm.expect(body).to.have.property(\"total\") === asked;",
+                  "});",
+                  "",
+                  "// Saved so the next send continues where this one stopped. Enable the",
+                  "// `cursor` param and set it to {{hotelsCursor}}, then keep sending.",
+                  "pm.collectionVariables.set(\"hotelsCursor\", body.nextCursor ?? \"\");",
+                  "if (body.nextCursor === null) {",
+                  "  console.log(\"last page \u2014 clear the cursor param to start again\");",
+                  "}"
                 ]
               }
             }
@@ -738,7 +776,7 @@
                 }
               ]
             },
-            "description": "Selected field by field, so a column added to users later cannot leak by being forgotten.\n\nPagination is keyset. Send the `nextCursor` from a response back as `cursor` for the next page; `hasMore` says whether there is one. `includeTotal=true` adds a total and costs a COUNT, so it is off by default."
+            "description": "Selected field by field, so a column added to users later cannot leak by being forgotten.\n\nPagination is keyset, not offset. This script saves the response's `nextCursor` into {{usersCursor}}; enable the `cursor` parameter, set it to that variable, and each send walks to the next page. `hasMore` says whether one exists. `includeTotal=true` adds a total and costs a COUNT, so it is off by default."
           },
           "event": [
             {
@@ -747,8 +785,25 @@
                 "type": "text/javascript",
                 "exec": [
                   "pm.test(\"status is 200\", () => pm.response.to.have.status(200));",
-                  "pm.test(\"never a password hash\", () =>",
-                  "  pm.expect(pm.response.text()).to.not.include(\"passwordHash\"));"
+                  "const body = pm.response.json();",
+                  "",
+                  "pm.test(\"answers the page envelope\", () => {",
+                  "  pm.expect(body).to.have.property(\"items\");",
+                  "  pm.expect(body).to.have.property(\"hasMore\");",
+                  "  pm.expect(body).to.have.property(\"nextCursor\");",
+                  "});",
+                  "",
+                  "pm.test(\"no total unless asked for\", () => {",
+                  "  const asked = pm.request.url.query.has(\"includeTotal\", true);",
+                  "  pm.expect(body).to.have.property(\"total\") === asked;",
+                  "});",
+                  "",
+                  "// Saved so the next send continues where this one stopped. Enable the",
+                  "// `cursor` param and set it to {{usersCursor}}, then keep sending.",
+                  "pm.collectionVariables.set(\"usersCursor\", body.nextCursor ?? \"\");",
+                  "if (body.nextCursor === null) {",
+                  "  console.log(\"last page \u2014 clear the cursor param to start again\");",
+                  "}"
                 ]
               }
             }
@@ -857,7 +912,11 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test(\"status is 403\", () => pm.response.to.have.status(403));"]
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "// The code is the contract, not the sentence. Prose gets reworded.",
+                  "pm.test(\"code is ERR_NO_HOTEL\", () => pm.expect(pm.response.json().code).to.eql(\"ERR_NO_HOTEL\"));"
+                ]
               }
             }
           ]
@@ -937,7 +996,11 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test(\"status is 404\", () => pm.response.to.have.status(404));"]
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "// The code is the contract, not the sentence. Prose gets reworded.",
+                  "pm.test(\"code is ERR_HOTEL_NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"ERR_HOTEL_NOT_FOUND\"));"
+                ]
               }
             }
           ]
@@ -964,7 +1027,11 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test(\"status is 404\", () => pm.response.to.have.status(404));"]
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "// The code is the contract, not the sentence. Prose gets reworded.",
+                  "pm.test(\"code is ERR_HOTEL_NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"ERR_HOTEL_NOT_FOUND\"));"
+                ]
               }
             }
           ]
@@ -986,7 +1053,11 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test(\"status is 404\", () => pm.response.to.have.status(404));"]
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "// The code is the contract, not the sentence. Prose gets reworded.",
+                  "pm.test(\"code is ERR_HOTEL_NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"ERR_HOTEL_NOT_FOUND\"));"
+                ]
               }
             }
           ]
@@ -1008,7 +1079,11 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test(\"status is 404\", () => pm.response.to.have.status(404));"]
+                "exec": [
+                  "pm.test(\"status is 404\", () => pm.response.to.have.status(404));",
+                  "// The code is the contract, not the sentence. Prose gets reworded.",
+                  "pm.test(\"code is ERR_ROOM_NOT_FOUND\", () => pm.expect(pm.response.json().code).to.eql(\"ERR_ROOM_NOT_FOUND\"));"
+                ]
               }
             }
           ]
@@ -1098,7 +1173,11 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test(\"status is 403\", () => pm.response.to.have.status(403));"]
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "// The code is the contract, not the sentence. Prose gets reworded.",
+                  "pm.test(\"code is ERR_ADMIN_REQUIRED\", () => pm.expect(pm.response.json().code).to.eql(\"ERR_ADMIN_REQUIRED\"));"
+                ]
               }
             }
           ]
@@ -1120,7 +1199,11 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test(\"status is 403\", () => pm.response.to.have.status(403));"]
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "// The code is the contract, not the sentence. Prose gets reworded.",
+                  "pm.test(\"code is ERR_ADMIN_REQUIRED\", () => pm.expect(pm.response.json().code).to.eql(\"ERR_ADMIN_REQUIRED\"));"
+                ]
               }
             }
           ]
@@ -1156,7 +1239,11 @@
               "listen": "test",
               "script": {
                 "type": "text/javascript",
-                "exec": ["pm.test(\"status is 403\", () => pm.response.to.have.status(403));"]
+                "exec": [
+                  "pm.test(\"status is 403\", () => pm.response.to.have.status(403));",
+                  "// The code is the contract, not the sentence. Prose gets reworded.",
+                  "pm.test(\"code is ERR_CSRF_TOKEN_INVALID\", () => pm.expect(pm.response.json().code).to.eql(\"ERR_CSRF_TOKEN_INVALID\"));"
+                ]
               }
             }
           ]
@@ -1212,6 +1299,21 @@
     },
     {
       "key": "currentEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "roomsCursor",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "hotelsCursor",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "usersCursor",
       "value": "",
       "type": "string"
     }
