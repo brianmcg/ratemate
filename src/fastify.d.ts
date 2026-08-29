@@ -1,4 +1,5 @@
 import type { Database } from './db/index.js';
+import type { Hotel } from './db/schema/index.js';
 import type { AuthenticatedUser, RedisClient, RequestSession } from './utils/index.js';
 
 declare module 'fastify' {
@@ -18,7 +19,12 @@ declare module 'fastify' {
     user: AuthenticatedUser;
     // Set alongside `user`. Carries the csrf token and the id logout destroys.
     session: RequestSession;
-    // Derived from `user`, never from client input.
+    // Derived from `user` or from an authorized path segment, never from an
+    // unchecked one. Set by the hotel subtree's scope hook.
     hotelId: string;
+    // The row that hook already read, where it read one. Present only when
+    // scope came from a path segment; a caller's own hotel is not fetched to
+    // resolve it.
+    resolvedHotel?: Hotel;
   }
 }

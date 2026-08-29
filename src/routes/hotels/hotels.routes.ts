@@ -47,7 +47,9 @@ export const hotelScopedRoutes: FastifyPluginAsyncZod = async (fastify) => {
       },
     },
     async (request) => {
-      const hotel = await findHotelById(request.db, request.hotelId);
+      // The scope hook read this row when scope came from the path. Fetching it
+      // again would be the same query twice in one request.
+      const hotel = request.resolvedHotel ?? (await findHotelById(request.db, request.hotelId));
 
       if (!hotel) {
         throw httpError(404, 'Hotel not found');

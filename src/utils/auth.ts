@@ -1,8 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { eq } from 'drizzle-orm';
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import fp from 'fastify-plugin';
+import type { FastifyReply, FastifyRequest } from 'fastify';
 import { httpError } from './errors.js';
 import { env } from './env.js';
 import { readSession } from './session.js';
@@ -134,11 +133,3 @@ export const requireAdmin = async (request: FastifyRequest): Promise<void> => {
     throw httpError(403, 'Administrator access required');
   }
 };
-
-// `user` and `hotelId` are both assigned by hooks: Fastify 5 does not allow
-// decorating a request with a reference-type default, and `hotelId` is resolved
-// per request by routes/scope.ts rather than derived here.
-export const authPlugin = fp(async (_fastify: FastifyInstance) => {
-  // Nothing to decorate. Kept as the seam where request-level auth state would
-  // be registered if it ever needs a default.
-});

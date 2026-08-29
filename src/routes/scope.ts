@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Database } from '@api/db/index.js';
-import { hotels } from '@api/db/schema/index.js';
+import { type Hotel, hotels } from '@api/db/schema/index.js';
 import { httpError } from '@api/utils/index.js';
 
 // `me` means the caller's own, which the server already knows. Asking a client
@@ -11,10 +11,10 @@ export const hotelScopeParametersSchema = z.object({
   hotelId: z.union([z.literal('me'), z.uuid()]),
 });
 
-const hotelExists = async (database: Database, id: string): Promise<boolean> => {
-  const [hotel] = await database.select({ id: hotels.id }).from(hotels).where(eq(hotels.id, id));
+const findHotel = async (database: Database, id: string): Promise<Hotel | undefined> => {
+  const [hotel] = await database.select().from(hotels).where(eq(hotels.id, id));
 
-  return hotel !== undefined;
+  return hotel;
 };
 
 // The single place that decides which hotel a request may touch.
@@ -39,11 +39,17 @@ export const resolveHotelScope = async (request: FastifyRequest): Promise<string
   }
 
   if (request.user.role === 'admin') {
-    // Checked here so an unknown hotel answers 404 rather than scoping to
-    // nothing, which would read as "no rooms" instead of "no hotel".
-    if (!(await hotelExists(request.db, hotelId))) {
+    // Fetched, not merely counted, so an unknown hotel answers 404 rather than
+    // scoping to nothing -- which would read as "no rooms" instead of "no
+    // hotel". The row is handed on rather than discarded, so a handler that
+    // needs it does not read the same row twice.
+    const hotel = await findHotel(request.db, hotelId);
+
+    if (!hotel) {
       throw httpError(404, 'Hotel not found');
     }
+
+    request.resolvedHotel = hotel;
 
     return hotelId;
   }

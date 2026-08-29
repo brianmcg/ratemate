@@ -7,7 +7,6 @@ import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod
 import { dbPlugin } from '@api/db/index.js';
 import { authRoutes, healthRoutes, hotelRoutes, userRoutes } from '@api/routes/index.js';
 import {
-  authPlugin,
   env,
   errorHandler,
   logger,
@@ -44,10 +43,6 @@ export const buildApp = async () => {
   await server.register(redisPlugin);
   // MUST follow redisPlugin, whose client it counts in.
   await server.register(rateLimitPlugin);
-
-  // Decorates request.user and request.hotelId. No route is attached to the
-  // preHandlers yet.
-  await server.register(authPlugin);
 
   // Signs the session cookie. MUST precede any route that authenticates.
   await server.register(cookie, {
