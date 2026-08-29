@@ -341,6 +341,18 @@ describe('own hotel routes', () => {
     assert.equal(stored?.name, 'The Grand', 'the database MUST hold the trimmed name');
   });
 
+  // Regression: with ajv coercing the body, this stored a hotel named "42".
+  // Coercion belongs to the query string, not to JSON that already has types.
+  test('a name that is not a string is refused, not coerced', async () => {
+    const auth = await loginAs(app);
+
+    const response = await createHotel(auth, { name: 42 });
+    const stored = await app.db.select().from(hotels);
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(stored.length, 0, 'nothing MUST be stored');
+  });
+
   test('a rename touches only the caller own hotel', async () => {
     const first = await loginAs(app, 'first@example.com');
     const second = await loginAs(app, 'second@example.com');

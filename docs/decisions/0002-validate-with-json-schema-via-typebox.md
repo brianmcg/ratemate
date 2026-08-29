@@ -102,6 +102,28 @@ Every strictness guarantee in this codebase depends on the rejection, so
 `ajv: { customOptions: { removeAdditional: false } }` is not optional. A 400 that becomes a
 silent ignore is the failure this note exists to prevent.
 
+### Coercion is per request part, and MUST stay that way
+
+Fastify's `ajv` defaults include `coerceTypes: 'array'`, and one validator configuration serves
+every part of a request. That is right for a query string, a path segment and a header, which
+carry only text: without it no schema would accept `?limit=50`. It is wrong for a JSON body,
+which already has real types. Applied there it rewrites what the caller sent rather than
+refusing it -- `{"name": 42}` becomes the hotel name `"42"`, and `{"number": true}` becomes room
+number 1.
+
+So `buildApp()` supplies `schemaController.compilersFactory.buildValidator`, which builds two
+`ajv` instances and picks by `httpPart`: coercion on for everything except `body`.
+
+The schema-controller form is used rather than `setValidatorCompiler` because it receives the
+schemas registered with `addSchema`. None exist today; a `$ref` added later would otherwise
+fail to resolve, silently.
+
+This was missed for the whole of spec 0004 and found only by reading Fastify's own guidance to
+"evaluate its behavior and verify if it meets the project requirements". A differential sweep
+of 34 hostile bodies against the old validator and the new one found 11 divergences, all
+coercion; the split reduces that to the one deliberate difference. `tests/utils/errors.test.ts`
+guards the configuration, and `hotels`, `rooms` and `auth` each guard it at a real route.
+
 ### Validation errors no longer echo the caller's key
 
 Zod names the offending key in the message, so an error was attacker-influenced text. `ajv`

@@ -1,6 +1,7 @@
 // Statically imported, unlike helmet and cors: this one's type augmentation
 // (request.cookies, unsignCookie, reply.setCookie) only reaches the program
 // through a real import.
+import createAjvCompiler, { type BuildCompilerFromPool } from '@fastify/ajv-compiler';
 import cookie from '@fastify/cookie';
 import fastify from 'fastify';
 import { dbPlugin } from '@api/db/index.js';
@@ -16,12 +17,38 @@ import {
 
 const API_VERSION = 'v1';
 
-// This builder MUST NOT listen, install signal handlers, or run anything on
-// import; src/index.ts owns that. Tests depend on it to build and close an
-// instance without binding a port.
+// Two ajv instances, chosen by which part of the request is being validated.
 //
-// Registrations MUST be awaited, so a plugin that fails to load rejects at the
-// line that registered it rather than out of listen().
+// A query string, a path segment and a header carry only text, so `50` has to
+// be coerced to a number for any schema to accept it. A JSON body already has
+// real types, and coercing one silently rewrites what the caller sent: without
+// this split, `{"name": 42}` stores the hotel name "42", and `{"number": true}`
+// stores room number 1. Both were 400s before this API validated with ajv.
+//
+// Built through the schema controller rather than setValidatorCompiler, because
+// this form receives the schemas registered with addSchema. There are none
+// today; a $ref added later would silently fail to resolve otherwise.
+const buildValidator: BuildCompilerFromPool = (externalSchemas, serverOptions) => {
+  const factory = createAjvCompiler();
+  const coercing = factory(externalSchemas, serverOptions);
+  // Cast because the options are a union with a JTD variant, in which
+  // coerceTypes is `never`. This project never runs the compiler in JTD mode.
+  // Everything else in serverOptions is carried through, so an ajv plugin added
+  // in buildApp reaches both instances.
+  const forBody = factory(externalSchemas, {
+    ...serverOptions,
+    customOptions: { ...serverOptions?.customOptions, coerceTypes: false },
+  } as Parameters<typeof factory>[1]);
+
+  // The package types a compiler as (schema) => fn, but Fastify calls it with
+  // the whole route definition. httpPart is only reachable through that.
+  return (...args) => {
+    const { httpPart } = args[0] as { httpPart?: string };
+
+    return httpPart === 'body' ? forBody(...args) : coercing(...args);
+  };
+};
+
 export const buildApp = async () => {
   const server = fastify({
     bodyLimit: 1_000_000,
@@ -37,6 +64,9 @@ export const buildApp = async () => {
         removeAdditional: false,
       },
     },
+    // Coercion is right for the query string and wrong for a JSON body. See
+    // buildValidator above.
+    schemaController: { compilersFactory: { buildValidator } },
   });
 
   // Set on the root instance, so route plugins inherit both.

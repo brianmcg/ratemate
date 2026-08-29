@@ -35,6 +35,19 @@ describe('error contract', () => {
       },
       async () => ({ ok: true }),
     );
+
+    // A query string can only carry text, so it MUST be coerced. The body probe
+    // above MUST NOT be. Both are served by one instance, through the schema
+    // controller in buildApp.
+    app.get(
+      '/__query',
+      {
+        schema: {
+          querystring: Type.Object({ n: Type.Integer() }, { additionalProperties: false }),
+        },
+      },
+      async (request) => request.query as Record<string, unknown>,
+    );
   });
 
   beforeEach(async () => {
@@ -121,6 +134,39 @@ describe('error contract', () => {
 
     assert.equal(response.statusCode, 400);
     assert.doesNotMatch(response.payload, /<img|onerror/v);
+  });
+
+  // Regression: ajv coerces by default, and Fastify applies one config to every
+  // part of a request. A JSON body already carries real types, so coercing one
+  // rewrites what the caller sent -- `{"name": 42}` became the hotel name "42",
+  // and `{"number": true}` became room number 1. buildValidator turns coercion
+  // off for the body only.
+  test('a json body is not type-coerced', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/__validates',
+      headers: { 'content-type': 'application/json' },
+      payload: { number: '1' },
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json<ErrorResponse>().code, 'FST_ERR_VALIDATION');
+  });
+
+  test('the query string is still coerced, because it can only carry text', async () => {
+    const response = await app.inject({ url: '/__query?n=1' });
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(response.json(), { n: 1 }, 'MUST arrive as a number, not the string "1"');
+  });
+
+  // Parameter pollution. Fastify parses a repeated key into an array, which no
+  // scalar schema accepts, so the ambiguity is refused rather than resolved by
+  // silently taking the first or the last.
+  test('a duplicated query parameter is refused', async () => {
+    const response = await app.inject({ url: '/__query?n=1&n=2' });
+
+    assert.equal(response.statusCode, 400);
   });
 
   test('an unrouted url carries a code too', async () => {

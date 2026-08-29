@@ -2,7 +2,9 @@
 
 **Spec:** `docs/specs/0004-json-schema-validation.md`
 **ADR:** `docs/decisions/0002-validate-with-json-schema-via-typebox.md`
-**Status:** complete. All eight tasks landed on `feat/json-schema-validation`; Checkpoint C passed 2026-08-29.
+**Status:** complete. All eight tasks landed on `feat/json-schema-validation`; Checkpoint C
+passed 2026-08-29. Reopened the same day for a defect the checkpoint missed -- see **Body
+coercion** below -- and closed again once it was fixed and guarded.
 
 ## Overview
 
@@ -428,7 +430,45 @@ None. The three that mattered were settled by measurement before planning:
 
 ## Deviations as built
 
-Eight tasks, in the planned order, with the planned dependency graph. Five differences.
+Eight tasks, in the planned order, with the planned dependency graph. Five differences, and one
+defect that reached Checkpoint C.
+
+### Body coercion -- an R1 violation the whole plan missed
+
+R1 said every route MUST accept and reject exactly what it accepted before. It did not.
+
+`ajv` coerces types, and Fastify applies one validator configuration to every part of a
+request. Coercion is necessary for a query string, which carries only text. Applied to a JSON
+body it silently rewrites what the caller sent:
+
+| Body                     | Before | After the migration       |
+| ------------------------ | ------ | ------------------------- |
+| `{"name": 42}`           | 400    | 201, hotel named `"42"`   |
+| `{"name": true}`         | 400    | 201, hotel named `"true"` |
+| `{"name": ["a"]}`        | 400    | 201, hotel named `"a"`    |
+| `{"number": "5"}`        | 400    | 201, room 5               |
+| `{"number": true}`       | 400    | 201, room number **1**    |
+| `{"password": 12345678}` | 400    | 201, account created      |
+
+A differential sweep of 34 hostile bodies against both validators found **11 divergences, every
+one of them coercion**. The fix -- a `schemaController.compilersFactory.buildValidator` that
+uses two `ajv` instances, coercion off for `body` only -- reduces that to **1**, which is the
+deliberate trim relocation from Task 3.
+
+Two things are worth recording about how this got through:
+
+- **Every existing test sent a correctly typed body.** 210 tests, five green gates and a
+  checkpoint did not touch the case. Coverage of the happy shape is not coverage of the
+  contract.
+- **It was found by reading Fastify's own documentation**, which says plainly: "Fastify uses a
+  custom AJV configuration such as `coerceTypes: 'array'`. Evaluate its behavior and verify if
+  it meets the project requirements." Nothing in this plan evaluated it. That sentence was the
+  whole finding.
+
+The first guard written for it passed for the wrong reason: `{"email": 42}` coerces to `"42"`,
+which then fails the `email` format anyway. The discriminating case is a numeric password that
+coerces to a valid string. Each of the four guards was checked by reverting the fix and
+confirming it goes red.
 
 ### The 204 could not be omitted
 
@@ -485,7 +525,7 @@ fractional port used to be accepted and handed to `listen()`.
 
 ## What it cost
 
-- 210 tests, up from 194. Test count rose only where behaviour was newly pinned.
+- 216 tests, up from 194. Test count rose only where behaviour was newly pinned.
 - `hotels.name` normalisation moved from the schema to the service, where every write of that
   column MUST now pass through `normalise`.
 - The 204 documentation wrinkle above, deferred to spec 0005.

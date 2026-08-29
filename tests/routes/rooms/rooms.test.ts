@@ -46,6 +46,24 @@ describe('rooms routes', () => {
     return response.json<RoomResponse>();
   };
 
+  // Regression: with ajv coercing the body, `true` became room number 1 and the
+  // string "5" became 5. A JSON body already carries types; only the query
+  // string needs coercing.
+  test('a room number that is not an integer is refused, not coerced', async () => {
+    const auth = await owner();
+
+    const asBoolean = await post(auth, { number: true, beds: 2 });
+    const asString = await post(auth, { number: '5', beds: 2 });
+    const listed = await app.inject({
+      url: '/v1/hotels/me/rooms',
+      headers: { cookie: auth.cookie },
+    });
+
+    assert.equal(asBoolean.statusCode, 400);
+    assert.equal(asString.statusCode, 400);
+    assert.equal(listed.json<RoomListResponse>().items.length, 0, 'neither MUST be stored');
+  });
+
   test('creates a room in the caller own hotel', async () => {
     const auth = await owner();
 

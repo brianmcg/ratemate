@@ -122,6 +122,19 @@ describe('auth routes', () => {
     assert.equal(stored.length, 0);
   });
 
+  // Regression: with ajv coercing the body, a numeric password was validated as
+  // its string form and then hashed. 12345678 is the discriminating case -- it
+  // coerces to eight characters, so it satisfies the length rule and the account
+  // is created. A value that coerces to something the schema still rejects, like
+  // `email: 42`, proves nothing here.
+  test('a password that is not a string is refused, not coerced', async () => {
+    const response = await register({ ...valid, password: 12_345_678 });
+    const stored = await app.db.select().from(users);
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(stored.length, 0, 'no account MUST be created from a coerced credential');
+  });
+
   test('rejects a body that tries to set a hotel', async () => {
     const response = await register({ ...valid, hotelId: '00000000-0000-4000-8000-000000000000' });
 
