@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
 import { z } from 'zod';
 import { hotelBodySchema, hotelResponseSchema, toHotelResponse } from './hotels.schema.js';
 import { createOwnHotel, deleteOwnHotel, findHotelById, renameOwnHotel } from './hotels.service.js';
+import { roomRoutes } from '@api/routes/rooms/rooms.routes.js';
 import { hotelScopeParametersSchema, resolveHotelScope } from '@api/routes/scope.js';
 import { authenticate, errorResponseSchema, httpError, requireCsrf } from '@api/utils/index.js';
 
@@ -62,6 +63,11 @@ export const hotelScopedRoutes: FastifyPluginAsyncZod = async (fastify) => {
       return toHotelResponse(hotel);
     },
   );
+
+  // Hotel-scoped resources mount here. They inherit the scope hook above, so a
+  // resource added to this list is authorized by construction. One line each,
+  // serving the owner and the operator alike.
+  await fastify.register(roomRoutes, { prefix: '/rooms' });
 
   fastify.delete(
     '/',

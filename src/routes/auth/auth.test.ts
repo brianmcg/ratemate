@@ -263,9 +263,9 @@ describe('auth routes', () => {
     }
 
     // Not /health, which is exempt from rate limiting altogether and so would
-    // pass whether the counters were shared or not. /v1/rooms answers 401
-    // without a session; what matters is that it is not 429.
-    const elsewhere = await app.inject({ url: '/v1/rooms' });
+    // pass whether the counters were shared or not. This answers 401 without a
+    // session; what matters is that it is not 429.
+    const elsewhere = await app.inject({ url: '/v1/hotels/me/rooms' });
 
     assert.notEqual(elsewhere.statusCode, 429, 'login MUST NOT spend another route allowance');
   });

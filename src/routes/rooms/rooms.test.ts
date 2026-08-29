@@ -37,7 +37,7 @@ describe('rooms routes', () => {
   const post = async (auth: TestAuth, payload: Record<string, unknown>) =>
     app.inject({
       method: 'POST',
-      url: '/v1/rooms',
+      url: '/v1/hotels/me/rooms',
       headers: {
         cookie: auth.cookie,
         'x-csrf-token': auth.csrfToken,
@@ -98,14 +98,14 @@ describe('rooms routes', () => {
 
     const anonymous = await app.inject({
       method: 'POST',
-      url: '/v1/rooms',
+      url: '/v1/hotels/me/rooms',
       headers: { 'content-type': 'application/json' },
       payload: { number: 1, beds: 1 },
     });
     const noHotel = await post(hotelless, { number: 1, beds: 1 });
     const noToken = await app.inject({
       method: 'POST',
-      url: '/v1/rooms',
+      url: '/v1/hotels/me/rooms',
       headers: { cookie: auth.cookie, 'content-type': 'application/json' },
       payload: { number: 1, beds: 1 },
     });
@@ -120,7 +120,7 @@ describe('rooms routes', () => {
     const created = await addRoom(auth, 202);
 
     const response = await app.inject({
-      url: `/v1/rooms/${created.id}`,
+      url: `/v1/hotels/me/rooms/${created.id}`,
       headers: { cookie: auth.cookie },
     });
 
@@ -136,7 +136,7 @@ describe('rooms routes', () => {
     const room = await addRoom(theirs, 101);
 
     const response = await app.inject({
-      url: `/v1/rooms/${room.id}`,
+      url: `/v1/hotels/me/rooms/${room.id}`,
       headers: { cookie: mine.cookie },
     });
 
@@ -150,7 +150,7 @@ describe('rooms routes', () => {
 
     const response = await app.inject({
       method: 'PATCH',
-      url: `/v1/rooms/${room.id}`,
+      url: `/v1/hotels/me/rooms/${room.id}`,
       headers: {
         cookie: mine.cookie,
         'x-csrf-token': mine.csrfToken,
@@ -160,7 +160,7 @@ describe('rooms routes', () => {
     });
 
     const untouched = await app.inject({
-      url: `/v1/rooms/${room.id}`,
+      url: `/v1/hotels/me/rooms/${room.id}`,
       headers: { cookie: theirs.cookie },
     });
 
@@ -175,12 +175,12 @@ describe('rooms routes', () => {
 
     const response = await app.inject({
       method: 'DELETE',
-      url: `/v1/rooms/${room.id}`,
+      url: `/v1/hotels/me/rooms/${room.id}`,
       headers: { cookie: mine.cookie, 'x-csrf-token': mine.csrfToken },
     });
 
     const survivor = await app.inject({
-      url: `/v1/rooms/${room.id}`,
+      url: `/v1/hotels/me/rooms/${room.id}`,
       headers: { cookie: theirs.cookie },
     });
 
@@ -192,7 +192,7 @@ describe('rooms routes', () => {
     const auth = await owner();
 
     const response = await app.inject({
-      url: '/v1/rooms/00000000-0000-4000-8000-000000000000',
+      url: '/v1/hotels/me/rooms/00000000-0000-4000-8000-000000000000',
       headers: { cookie: auth.cookie },
     });
 
@@ -204,7 +204,7 @@ describe('rooms routes', () => {
     const auth = await owner();
 
     const response = await app.inject({
-      url: '/v1/rooms/not-a-uuid',
+      url: '/v1/hotels/me/rooms/not-a-uuid',
       headers: { cookie: auth.cookie },
     });
 
@@ -217,7 +217,7 @@ describe('rooms routes', () => {
 
     const response = await app.inject({
       method: 'PATCH',
-      url: `/v1/rooms/${created.id}`,
+      url: `/v1/hotels/me/rooms/${created.id}`,
       headers: {
         cookie: auth.cookie,
         'x-csrf-token': auth.csrfToken,
@@ -241,7 +241,7 @@ describe('rooms routes', () => {
 
     const response = await app.inject({
       method: 'PATCH',
-      url: `/v1/rooms/${created.id}`,
+      url: `/v1/hotels/me/rooms/${created.id}`,
       headers: {
         cookie: auth.cookie,
         'x-csrf-token': auth.csrfToken,
@@ -259,7 +259,7 @@ describe('rooms routes', () => {
 
     const response = await app.inject({
       method: 'PATCH',
-      url: `/v1/rooms/${created.id}`,
+      url: `/v1/hotels/me/rooms/${created.id}`,
       headers: {
         cookie: auth.cookie,
         'x-csrf-token': auth.csrfToken,
@@ -278,13 +278,13 @@ describe('rooms routes', () => {
     const remove = async () =>
       app.inject({
         method: 'DELETE',
-        url: `/v1/rooms/${created.id}`,
+        url: `/v1/hotels/me/rooms/${created.id}`,
         headers: { cookie: auth.cookie, 'x-csrf-token': auth.csrfToken },
       });
 
     const deleted = await remove();
     const readBack = await app.inject({
-      url: `/v1/rooms/${created.id}`,
+      url: `/v1/hotels/me/rooms/${created.id}`,
       headers: { cookie: auth.cookie },
     });
     const deletedAgain = await remove();
@@ -300,7 +300,7 @@ describe('rooms routes', () => {
     await addRoom(auth, 2);
     await addRoom(auth, 3);
 
-    const all = await app.inject({ url: '/v1/rooms', headers: { cookie: auth.cookie } });
+    const all = await app.inject({ url: '/v1/hotels/me/rooms', headers: { cookie: auth.cookie } });
     assert.equal(all.statusCode, 200);
     assert.deepEqual(
       all.json<RoomListResponse>().items.map((room) => room.number),
@@ -308,7 +308,7 @@ describe('rooms routes', () => {
     );
 
     const page = await app.inject({
-      url: '/v1/rooms?limit=2&offset=1',
+      url: '/v1/hotels/me/rooms?limit=2&offset=1',
       headers: { cookie: auth.cookie },
     });
     assert.deepEqual(
@@ -328,7 +328,10 @@ describe('rooms routes', () => {
     await addRoom(theirs, 2);
     await addRoom(theirs, 3);
 
-    const response = await app.inject({ url: '/v1/rooms', headers: { cookie: mine.cookie } });
+    const response = await app.inject({
+      url: '/v1/hotels/me/rooms',
+      headers: { cookie: mine.cookie },
+    });
     const body = response.json<RoomListResponse>();
 
     assert.deepEqual(
@@ -341,7 +344,10 @@ describe('rooms routes', () => {
   test('an empty hotel lists as an empty page with a zero total', async () => {
     const auth = await owner();
 
-    const response = await app.inject({ url: '/v1/rooms', headers: { cookie: auth.cookie } });
+    const response = await app.inject({
+      url: '/v1/hotels/me/rooms',
+      headers: { cookie: auth.cookie },
+    });
 
     assert.deepEqual(response.json<RoomListResponse>(), { items: [], total: 0 });
   });
@@ -352,7 +358,7 @@ describe('rooms routes', () => {
     const theirs = await owner('second@example.com', 'Hillside');
 
     const response = await app.inject({
-      url: `/v1/rooms?hotelId=${theirs.hotelId}`,
+      url: `/v1/hotels/me/rooms?hotelId=${theirs.hotelId}`,
       headers: { cookie: mine.cookie },
     });
 
@@ -362,8 +368,11 @@ describe('rooms routes', () => {
   test('listing needs a session and a hotel', async () => {
     const hotelless = await loginAs(app, 'nohotel@example.com');
 
-    const anonymous = await app.inject({ url: '/v1/rooms' });
-    const noHotel = await app.inject({ url: '/v1/rooms', headers: { cookie: hotelless.cookie } });
+    const anonymous = await app.inject({ url: '/v1/hotels/me/rooms' });
+    const noHotel = await app.inject({
+      url: '/v1/hotels/me/rooms',
+      headers: { cookie: hotelless.cookie },
+    });
 
     assert.equal(anonymous.statusCode, 401);
     assert.equal(noHotel.statusCode, 403);
@@ -397,7 +406,7 @@ describe('rooms routes', () => {
 
     const response = await app.inject({
       method: 'PATCH',
-      url: `/v1/rooms/${second.id}`,
+      url: `/v1/hotels/me/rooms/${second.id}`,
       headers: {
         cookie: auth.cookie,
         'x-csrf-token': auth.csrfToken,
@@ -413,11 +422,11 @@ describe('rooms routes', () => {
     const auth = await owner();
 
     const tooSmall = await app.inject({
-      url: '/v1/rooms?limit=0',
+      url: '/v1/hotels/me/rooms?limit=0',
       headers: { cookie: auth.cookie },
     });
     const tooLarge = await app.inject({
-      url: '/v1/rooms?limit=101',
+      url: '/v1/hotels/me/rooms?limit=101',
       headers: { cookie: auth.cookie },
     });
 

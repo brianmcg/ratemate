@@ -1,18 +1,15 @@
 import { z } from 'zod';
 import type { Room } from '@api/db/schema/index.js';
+import { hotelScopeParametersSchema } from '@api/routes/scope.js';
 import { paginationQuerySchema } from '@api/utils/index.js';
 
-// `hotelId` is present only where these routes are mounted under a prefix that
-// carries it -- the admin surface. The tenant mount has no such segment, so it
-// is absent there and the resolver never looks at it. Declared so that when it
-// IS present it is validated rather than trusted.
-export const roomParametersSchema = z.object({
-  id: z.uuid(),
-  hotelId: z.uuid().optional(),
-});
+// These routes are always mounted under a hotel, so the segment is always
+// present. Validated here; resolved and authorized by the subtree's scope hook,
+// which runs after validation and before the handler.
+export { hotelScopeParametersSchema as roomCollectionParametersSchema } from '@api/routes/scope.js';
 
-export const roomCollectionParametersSchema = z.object({
-  hotelId: z.uuid().optional(),
+export const roomParametersSchema = hotelScopeParametersSchema.extend({
+  id: z.uuid(),
 });
 
 // No hotel id, and strict: the hotel comes from the session, so a body naming

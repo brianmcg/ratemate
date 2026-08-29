@@ -267,7 +267,7 @@ describe('own hotel routes', () => {
   const addRoom = async (auth: TestAuth, number: number) => {
     const response = await app.inject({
       method: 'POST',
-      url: '/v1/rooms',
+      url: '/v1/hotels/me/rooms',
       headers: {
         cookie: auth.cookie,
         'x-csrf-token': auth.csrfToken,
@@ -395,7 +395,7 @@ describe('own hotel routes', () => {
     await remove(first);
 
     const readBack = await app.inject({
-      url: `/v1/rooms/${survivor.id}`,
+      url: `/v1/hotels/me/rooms/${survivor.id}`,
       headers: { cookie: second.cookie },
     });
     assert.equal(readBack.statusCode, 200);

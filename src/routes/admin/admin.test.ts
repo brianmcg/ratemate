@@ -43,7 +43,7 @@ describe('admin routes', () => {
 
     const room = await app.inject({
       method: 'POST',
-      url: '/v1/rooms',
+      url: '/v1/hotels/me/rooms',
       headers: {
         cookie: auth.cookie,
         'x-csrf-token': auth.csrfToken,
@@ -240,7 +240,7 @@ describe('admin routes', () => {
     );
   });
 
-  const roomsUrl = (hotelId: string) => `/v1/admin/hotels/${hotelId}/rooms`;
+  const roomsUrl = (hotelId: string) => `/v1/hotels/${hotelId}/rooms`;
 
   test('lists the rooms of a hotel it does not own', async () => {
     const owner = await tenant('first@example.com', 'Seaview');
@@ -272,7 +272,10 @@ describe('admin routes', () => {
       payload: { number: 202, beds: 1 },
     });
 
-    const asOwner = await app.inject({ url: '/v1/rooms', headers: { cookie: owner.cookie } });
+    const asOwner = await app.inject({
+      url: '/v1/hotels/me/rooms',
+      headers: { cookie: owner.cookie },
+    });
 
     assert.equal(response.statusCode, 201);
     assert.deepEqual(
@@ -345,15 +348,24 @@ describe('admin routes', () => {
     assert.equal(response.statusCode, 404);
   });
 
-  test('an ordinary account cannot reach the nested room routes', async () => {
-    const owner = await tenant('first@example.com', 'Seaview');
+  // Reaching their own hotel by id is now legitimate -- it is the same tree.
+  // What must not work is naming someone else's, and that is 404 rather than
+  // the 403 the separate admin surface used to give.
+  test('an ordinary account reaching another hotel rooms is refused', async () => {
+    const mine = await tenant('first@example.com', 'Seaview');
+    const theirs = await tenant('second@example.com', 'Hillside');
 
-    const response = await app.inject({
-      url: roomsUrl(owner.hotelId),
-      headers: { cookie: owner.cookie },
+    const own = await app.inject({
+      url: roomsUrl(mine.hotelId),
+      headers: { cookie: mine.cookie },
+    });
+    const foreign = await app.inject({
+      url: roomsUrl(theirs.hotelId),
+      headers: { cookie: mine.cookie },
     });
 
-    assert.equal(response.statusCode, 403);
+    assert.equal(own.statusCode, 200, 'a tenant MAY name their own hotel');
+    assert.equal(foreign.statusCode, 404, 'and MUST NOT name another');
   });
 
   test('lists accounts without ever exposing a password hash', async () => {
