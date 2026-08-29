@@ -154,18 +154,26 @@ Task 4's schema change provable rather than merely plausible.
 
 **Acceptance criteria:**
 
-- [ ] A test asserts `POST /v1/hotels` with `"  Seaview  "` stores and returns `"Seaview"`.
-- [ ] A test asserts a whitespace-only name returns 400.
-- [ ] A test asserts the same two rules for `PATCH`.
-- [ ] `hotels.service.ts` trims the name on create and on update.
+- [ ] A test asserts `POST /v1/hotels` with `"  Seaview  "` stores and returns `"Seaview"`,
+      reading the row back from the database rather than trusting the response.
+- [ ] A test asserts the same for `PATCH`.
+- [ ] Whitespace-only rejection is already covered. Both `rejects an empty name` and
+      `rejects an empty rename` send `' '`. Strengthen those with a database assertion
+      rather than adding near-duplicates.
+- [ ] `hotels.service.ts` trims the name on create and on update, through one helper that
+      every write of `hotels.name` passes through.
 - [ ] `hotelBodySchema` is unchanged in this task.
 
 **Verification:**
 
 - [ ] `yarn test` green with `.trim()` still in the schema. The tests MUST pass before the
       schema changes, or they are not pinning existing behaviour.
-- [ ] Removing `.trim()` from the schema leaves them green, because the service now trims.
-      Confirm by hand; do not commit it.
+- [ ] Removing `.trim()` **alone** turns the two rejection tests red. `.trim().min(1)` was
+      doing the blank rejection, so a service trim does not replace it on its own. This
+      corrects an earlier claim in this plan that it would.
+- [ ] Replacing it with `.min(1).max(256).regex(/\S/v)` -- Task 4's design, since a
+      non-anchored regex is exactly a JSON Schema `pattern` -- leaves the whole hotels suite
+      green. This is the check that de-risks R4. Confirm by hand; do not commit it.
 
 **Dependencies:** None. MAY run in parallel with T1 and T2.
 
@@ -216,7 +224,8 @@ TypeBox versions of the pagination and error schemas beside the Zod ones, and mi
 - [ ] `?offset=10` returns 400 on both list endpoints.
 - [ ] An empty `PATCH /rooms/:id` body returns 400.
 - [ ] The hostile-name test still round-trips byte for byte.
-- [ ] Task 3's four normalisation tests still pass, now against `pattern` plus a service trim.
+- [ ] Task 3's normalisation tests still pass, now against `pattern` plus a service trim. This
+      combination was already proven green in Task 3 by simulating it with a zod regex.
 - [ ] A cursor issued by `/hotels` is still refused by `/rooms` with `ERR_INVALID_CURSOR`.
 - [ ] Each of `tests/routes/hotels/` and `tests/routes/rooms/` passes when run alone.
 
