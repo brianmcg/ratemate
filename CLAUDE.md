@@ -14,7 +14,9 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `src/db/migrate.ts`, `src/db/migrations/` — one-shot migration runner and generated SQL.
 - `src/db/seed.ts` — `yarn db:seed`, the only writer of the `admin` role.
 - `src/routes/` — route modules + barrel. `routes/health/` is mounted outside `/v1`.
-- `src/routes/auth/`, `routes/hotel/`, `routes/rooms/` — the tenant surface. `routes/admin/` is the operator's.
+- `src/routes/hotels/` — the hotel tree. Everything hotel-scoped mounts beneath `/:hotelId`, including `routes/rooms/`.
+- `src/routes/scope.ts` — resolves and authorizes which hotel a request operates on. One file, one decision.
+- `src/routes/auth/`, `routes/users/` — not hotel-scoped: sessions, and the operator's account listing.
 - `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`, `auth`, `session`, `password`, `pagination`; barrelled at `@api/utils`.
 - `src/test/` — `helpers.ts` (`startTestApp`, `resetState`, `registerUser`, `loginAs`, `loginAsAdmin`), `types.ts` (response shapes).
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db`, `redis`, `user` and `hotelId`.
@@ -53,7 +55,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - Follow `src/routes/rooms/` as the template: `rooms.schema.ts` (Zod, passed straight to each route's `schema` option — params and body are typed automatically, no manual generics), `rooms.service.ts` (Drizzle queries), `rooms.routes.ts` (HTTP wiring only), `index.ts` re-exporting the routes.
 - A flat file is fine for something with no schema or DB logic.
 - Re-export from `routes/index.ts` and register in `src/app.ts` with its own prefix.
-- Every `/v1` route except `auth/register` and `auth/login` MUST carry `authenticate`. A route reachable without it is anonymous, and nothing else will catch that.
+- Every `/v1` route except `auth/register` and `auth/login` MUST carry `authenticate`. A route reachable without it is anonymous, and nothing else will catch that. A resource mounted inside the hotels tree inherits it.
 - Services take the db instance as a parameter — never import a module-level one.
 - A response shape and the mapper that produces it live together in the module's `*.schema.ts`. The admin surface imports both rather than restating them: the shape of a resource MUST NOT differ by who is asking.
 - List endpoints use `paginationQuerySchema` from `@api/utils`. It is `.strict()`, so an unexpected parameter is a 400 rather than one quietly dropped.
@@ -112,17 +114,18 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 
 ## When scoping a route to a hotel
 
-- `request.hotelId` is a getter over `request.user` with no setter. Scope comes from identity alone.
-- A tenant route MUST NOT read a hotel id from the body, the query, or the path. The body and query schemas are `.strict()`, so one supplied is a 400 rather than a parameter quietly ignored.
+- **One tree serves everyone.** `/v1/hotels/{hotelId|me}/...` is used by the owner and the operator alike. There is no separate admin surface, and adding one would reintroduce the mistake this replaced.
+- `src/routes/scope.ts` is the single place that decides which hotel a request may touch. It is explicit allows and a **terminal deny**, so a role added later that forgets its branch is refused rather than admitted. Do NOT rewrite that final `throw` as a negated condition.
+- `me` means the caller's own hotel. A caller with exactly one SHOULD use it: restating an id the server already holds is an opportunity to send the wrong one. An owner MAY also use their own uuid.
+- The scope hook is registered once on the `/:hotelId` subtree and sets `request.hotelId`. A resource mounted beneath it is authorized **by construction**, not by remembering.
+- **Adding a hotel-scoped resource is one line**, in `routes/hotels/hotels.routes.ts`:
+  - `await fastify.register(xRoutes, { prefix: '/xs' });`
+  - Its handlers read `request.hotelId` and never know whether a tenant or the operator is calling.
 - Scope MUST be a `WHERE` clause on every statement, including the pagination count, never a check applied after a row is fetched. A missed check reads another hotel's data; a missing clause returns nothing.
-- Another hotel's row answers **404, not 403**. Its existence is not disclosed.
-- `/v1/admin/*` is the only unscoped surface. Its guards are hooks on the plugin, not options per route, so a route added later inherits them.
-- A hotel-scoped child resource is written **once**, as `xRoutes(resolveScope)`, and mounted twice. Adding one costs two lines and no new file under `routes/admin/`:
-  - `src/app.ts`: `server.register(tenantScoped(xRoutes), { prefix: '/v1/xs' })`
-  - `routes/admin/admin.routes.ts`: `fastify.register(xRoutes(scopeFromPath), { prefix: '/hotels/:hotelId/xs' })`
-- `src/routes/scope.ts` owns how scope is obtained. `tenantScoped` applies `authenticate`, `requireHotel` and `requireCsrf`, so a tenant resource cannot be added with a guard missing. Do NOT hand-roll those hooks per resource, and do NOT write a second copy of the handlers for the admin surface.
-- This does NOT apply to the hotel itself. `/v1/hotel` takes no id and `/v1/admin/hotels/:hotelId` does, and that asymmetry is the point.
-- `requireHotel` MUST run before `request.hotelId` is read. Reading it without one throws — a wiring mistake, not a client error.
+- Another hotel answers **404, not 403**, on every verb. Its existence is not disclosed.
+- The body and query schemas stay `.strict()`. The hotel id belongs in the **path**, where it is authorized; a hotel id in a body or query is a 400.
+- Only two routes are not hotel-scoped and so need an explicit `requireAdmin`: `GET /v1/hotels` and `GET /v1/users`. Everything else defers to the resolver.
+- The operator owns no hotel, and `me` depends on that. `POST /v1/hotels` MUST refuse an administrator.
 
 ## When adding a mutating route
 
@@ -134,7 +137,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 
 - **`hotels.name` is the only free-text field in the API.** Room numbers and bed counts are integers, and `z.email()` rejects `<` and `>`, so neither can carry markup. A new free-text column widens this surface and MUST be added to this list.
 - Text is stored **raw** and encoded by whatever renders it. Escaping on the way in is the classic mistake: it double-encodes, and the correct escaping depends on the output context — HTML body, attribute, URL, CSS — which an API cannot know.
-- `src/routes/hotel/hotel.test.ts` asserts a hostile name round-trips byte for byte. That test exists to fail if someone adds input sanitisation, so do NOT "fix" it by escaping on write.
+- `src/routes/hotels/hotels.test.ts` asserts a hostile name round-trips byte for byte. That test exists to fail if someone adds input sanitisation, so do NOT "fix" it by escaping on write.
 - `nosniff` plus `application/json` is what stops a browser rendering a response as HTML. Neither MUST be relaxed.
 - A 400 from a strict schema echoes the **key** the caller sent, verbatim (`Unrecognized key: "<img src=x>"`). Values are not echoed. So an error message is attacker-influenced text: the frontend MUST NOT render it as HTML.
 

@@ -1,7 +1,7 @@
 # Implementation Plan: Nested hotel-scoped routes
 
 **Spec:** `docs/specs/0002-nested-hotel-scoped-routes.md`
-**Status:** awaiting review. No code written.
+**Status:** complete. All six tasks landed on `feat/auth-and-tenancy`; Checkpoint C passed 2026-08-29.
 
 ## Overview
 
@@ -241,3 +241,22 @@ registration recipe. All three are wrong after Task 4.
 
 None blocking. Carried from the spec: a future hotel-level read-only role becomes a fourth
 branch in the resolver, and the terminal deny means it fails closed until written.
+
+## Deviations from this plan, as built
+
+- **`roomRoutes` stopped taking a resolver entirely.** The plan assumed it would keep the
+  `xRoutes(resolveScope)` shape. Mounting it inside the subtree meant the hook had already
+  resolved and authorized the hotel, so the parameter had nothing left to vary. `tenantScoped`,
+  `scopeFromSession` and `ResolveHotelScope` all retired with it.
+- **Task 1's acceptance criterion was wrong and was corrected in place.** It demanded the
+  hotel URL appear only in the helper. A suite that tests a route SHOULD state its URL, or it
+  tests the helper instead.
+- **`admin.test.ts` became `hotels.operator.test.ts` rather than splitting three ways.** Every
+  route it covers now lives under `/v1/hotels`, so it belongs with that tree. Only its three
+  account tests moved, to `users.test.ts`.
+- **One test was dropped and one added.** The dropped one asserted `POST /v1/admin/hotels`
+  answered 404, a route that never existed. It is superseded by a test for the hole that was
+  actually there.
+- **A pre-existing security hole was fixed in Task 5.** `POST /v1/hotel` only ever checked
+  authentication, so the administrator could create and claim a hotel, breaking the invariant
+  `me` rests on. Not introduced by this work; exposed by looking for it.
