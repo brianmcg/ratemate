@@ -13,7 +13,7 @@ import {
   createSession,
   destroySession,
   env,
-  errorResponseSchema,
+  errorResponseSchemaZod,
   requireCsrf,
   setSessionCookie,
 } from '@api/utils/index.js';
@@ -49,7 +49,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
       },
       schema: {
         body: registerBodySchema,
-        response: { 201: sessionResponseSchema, 409: errorResponseSchema },
+        response: { 201: sessionResponseSchema, 409: errorResponseSchemaZod },
       },
     },
     async (request, reply) => {
@@ -76,7 +76,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
       },
       schema: {
         body: loginBodySchema,
-        response: { 200: sessionResponseSchema, 401: errorResponseSchema },
+        response: { 200: sessionResponseSchema, 401: errorResponseSchemaZod },
       },
     },
     async (request, reply) => {
@@ -95,7 +95,7 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
     {
       preHandler: authenticate,
       schema: {
-        response: { 200: sessionResponseSchema, 401: errorResponseSchema },
+        response: { 200: sessionResponseSchema, 401: errorResponseSchemaZod },
       },
     },
     async (request) => ({
@@ -111,8 +111,8 @@ export const authRoutes: FastifyPluginAsyncZod = async (fastify) => {
       schema: {
         response: {
           204: z.void(),
-          401: errorResponseSchema,
-          403: errorResponseSchema,
+          401: errorResponseSchemaZod,
+          403: errorResponseSchemaZod,
         },
       },
     },

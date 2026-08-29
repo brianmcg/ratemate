@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { serializerCompiler, validatorCompiler } from 'fastify-type-provider-zod';
 import { hotelScopeParametersSchema, resolveHotelScope } from '@api/routes/scope.js';
 import type { AppInstance } from '@api/app.js';
 import { createHotel, loginAs, loginAsAdmin, resetState, startTestApp } from '@tests/helpers.js';
@@ -16,19 +15,11 @@ describe('hotel scope resolution', () => {
   before(async () => {
     app = await startTestApp();
 
-    // The probe mounts in a child plugin carrying the zod compilers, exactly as
-    // hotelRoutes now does, because hotelScopeParametersSchema is still zod.
-    // Task 4 converts that schema and deletes this wrapper.
-    await app.register(async (instance) => {
-      instance.setValidatorCompiler(validatorCompiler);
-      instance.setSerializerCompiler(serializerCompiler);
-
-      instance.get(
-        '/probe/:hotelId',
-        { preHandler: authenticate, schema: { params: hotelScopeParametersSchema } },
-        async (request) => ({ hotelId: await resolveHotelScope(request) }),
-      );
-    });
+    app.get(
+      '/probe/:hotelId',
+      { preHandler: authenticate, schema: { params: hotelScopeParametersSchema } },
+      async (request) => ({ hotelId: await resolveHotelScope(request) }),
+    );
   });
 
   beforeEach(async () => {

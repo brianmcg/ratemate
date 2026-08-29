@@ -1,14 +1,14 @@
 import { eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
-import { z } from 'zod';
+import { Type } from 'typebox';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels } from '@api/db/schema/index.js';
 import { HotelNotFound, NoHotel } from '@api/utils/index.js';
 
 // `me` means the caller's own, which the server already knows. Asking a client
 // to restate its own id invites it sending the wrong one.
-export const hotelScopeParametersSchema = z.object({
-  hotelId: z.union([z.literal('me'), z.uuid()]),
+export const hotelScopeParametersSchema = Type.Object({
+  hotelId: Type.Union([Type.Literal('me'), Type.String({ format: 'uuid' })]),
 });
 
 const findHotel = async (database: Database, id: string): Promise<Hotel | undefined> => {

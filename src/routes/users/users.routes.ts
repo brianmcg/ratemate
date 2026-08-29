@@ -7,9 +7,9 @@ import { type AccountSummary, accountListResponseSchema } from './users.schema.j
 import { findAllUsers } from './users.service.js';
 import {
   authenticate,
-  errorResponseSchema,
+  errorResponseSchemaZod,
   mapPage,
-  paginationQuerySchema,
+  paginationQuerySchemaZod,
   requireAdmin,
 } from '@api/utils/index.js';
 
@@ -35,11 +35,11 @@ export const userRoutes: FastifyPluginAsyncZod = async (fastify) => {
     '/',
     {
       schema: {
-        querystring: paginationQuerySchema,
+        querystring: paginationQuerySchemaZod,
         response: {
           200: accountListResponseSchema,
-          401: errorResponseSchema,
-          403: errorResponseSchema,
+          401: errorResponseSchemaZod,
+          403: errorResponseSchemaZod,
         },
       },
     },

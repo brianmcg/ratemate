@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pageResponseSchema } from '@api/utils/index.js';
+import { pageResponseSchemaZod } from '@api/utils/index.js';
 
 // Never the password hash. Stated here so the shape an operator sees is
 // declared in one place.
@@ -12,7 +12,7 @@ export const accountSchema = z.object({
   updatedAt: z.iso.datetime(),
 });
 
-export const accountListResponseSchema = pageResponseSchema(accountSchema);
+export const accountListResponseSchema = pageResponseSchemaZod(accountSchema);
 
 export type AccountSummary = {
   id: string;

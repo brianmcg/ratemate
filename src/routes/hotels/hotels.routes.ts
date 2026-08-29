@@ -1,9 +1,5 @@
-import {
-  type FastifyPluginAsyncZod,
-  serializerCompiler,
-  validatorCompiler,
-} from 'fastify-type-provider-zod';
-import { z } from 'zod';
+import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
+import { Type } from 'typebox';
 import {
   hotelBodySchema,
   hotelListResponseSchema,
@@ -34,7 +30,7 @@ import {
 // is registered once here, so a route added beneath it inherits authorization
 // rather than remembering it -- including resources mounted under this prefix
 // by other modules.
-export const hotelScopedRoutes: FastifyPluginAsyncZod = async (fastify) => {
+export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.addHook('preHandler', async (request) => {
     request.hotelId = await resolveHotelScope(request);
   });
@@ -101,7 +97,12 @@ export const hotelScopedRoutes: FastifyPluginAsyncZod = async (fastify) => {
       schema: {
         params: hotelScopeParametersSchema,
         response: {
-          204: z.void(),
+          // Fastify sends no body for a 204 whatever this says -- verified --
+          // but the type provider derives the codes reply.code() accepts from
+          // this map, so omitting 204 makes reply.code(204) a type error.
+          // Type.Null() is the cost of keeping that check. Spec 0005 MUST emit
+          // this as an empty response rather than a null body.
+          204: Type.Null(),
           401: errorResponseSchema,
           403: errorResponseSchema,
           404: errorResponseSchema,
@@ -113,20 +114,14 @@ export const hotelScopedRoutes: FastifyPluginAsyncZod = async (fastify) => {
       // survives and may create another.
       await deleteOwnHotel(request.db, request.hotelId);
 
-      return reply.code(204).send();
+      return reply.code(204).send(null);
     },
   );
 };
 
 // The hotels tree. The collection names no hotel, so it carries no scope hook;
 // everything under /:hotelId does.
-export const hotelRoutes: FastifyPluginAsyncZod = async (fastify) => {
-  // Zod, set here rather than on the root instance, so this module keeps
-  // validating as it does today while other modules move to JSON Schema.
-  // Task 4 deletes these two lines. See docs/decisions/0002.
-  fastify.setValidatorCompiler(validatorCompiler);
-  fastify.setSerializerCompiler(serializerCompiler);
-
+export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
   fastify.addHook('preHandler', requireCsrf);
 

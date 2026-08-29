@@ -1,13 +1,24 @@
 import { STATUS_CODES } from 'node:http';
 import createError from '@fastify/error';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
+import { Type } from 'typebox';
 import { z } from 'zod';
 
 // One shape for every error, matching what Fastify already returns for
 // validation and not-found. requestId is the logs' reqId.
-export const errorResponseSchema = z.object({
-  statusCode: z.number().int(),
+export const errorResponseSchema = Type.Object({
+  statusCode: Type.Integer(),
   // The stable identifier. A client branches on this, never on `message`.
+  code: Type.String(),
+  error: Type.String(),
+  message: Type.String(),
+  requestId: Type.String(),
+});
+
+// The same shape in zod, for the modules that still validate with it. Task 6
+// migrates the last of them, auth, and deletes this.
+export const errorResponseSchemaZod = z.object({
+  statusCode: z.number().int(),
   code: z.string(),
   error: z.string(),
   message: z.string(),

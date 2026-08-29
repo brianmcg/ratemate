@@ -1,5 +1,5 @@
-import type { FastifyPluginAsyncZod } from 'fastify-type-provider-zod';
-import { z } from 'zod';
+import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
+import { Type } from 'typebox';
 import {
   roomBodySchema,
   roomListQuerySchema,
@@ -16,7 +16,7 @@ import { errorResponseSchema, mapPage, RoomNotFound } from '@api/utils/index.js'
 // Mounted once, beneath the hotel subtree. `request.hotelId` is whichever hotel
 // that subtree's scope hook resolved and authorized, so these handlers serve a
 // tenant and the operator without knowing which is calling.
-export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
+export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.get(
     '/',
     {
@@ -118,7 +118,12 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
       schema: {
         params: roomParametersSchema,
         response: {
-          204: z.void(),
+          // Fastify sends no body for a 204 whatever this says -- verified --
+          // but the type provider derives the codes reply.code() accepts from
+          // this map, so omitting 204 makes reply.code(204) a type error.
+          // Type.Null() is the cost of keeping that check. Spec 0005 MUST emit
+          // this as an empty response rather than a null body.
+          204: Type.Null(),
           401: errorResponseSchema,
           403: errorResponseSchema,
           404: errorResponseSchema,
@@ -132,7 +137,7 @@ export const roomRoutes: FastifyPluginAsyncZod = async (fastify) => {
         throw new RoomNotFound();
       }
 
-      return reply.code(204).send();
+      return reply.code(204).send(null);
     },
   );
 };

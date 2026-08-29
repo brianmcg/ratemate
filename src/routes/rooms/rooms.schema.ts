@@ -1,4 +1,4 @@
-import { z } from 'zod';
+import { type Static, Type } from 'typebox';
 import type { Room } from '@api/db/schema/index.js';
 import { hotelScopeParametersSchema } from '@api/routes/scope.js';
 import { pageResponseSchema, paginationQuerySchema } from '@api/utils/index.js';
@@ -7,45 +7,52 @@ import { pageResponseSchema, paginationQuerySchema } from '@api/utils/index.js';
 // The hotel part is validated here and resolved by the subtree's scope hook,
 // which runs after validation and before the handler.
 //
+// Spread rather than composed, so the result is one flat schema rather than an
+// allOf that a reader and a documentation generator both have to unpick.
+//
 // A collection route uses hotelScopeParametersSchema directly: there is no room
 // id to add, and an alias for it would be a second name for one thing.
-export const roomParametersSchema = hotelScopeParametersSchema.extend({
-  id: z.uuid(),
+export const roomParametersSchema = Type.Object({
+  ...hotelScopeParametersSchema.properties,
+  id: Type.String({ format: 'uuid' }),
 });
 
-// No hotel id, and strict: the hotel comes from the session, so a body naming
-// one is a request the API refuses to interpret rather than one it ignores.
-export const roomBodySchema = z
-  .object({
-    number: z.number().int().positive(),
-    beds: z.number().int().positive(),
-  })
-  .strict();
+// No hotel id, and no additional properties: the hotel comes from the session,
+// so a body naming one is a request the API refuses to interpret rather than
+// one it ignores.
+export const roomBodySchema = Type.Object(
+  {
+    number: Type.Integer({ exclusiveMinimum: 0 }),
+    beds: Type.Integer({ exclusiveMinimum: 0 }),
+  },
+  { additionalProperties: false },
+);
 
-export const roomUpdateBodySchema = roomBodySchema
-  .partial()
-  .refine((body) => Object.keys(body).length > 0, {
-    message: 'At least one field must be provided',
-  });
+// A standard keyword, so unlike zod's .refine() `minProperties` survives into
+// the generated documentation instead of being silently dropped.
+export const roomUpdateBodySchema = Type.Partial(roomBodySchema, {
+  minProperties: 1,
+  additionalProperties: false,
+});
 
 export const roomListQuerySchema = paginationQuerySchema;
 
 // The hotel id is reported, not accepted. It is always the caller's own.
-export const roomResponseSchema = z.object({
-  id: z.uuid(),
-  hotelId: z.uuid(),
-  number: z.number().int(),
-  beds: z.number().int(),
-  createdAt: z.iso.datetime(),
-  updatedAt: z.iso.datetime(),
+export const roomResponseSchema = Type.Object({
+  id: Type.String({ format: 'uuid' }),
+  hotelId: Type.String({ format: 'uuid' }),
+  number: Type.Integer(),
+  beds: Type.Integer(),
+  createdAt: Type.String({ format: 'date-time' }),
+  updatedAt: Type.String({ format: 'date-time' }),
 });
 
 // A bare array cannot say whether more rows exist.
 export const roomListResponseSchema = pageResponseSchema(roomResponseSchema);
 
-export type RoomListQuery = z.infer<typeof roomListQuerySchema>;
-export type RoomBody = z.infer<typeof roomBodySchema>;
-export type RoomUpdateBody = z.infer<typeof roomUpdateBodySchema>;
+export type RoomListQuery = Static<typeof roomListQuerySchema>;
+export type RoomBody = Static<typeof roomBodySchema>;
+export type RoomUpdateBody = Static<typeof roomUpdateBodySchema>;
 
 // Shared with the admin surface, alongside the schema it satisfies.
 export const toRoomResponse = (room: Room) => ({
