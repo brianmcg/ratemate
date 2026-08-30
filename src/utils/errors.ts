@@ -5,7 +5,7 @@ import { Type } from 'typebox';
 
 // Registered once with addSchema() in buildApp(), which makes every Type.Ref
 // below resolve. An unregistered id serializes an empty body rather than raising.
-export const ERROR_SCHEMA_ID = 'Error';
+const ERROR_SCHEMA_ID = 'Error';
 
 // Matches what Fastify already returns for validation and not-found errors.
 export const errorResponseSchema = Type.Object(

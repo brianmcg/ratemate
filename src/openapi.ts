@@ -47,8 +47,12 @@ export const openapiOptions: SwaggerOptions = {
   },
 };
 
+// Readonly, as `schema.security` declares it: one instance is shared by every
+// route that names it.
+type SecurityRequirements = ReadonlyArray<Record<string, readonly string[]>>;
+
 // The two health probes, register and login. There is no session to protect yet.
-export const anonymous: Array<Record<string, string[]>> = [];
+export const anonymous: SecurityRequirements = [];
 
 // A mutating route reads the token the session carries.
-export const sessionAndCsrf = [{ sessionCookie: [], csrfToken: [] }];
+export const sessionAndCsrf: SecurityRequirements = [{ sessionCookie: [], csrfToken: [] }];
