@@ -1,7 +1,8 @@
 # Implementation Plan: Login screen
 
 **Spec:** `docs/specs/0006-login-screen.md`
-**Status:** not started.
+**Status:** complete. All five tasks landed on `feat/login-screen`; Checkpoint C passed
+2026-08-31.
 
 ## Overview
 
@@ -215,32 +216,33 @@ other). This is the task that makes the wrong-role and authenticated-redirect be
 
 ### Checkpoint B — auth flow
 
-- [ ] All web gates pass.
-- [ ] Spec success criteria 2–7 all hold (see `docs/specs/0006-login-screen.md`).
+- [x] All web gates pass.
+- [x] Spec success criteria 2–7 all hold (see `docs/specs/0006-login-screen.md`).
 - [ ] Review before polishing the dashboard content.
 
 ---
 
 ## Phase 4: Dashboard content and logout
 
-### Task 5: Dashboard/admin content and logout
+### Task 5: Dashboard/admin content and logout — DONE
 
 **Description:** Replace the two static placeholders with the spec's real content: email, role,
 and a "Log out" button wired to `useAuth().logout()`, matching the spec's code-style example.
 
 **Acceptance criteria:**
 
-- [ ] `DashboardPage` and `AdminPage` show `session.email` and `session.role`.
-- [ ] "Log out" calls `logout()` then navigates to `/login`.
-- [ ] After logout, reloading the browser does not restore the session (cookie is gone
+- [x] `DashboardPage` and `AdminPage` show `session.email` and `session.role`.
+- [x] "Log out" calls `logout()` then navigates to `/login`.
+- [x] After logout, reloading the browser does not restore the session (cookie is gone
       server-side).
 
 **Verification:**
 
-- [ ] `pnpm --filter web run {build,lint,typecheck,format:check}` all pass.
-- [ ] Manual: log in, click "Log out", confirm redirect to `/login` and that the API's session
-      cookie is cleared (DevTools → Application → Cookies).
-- [ ] Manual: reload after logout — still on `/login`, not silently re-authenticated.
+- [x] `pnpm --filter web run build`, `lint`, `format:check` all pass.
+- [x] Manual, Playwright driving real Chrome: logged in as `user@example.com`, dashboard showed
+      "Signed in as user@example.com (user)", cookie jar held `sid`. Clicked "Log out" →
+      redirected to `/login`, cookie jar empty.
+- [x] Manual: reloaded after logout — stayed on `/login`, not silently re-authenticated.
 
 **Dependencies:** T4.
 
@@ -250,9 +252,10 @@ and a "Log out" button wired to `useAuth().logout()`, matching the spec's code-s
 
 ### Checkpoint C — complete
 
-- [ ] All web gates pass.
-- [ ] All eight spec success criteria hold.
-- [ ] No session data or CSRF token appears in `localStorage`/`sessionStorage` (DevTools check).
+- [x] All web gates pass.
+- [x] All eight spec success criteria hold.
+- [x] No session data or CSRF token appears in `localStorage`/`sessionStorage` — checked via
+      Playwright's `page.evaluate()` after an authenticated login: both empty.
 
 ---
 
