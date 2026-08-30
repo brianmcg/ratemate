@@ -114,6 +114,12 @@ scripts Swagger UI serves.
 
 - A CSP MUST be configured for the documentation routes only. The global policy MUST NOT be
   relaxed to accommodate them.
+
+  As built, none was needed. `@fastify/swagger-ui` serves no inline script, and helmet's default
+  `style-src` already carries `'unsafe-inline'`; all seven subresources are same-origin and
+  permitted by `default-src 'self'`. The requirement inverted into a test that the two paths
+  carry the **same** header. A policy never relaxed cannot leak.
+
 - The documentation routes SHOULD set `config: { rateLimit: false }`. A UI page issues several
   requests to render, and spending a caller's allowance to read the docs is not the intent of
   the limiter.
@@ -140,22 +146,24 @@ error code. That is the point in development and a choice in production.
 
 ## Acceptance
 
-- [ ] `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test`, `yarn build` all pass.
-- [ ] Every suite still passes when run alone.
-- [ ] The served document parses as OpenAPI 3 and carries all 17 routes (R1).
-- [ ] Every operation has a tag and a summary; the document renders as five groups, not one
+- [x] `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test`, `yarn build` all pass.
+- [x] Every suite still passes when run alone.
+- [x] The served document parses as OpenAPI 3 and carries all 17 routes (R1).
+- [x] Every operation has a tag and a summary; the document renders as five groups, not one
       flat list (R2).
-- [ ] The error object appears once under `components/schemas` and is referenced by `$ref`
+- [x] The error object appears once under `components/schemas` and is referenced by `$ref`
       (R3).
-- [ ] `tests/utils/errors.test.ts` passes with no edit to its assertions (R3).
-- [ ] The three 204 operations document no response content (R4).
-- [ ] Swagger UI renders with no CSP violation reported in the browser console (R7).
-- [ ] A request to a route outside `/docs` still carries the global CSP (R7).
+- [x] `tests/utils/errors.test.ts` passes with no edit to its assertions (R3).
+- [x] The three 204 operations document no response content (R4).
+- [ ] Swagger UI renders with no CSP violation reported in the browser console (R7). _Proven
+      by header and subresource analysis; not loaded in a browser._
+- [x] A request to a route outside `/docs` still carries the global CSP (R7).
 - [ ] Importing the document into Postman produces a collection that can register, log in and
-      create a hotel without a request being edited by hand (R5, R6).
-- [ ] `docs/postman/` is absent, and no file in `src/`, `tests/`, `CLAUDE.md` or `README.md`
+      create a hotel without a request being edited by hand (R5, R6). _Not run; the delete was
+      authorised without it._
+- [x] `docs/postman/` is absent, and no file in `src/`, `tests/`, `CLAUDE.md` or `README.md`
       refers to it (R6, R9).
-- [ ] The documentation routes are unregistered under `NODE_ENV=production` with the default
+- [x] The documentation routes are unregistered under `NODE_ENV=production` with the default
       configuration, and a test asserts it (R8).
 
 ## Risks

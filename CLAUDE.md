@@ -8,6 +8,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 
 - `src/app.ts` — `buildApp()`: registers plugins, mounts routes under `/v1`. No side effects on import.
 - `src/schema-compilers.ts` — how this app compiles schemas: the `ajv` options and the schema controller `buildApp()` passes to `fastify()`. Both fail open, so both are guarded by `tests/app.test.ts`.
+- `src/openapi.ts` — what the generated document says about itself: info, `servers`, the security schemes, and the tag list. It restates no route schema.
 - `src/index.ts` — entry point: signal handlers and `listen()`. The only module with import-time side effects.
 - `src/db/schema/` — Drizzle tables, one per file; `columns.ts` has shared `id()`/`timestamps`; `index.ts` barrels.
 - `src/db/client.ts` — `createDbClient()` factory.
@@ -16,6 +17,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `src/db/seed.ts` — `yarn db:seed`, the only writer of the `admin` role.
 - `src/routes/` — route modules + barrel. `routes/health/` is mounted outside `/v1`.
 - `src/routes/hotels/` — the hotel tree. Everything hotel-scoped mounts beneath `/:hotelId`, including `routes/rooms/`.
+- `src/routes/docs/` — `docsPlugin`, which registers the generator and the UI at `/docs`, or nothing. Gated on `DOCS_ENABLED`.
 - `src/routes/scope.ts` — resolves and authorizes which hotel a request operates on. One file, one decision.
 - `src/routes/auth/`, `routes/users/` — not hotel-scoped: sessions, and the operator's account listing.
 - `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`, `auth`, `session`, `password`, `pagination`; barrelled at `@api/utils`.
@@ -61,6 +63,8 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - JSON Schema validates; it does not transform. Normalising a value — trimming a name, splitting a list — belongs in the service or, for config, in `parseEnv`. A schema MAY refuse a value it cannot fix: `hotels.name` carries `pattern: '\\S'` so a blank name is a 400, and `hotels.service.ts` trims what it accepts.
 - A flat file is fine for something with no schema or DB logic.
 - Re-export from `routes/index.ts` and register in `src/app.ts` with its own prefix.
+- Every route MUST declare `tags` and `summary`. They are what group and name it in the generated document; without them it lists as an untitled entry. `tests/app.test.ts` fails on a route missing either. Add `description` where behaviour is not evident from the path.
+- A route declares nothing for documentation beyond that. The document is generated from the schemas the route already carries, so a wrong document means a wrong schema.
 - Every `/v1` route except `auth/register` and `auth/login` MUST carry `authenticate`. A route reachable without it is anonymous, and nothing else will catch that. A resource mounted inside the hotels tree inherits it.
 - Services take the db instance as a parameter — never import a module-level one.
 - A response shape and the mapper that produces it live together in the module's `*.schema.ts`. The admin surface imports both rather than restating them: the shape of a resource MUST NOT differ by who is asking.
@@ -80,9 +84,10 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - A new error MUST be declared there with its own `ERR_*` code, not thrown inline. That file is the whole vocabulary a client has to understand.
 - The **code** is the identifier, not the message. A client branches on `code`; prose gets reworded. Fastify's own codes (`FST_ERR_VALIDATION`) pass through unchanged.
 - 5xx never returns its own message or its own code: a driver error's message is the failing SQL, table and column names included, and its code is part of the same failure. Both are replaced with `ERR_INTERNAL`. It goes to `request.log.error`; the client gets generic status text. This is deliberately not relaxed in development.
-- Declare `errorResponseSchema` for every error status a route can answer. A status left undeclared is one the generated documentation will not carry. Two are systematic rather than per-route:
+- Declare `errorResponse[NNN]` for every error status a route can answer. A status left undeclared is one the generated documentation will not carry. Two are systematic rather than per-route:
   - **400** -- any route carrying a `body`, `params` or `querystring` schema. Every strict schema, every refused coercion and every `minProperties` rule produces one. Only the four routes with no input schema do not: `GET /v1/auth/me`, `POST /v1/auth/logout` and the two health probes.
   - **429** -- every route the limiter covers, which is all of them except the two health probes, since those set `config: { rateLimit: false }`.
+- `errorResponse` is a map from status to a `$ref` at the one `errorResponseSchema`, registered with `addSchema()` under `$id: 'Error'` before any route. The document then carries one definition rather than a copy per response. Write the statuses out; do NOT replace them with a helper that spreads them in, because such a helper has to assert its own return type and the check that `reply.code()` matches the response map then rests on that assertion rather than on inference.
 - Declaring a status means `fast-json-stringify` writes that body, and it drops what the schema does not declare. So `errorResponseSchema` and `errorHandler` MUST agree: a field added to one and not the other vanishes from the wire rather than failing. `tests/utils/errors.test.ts` pins both against real routes -- probe routes carry no response map and cannot see it. The 429 matters most: the rate-limit plugin raises that error, not this codebase, so a plugin upgrade is what would move it.
 - A constraint violation MUST be translated in the service, with `isConstraintViolation`, so a driver error code never reaches HTTP wiring. Match the constraint by name: a second constraint on the table would otherwise report the wrong conflict.
 
@@ -182,6 +187,8 @@ The real risk is on the operator's screen: a tenant names their hotel, and the a
 - `parseEnv` builds its schema from the `NODE_ENV` of the source it is handed, never from the live `process.env`. The production shape drops every development default, and reading a module-level flag instead would put that branch beyond any test — it would then be exercised for the first time by a real production boot. `tests/utils/env.test.ts` covers it.
 - A configuration failure MUST report the path and the rule, never the value. `parseEnv` validates with `Value.Check` and `Value.Errors`, **not** `Value.Assert`: `Assert` throws carrying the whole parsed object as `cause.value`, and `env` is parsed at import, so the error escapes uncaught and Node prints a `cause` in full. One bad variable would put `COOKIE_SECRET`, `ADMIN_PASSWORD` and the database password in `DATABASE_URL` into the crash log. This is the boot-time form of the rule that a 5xx never returns a driver error's message.
 - `CORS_ORIGINS` is a comma-separated allowlist of origins allowed to send credentialed cross-origin requests.
+- `DOCS_ENABLED` defaults to `'true'` outside production and `'false'` under it, because the document publishes every path, parameter and error code. It is a `Type.Enum` of exactly `'true'` and `'false'`, so a typo fails the boot rather than reading as false. Disabled means the routes are never registered: a 403 would report that a document exists.
+- `API_PUBLIC_URL` is read only by the document, as the base URL it advertises. A wrong value misleads whoever reads the docs and cannot change what the API serves, which is why it keeps a development default in production rather than being required there.
 - `TRUST_PROXY` defaults to `'false'`. Leave it unless a proxy you control always fronts the app — a blanket `'true'` lets any client choose its own apparent IP, which is the identity both the logs and the rate limiter key on.
 
 ## When adding logging or exiting the process
@@ -205,10 +212,12 @@ The real risk is on the operator's screen: a tenant names their hotel, and the a
 - `/health/ready` checks dependencies concurrently with a 2s bound.
 - Add new checks in `health.service.ts` and decide deliberately: essential (fails readiness — `status: "error"`, 503, as Postgres does) or not (`status: "degraded"` on a **200**, as Redis does, since the rate limiter runs `skipOnError` and the instance still works).
 
-## When adding API docs or changing security headers
+## When changing API docs or security headers
 
 - `@fastify/helmet` runs with defaults. On JSON responses the live ones are `X-Content-Type-Options: nosniff` and HSTS.
-- Its default CSP will block Swagger UI's inline styles and scripts — configure CSP if you add API docs.
+- **No CSP is configured, and none is needed for the documentation UI.** It loads its scripts and styles from same-origin files, which `default-src 'self'` already allows, and it serves no inline script. `tests/app.test.ts` asserts the UI and a `/v1` route carry the _same_ header, and that the page has no inline `<script>` — which is what keeps one policy sufficient. A UI that started inlining would fail that test rather than fail silently in a browser.
+- The policy MUST NOT be relaxed for the documentation. `nosniff` and this CSP are two of the things stopping a browser rendering an API response as HTML.
+- The documentation routes carry `config: { rateLimit: false }`, set by an `onRoute` hook in `docsPlugin` because the UI declares its own routes. A page issues several requests to render, and reading the docs MUST NOT spend a caller's allowance.
 - `Cross-Origin-Resource-Policy: same-origin` does not conflict with the CORS allowlist: CORP governs no-cors loads, CORS governs `fetch()`.
 
 ## When modifying CI or the docker-compose services

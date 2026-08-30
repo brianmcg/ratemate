@@ -309,14 +309,14 @@ writing it again.
 
 **Acceptance criteria:**
 
-- [ ] The project map drops `docs/postman/`, and the rule that its URLs MUST be updated with
+- [x] The project map drops `docs/postman/`, and the rule that its URLs MUST be updated with
       the routes goes with it.
-- [ ] The helmet note states the CSP that is configured, rather than warning about what would
+- [x] The helmet note states the CSP that is configured, rather than warning about what would
       break.
-- [ ] "When adding a route or resource" requires a tag and a summary, and points at
+- [x] "When adding a route or resource" requires a tag and a summary, and points at
       `errorResponses()` rather than an inlined schema.
-- [ ] "When adding or reading configuration" names the new variable.
-- [ ] `tasks/plan.md` is moved to `docs/plans/0005-openapi-documentation.md`, with a
+- [x] "When adding or reading configuration" names the new variable.
+- [x] `tasks/plan.md` is moved to `docs/plans/0005-openapi-documentation.md`, with a
       "Deviations as built" section filled in.
 
 **Verification:** All five gates. `grep -ri postman` returns only the archived spec and plan.
@@ -328,9 +328,11 @@ writing it again.
 
 ### Checkpoint C: complete
 
-- [ ] Every acceptance box in `docs/specs/0005-openapi-documentation.md` is ticked.
-- [ ] All five gates pass, and every suite passes when run alone.
-- [ ] The plan is archived and `tasks/plan.md` is gone.
+- [ ] Every acceptance box in `docs/specs/0005-openapi-documentation.md` is ticked. **Ten of
+      twelve.** The two open ones are the browser CSP check and the Postman import, both left
+      deliberately: see the Task 5 and Task 7 deviations.
+- [x] All five gates pass, and every suite passes when run alone.
+- [x] The plan is archived and `tasks/plan.md` is gone.
 
 ---
 
@@ -528,3 +530,17 @@ R6 traded away, and it is the one place the trade is felt on every mutating requ
 each named the tool in a comment or a test title; neither is a package this system runs, so both
 were reworded. Every remaining mention is in `docs/specs/`, `docs/decisions/` or this plan, which
 are dated records and exempt.
+
+### Task 8
+
+**Half of this task landed in T7.** The project-map entry and the package-naming rule's file list
+both name `docs/postman/`, and T7's own acceptance required no reference to survive the delete.
+Doing them there rather than leaving a commit with a dangling reference was the smaller wrong.
+
+**R7's inversion is recorded in the spec, not only here.** The spec is a dated record, but a
+requirement that reads "a CSP MUST be configured" would misdirect the next reader, so the finding
+sits under R7 the way R4's already did. Both say what was measured and when.
+
+**Two acceptance boxes stay open.** The browser CSP check and the Postman import were each
+replaced by an analysis, and an analysis is not the thing. They are marked open rather than
+ticked with a caveat, because a ticked box with a footnote reads as done at a glance.
