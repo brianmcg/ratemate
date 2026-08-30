@@ -149,6 +149,11 @@ describe('env parsing', () => {
   });
 
   // Optional, so the app boots without them; only `yarn db:seed` reads them.
+  test('admin credentials stay optional', () => {
+    assert.equal(parseEnv({}).ADMIN_EMAIL, undefined);
+    assert.equal(parseEnv({ ADMIN_EMAIL: 'a@b.com' }).ADMIN_EMAIL, 'a@b.com');
+  });
+
   // The document publishes every path and parameter, so the default has to
   // differ by environment rather than being one value everywhere.
   test('DOCS_ENABLED reads as a boolean, and defaults on outside production', () => {
@@ -158,11 +163,6 @@ describe('env parsing', () => {
 
   test('refuses a DOCS_ENABLED that is neither true nor false', () => {
     assert.deepEqual(refusedFor({ DOCS_ENABLED: 'yes' }, /allowed values/v), ['/DOCS_ENABLED']);
-  });
-
-  test('admin credentials stay optional', () => {
-    assert.equal(parseEnv({}).ADMIN_EMAIL, undefined);
-    assert.equal(parseEnv({ ADMIN_EMAIL: 'a@b.com' }).ADMIN_EMAIL, 'a@b.com');
   });
 
   // Production drops every development default: a missing variable MUST fail the

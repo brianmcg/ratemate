@@ -6,6 +6,7 @@ import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
 import { hotelResponseSchema, toHotelResponse } from '@api/routes/hotels/hotels.schema.js';
 import { roomResponseSchema, toRoomResponse } from '@api/routes/rooms/rooms.schema.js';
+import { env } from '@api/utils/index.js';
 import type { ErrorResponse, OpenApiDocument, OpenApiResponse } from '@tests/types.js';
 
 // Both compiler settings fail open: the route keeps answering and quietly stops
@@ -221,15 +222,16 @@ describe('openapi document', () => {
     assert.match(page.payload, /<script src="\/docs\/static\//v);
   });
 
-  // A page issues several requests to render, and the limiter covers every
-  // route it is not told to skip.
+  // Reading the documentation MUST NOT spend a caller's allowance. The count
+  // MUST exceed RATE_LIMIT_MAX, or this passes with the exemption removed.
   test('exempts the documentation from the rate limit', async () => {
     const asset = '/docs/static/swagger-ui.css';
-    const requests = Array.from({ length: 12 }, async () => app.inject({ url: asset }));
+    const spent = env.RATE_LIMIT_MAX + 20;
+    const requests = Array.from({ length: spent }, async () => app.inject({ url: asset }));
     const responses = await Promise.all(requests);
     const statuses = new Set(responses.map(({ statusCode }) => statusCode));
 
-    assert.deepEqual([...statuses], [200]);
+    assert.deepEqual([...statuses], [200], `${spent} requests MUST all succeed`);
   });
 
   // A route added without either reads as an untitled entry in whatever a
@@ -276,18 +278,11 @@ describe('openapi document', () => {
   // session cookie. Only the two exceptions are stated per route.
   test('opens exactly the routes with no session to protect', () => {
     const open: string[] = [];
-    const guarded: string[] = [];
 
     for (const [path, operations] of Object.entries(document.paths)) {
       for (const [method, operation] of Object.entries(operations)) {
-        const schemes = operation.security?.flatMap((entry) => Object.keys(entry)) ?? [];
-
         if (operation.security?.length === 0) {
           open.push(`${method} ${path}`);
-        }
-
-        if (schemes.includes('csrfToken')) {
-          guarded.push(`${method} ${path}`);
         }
       }
     }
@@ -298,7 +293,27 @@ describe('openapi document', () => {
       'post /v1/auth/login',
       'post /v1/auth/register',
     ]);
-    assert.equal(guarded.length, 7);
+  });
+
+  // Derived from the method, never counted: a count stays right when a new
+  // mutating route omits the declaration, and fails only when one adds it.
+  test('declares the token on every route that requires one', () => {
+    const exempt = new Set(['post /v1/auth/register', 'post /v1/auth/login']);
+    const mutating = new Set(['post', 'patch', 'delete']);
+    const undeclared: string[] = [];
+
+    for (const [path, operations] of Object.entries(document.paths)) {
+      for (const [method, operation] of Object.entries(operations)) {
+        const where = `${method} ${path}`;
+        const schemes = operation.security?.flatMap((entry) => Object.keys(entry)) ?? [];
+
+        if (mutating.has(method) && !exempt.has(where) && !schemes.includes('csrfToken')) {
+          undeclared.push(where);
+        }
+      }
+    }
+
+    assert.deepEqual(undeclared, []);
   });
 
   // Fastify sends no body for a 204 whatever the schema says, so the document

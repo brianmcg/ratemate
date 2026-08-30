@@ -115,7 +115,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `buildApp()` MUST keep `schemaController: createSchemaController()`. It builds two `ajv` instances and picks by `httpPart`, so a query string, path segment and header are coerced — they carry only text — and a **JSON body is not**. Without the split, `{"name": 42}` stores the hotel name `"42"` and `{"number": true}` stores room number 1, instead of answering 400. It is called per `buildApp()`, so apps built and closed independently do not share an `ajv` pool. See `src/schema-compilers.ts` and `docs/decisions/0002`.
 - `useDefaults` is load-bearing and MUST NOT be disabled: it is what applies a schema's `default`, which `paginationQuerySchema` relies on for `limit`.
 - A test that sends a well-formed body proves nothing about coercion. A guard MUST send a wrong **type** that would coerce into a _valid_ value — a numeric password of eight digits, not `{"email": 42}`, which fails the email format either way and so discriminates nothing.
-- Register `rateLimitPlugin` _after_ `redisPlugin`; it reads the client that plugin decorates.
+- Register `rateLimitPlugin` _after_ `redisPlugin`, whose client it reads, and _after_ `docsPlugin`. The limiter attaches to routes registered after it, and that ordering is the whole of the documentation's exemption.
 - Await every `register()` so a failing plugin rejects at its own line rather than out of `listen()`.
 - Shutdown is bounded by `SHUTDOWN_TIMEOUT_MS` (default 10s) with an `unref()`ed timer: `server.close()` waits on in-flight requests and every `onClose` hook, so one hung request would otherwise hold the process until SIGKILL.
 - Adding a shared service means extending `src/fastify.d.ts` too.
@@ -217,7 +217,7 @@ The real risk is on the operator's screen: a tenant names their hotel, and the a
 - `@fastify/helmet` runs with defaults. On JSON responses the live ones are `X-Content-Type-Options: nosniff` and HSTS.
 - **No CSP is configured, and none is needed for the documentation UI.** It loads its scripts and styles from same-origin files, which `default-src 'self'` already allows, and it serves no inline script. `tests/app.test.ts` asserts the UI and a `/v1` route carry the _same_ header, and that the page has no inline `<script>` — which is what keeps one policy sufficient. A UI that started inlining would fail that test rather than fail silently in a browser.
 - The policy MUST NOT be relaxed for the documentation. `nosniff` and this CSP are two of the things stopping a browser rendering an API response as HTML.
-- The documentation routes carry `config: { rateLimit: false }`, set by an `onRoute` hook in `docsPlugin` because the UI declares its own routes. A page issues several requests to render, and reading the docs MUST NOT spend a caller's allowance.
+- The documentation routes are exempt from the limiter because `docsPlugin` is registered _before_ `rateLimitPlugin`, which attaches only to routes registered after it. A page issues several requests to render, and reading the docs MUST NOT spend a caller's allowance. Setting `config: { rateLimit: false }` from an `onRoute` hook does NOT work: the limiter reads that config in its own `onRoute` hook, which runs first, so the write lands too late to be seen.
 - `Cross-Origin-Resource-Policy: same-origin` does not conflict with the CORS allowlist: CORP governs no-cors loads, CORS governs `fetch()`.
 
 ## When modifying CI or the docker-compose services

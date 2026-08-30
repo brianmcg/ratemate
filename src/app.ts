@@ -43,8 +43,6 @@ export const buildApp = async () => {
 
   await server.register(dbPlugin);
   await server.register(redisPlugin);
-  // MUST follow redisPlugin, whose client it counts in.
-  await server.register(rateLimitPlugin);
 
   // Signs the session cookie. MUST precede any route that authenticates.
   await server.register(cookie, {
@@ -63,8 +61,12 @@ export const buildApp = async () => {
   server.addSchema(errorResponseSchema);
 
   // MUST precede every route plugin: the generator inside collects a route as
-  // that route registers.
+  // that route registers. MUST follow helmet, so its UI carries the same policy.
   await server.register(docsPlugin, { enabled: env.DOCS_ENABLED });
+
+  // MUST follow redisPlugin, whose client it counts in, and docsPlugin: it
+  // attaches only to routes registered after it, which is what exempts the docs.
+  await server.register(rateLimitPlugin);
 
   // Outside the version prefix, so a prober's URL survives a /v2.
   await server.register(healthRoutes, {

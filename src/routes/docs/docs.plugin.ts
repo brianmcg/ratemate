@@ -17,14 +17,6 @@ export const docsPlugin = fp(async (fastify: FastifyInstance, options: DocsOptio
     return;
   }
 
-  // A page issues several requests to render, and reading the documentation
-  // MUST NOT spend a caller's allowance.
-  fastify.addHook('onRoute', (route) => {
-    if (route.url.startsWith(DOCS_PREFIX)) {
-      route.config = { ...route.config, rateLimit: false };
-    }
-  });
-
   await fastify.register(import('@fastify/swagger'), openapiOptions);
 
   // The UI loads same-origin files, which `default-src 'self'` already allows,
