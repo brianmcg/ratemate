@@ -90,7 +90,7 @@ export const buildApp = async () => {
       customOptions: {
         // Fastify defaults this to true, which STRIPS an unknown key and
         // answers 200. Every strict schema here depends on the rejection
-        // instead. This fails open, so tests/utils/errors.test.ts guards it.
+        // instead. This fails open, so tests/app.test.ts guards it.
         removeAdditional: false,
       },
     },

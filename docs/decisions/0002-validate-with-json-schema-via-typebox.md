@@ -121,8 +121,8 @@ fail to resolve, silently.
 This was missed for the whole of spec 0004 and found only by reading Fastify's own guidance to
 "evaluate its behavior and verify if it meets the project requirements". A differential sweep
 of 34 hostile bodies against the old validator and the new one found 11 divergences, all
-coercion; the split reduces that to the one deliberate difference. `tests/utils/errors.test.ts`
-guards the configuration, and `hotels`, `rooms` and `auth` each guard it at a real route.
+coercion; the split reduces that to the one deliberate difference. `tests/app.test.ts` guards
+the configuration, and `hotels`, `rooms` and `auth` each guard it at a real route.
 
 ### Validation errors no longer echo the caller's key
 
@@ -157,7 +157,7 @@ wrong data. Two things bound it:
 
 - **An unexpected field is still dropped**, so a column added to a table cannot leak by being
   forgotten. `passwordHash` was checked explicitly, but those responses are built field by
-  field and would pass with the drop gone. `tests/utils/errors.test.ts` pins it where it is
+  field and would pass with the drop gone. `tests/app.test.ts` pins it where it is
   actually relied on: `toHotelResponse` and `toRoomResponse` spread a whole row, against the
   real response schemas.
 - **A value that genuinely cannot be written still fails**, and `errorHandler` replaces it with

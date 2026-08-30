@@ -4,8 +4,6 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { Type } from 'typebox';
 import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
-import { hotelResponseSchema, toHotelResponse } from '@api/routes/hotels/hotels.schema.js';
-import { roomResponseSchema, toRoomResponse } from '@api/routes/rooms/rooms.schema.js';
 import { RoomNotFound } from '@api/utils/index.js';
 import type { ErrorResponse } from '@tests/types.js';
 
@@ -26,8 +24,8 @@ describe('error contract', () => {
       throw new RoomNotFound();
     });
 
-    // Registered on the root instance, so this is the only probe that proves
-    // the root compiles JSON Schema at all.
+    // A 400 this suite can provoke without an application route. What the
+    // compilers themselves do with a body is tests/app.test.ts.
     app.post(
       '/__validates',
       {
@@ -37,51 +35,6 @@ describe('error contract', () => {
       },
       async () => ({ ok: true }),
     );
-
-    // A query string can only carry text, so it MUST be coerced. The body probe
-    // above MUST NOT be. Both are served by one instance, through the schema
-    // controller in buildApp.
-    app.get(
-      '/__query',
-      {
-        schema: {
-          querystring: Type.Object({ n: Type.Integer() }, { additionalProperties: false }),
-        },
-      },
-      async (request) => request.query as Record<string, unknown>,
-    );
-
-    // A column this API never meant to publish. Spread into each row, so it
-    // travels exactly as a real new column would.
-    const addedLater = { internalNote: 'not for the wire' };
-    const now = new Date();
-    const hotelRow = {
-      ...addedLater,
-      id: '00000000-0000-4000-8000-000000000001',
-      name: 'Seaview',
-      createdAt: now,
-      updatedAt: now,
-    };
-    const roomRow = {
-      ...addedLater,
-      id: '00000000-0000-4000-8000-000000000002',
-      hotelId: hotelRow.id,
-      number: 101,
-      beds: 2,
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    // The mappers spread a whole row, so a column added to a table reaches
-    // their return value. TypeScript does not stop it: excess-property
-    // checking does not apply to a spread, and neither mapper's declared
-    // return type mentions the field. The serializer is the only thing between
-    // a new column and the wire, so these use the real response schemas.
-    const hotelProbe = { schema: { response: { 200: hotelResponseSchema } } };
-    const roomProbe = { schema: { response: { 200: roomResponseSchema } } };
-
-    app.get('/__serializes-hotel', hotelProbe, async () => toHotelResponse(hotelRow));
-    app.get('/__serializes-room', roomProbe, async () => toRoomResponse(roomRow));
   });
 
   beforeEach(async () => {
@@ -139,22 +92,6 @@ describe('error contract', () => {
     assert.equal(response.json<ErrorResponse>().code, 'FST_ERR_VALIDATION');
   });
 
-  // Fastify defaults ajv to removeAdditional: true, under which an unknown key
-  // is STRIPPED and the route answers 200. Every strict schema in this codebase
-  // depends on the rejection instead, and that failure is silent: the route
-  // keeps working and merely stops enforcing. buildApp sets it to false.
-  test('an unknown body key is refused, not quietly stripped', async () => {
-    const response = await app.inject({
-      method: 'POST',
-      url: '/__validates',
-      headers: { 'content-type': 'application/json' },
-      payload: { number: 1, role: 'admin' },
-    });
-
-    assert.equal(response.statusCode, 400);
-    assert.equal(response.json<ErrorResponse>().code, 'FST_ERR_VALIDATION');
-  });
-
   // The key is the caller's, so echoing it puts attacker-chosen text in an
   // error a frontend may render. ajv names the rule, not the key.
   test('a rejected key is not echoed back to the caller', async () => {
@@ -168,59 +105,6 @@ describe('error contract', () => {
 
     assert.equal(response.statusCode, 400);
     assert.doesNotMatch(response.payload, /<img|onerror/v);
-  });
-
-  // Regression: ajv coerces by default, and Fastify applies one config to every
-  // part of a request. A JSON body already carries real types, so coercing one
-  // rewrites what the caller sent -- `{"name": 42}` became the hotel name "42",
-  // and `{"number": true}` became room number 1. buildValidator turns coercion
-  // off for the body only.
-  test('a json body is not type-coerced', async () => {
-    const response = await app.inject({
-      method: 'POST',
-      url: '/__validates',
-      headers: { 'content-type': 'application/json' },
-      payload: { number: '1' },
-    });
-
-    assert.equal(response.statusCode, 400);
-    assert.equal(response.json<ErrorResponse>().code, 'FST_ERR_VALIDATION');
-  });
-
-  test('the query string is still coerced, because it can only carry text', async () => {
-    const response = await app.inject({ url: '/__query?n=1' });
-
-    assert.equal(response.statusCode, 200);
-    assert.deepEqual(response.json(), { n: 1 }, 'MUST arrive as a number, not the string "1"');
-  });
-
-  // Parameter pollution. Fastify parses a repeated key into an array, which no
-  // scalar schema accepts, so the ambiguity is refused rather than resolved by
-  // silently taking the first or the last.
-  test('a duplicated query parameter is refused', async () => {
-    const response = await app.inject({ url: '/__query?n=1&n=2' });
-
-    assert.equal(response.statusCode, 400);
-  });
-
-  // ADR-0002 rests on this: `fast-json-stringify` writes only what the schema
-  // declares, so a column added to `hotels` or `rooms` cannot leak by being
-  // forgotten. The passwordHash assertions elsewhere do not cover it -- those
-  // responses are built field by field, and would pass with the drop gone.
-  // These two are the mappers that spread a row.
-  test('a field the response schema does not declare is dropped', async () => {
-    const hotel = await app.inject({ url: '/__serializes-hotel' });
-    const room = await app.inject({ url: '/__serializes-room' });
-
-    assert.equal(hotel.statusCode, 200);
-    assert.equal(room.statusCode, 200);
-    assert.ok(!hotel.payload.includes('internalNote'), 'a hotel column MUST NOT leak');
-    assert.ok(!room.payload.includes('internalNote'), 'a room column MUST NOT leak');
-
-    // The declared fields still arrive, so the assertions above cannot pass by
-    // the response being empty.
-    assert.equal(hotel.json<{ name: string }>().name, 'Seaview');
-    assert.equal(room.json<{ number: number }>().number, 101);
   });
 
   test('an unrouted url carries a code too', async () => {
