@@ -24,7 +24,6 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `docs/decisions/` — ADRs, `NNNN-name.md`. A decision that would be expensive to reverse MUST be recorded here rather than re-argued.
 - `docs/specs/` — one spec per phase of work. A new spec MUST be `NNNN-name.md`, numbered in order.
 - A spec MUST be implemented on its own branch, `feat/<name>`, branched from the commit that added it. The spec and its plan land on `main`; the implementation stays on the branch until reviewed. Implementing a spec directly on `main` leaves no diff to review.
-- `docs/postman/` — an importable collection for manual testing. Its URLs MUST be updated with the routes.
 - `tasks/plan.md` — the active plan, when there is one. Tooling expects that exact path, so it MUST NOT be renamed. On completion it MUST move to `docs/plans/NNNN-name.md`, numbered to match its spec.
 - `docs/plans/` — completed plans, numbered to match their spec.
 
@@ -232,7 +231,7 @@ The real risk is on the operator's screen: a tenant names their hotel, and the a
 - Sentences MUST be short.
 - Obligations MUST use RFC 2119 keywords: MUST, SHOULD, MAY.
 - Commit subjects MUST be imperative. A body MUST carry only a fact the diff cannot show; otherwise omit it.
-- A package MUST NOT be named in `src/`, `tests/`, `CLAUDE.md`, `README.md` or `docs/postman/` unless this system runs it. The question is what runs, not what `package.json` lists. A direct dependency runs. So does a compiler Fastify invokes on its own: `ajv` and `fast-json-stringify` are named deliberately, because a reader cannot find that behaviour under any other name. A removed package does not run, and naming one makes the reader carry a system that is not there — the comment rots the day the next one lands. These files describe the system as it is, to a reader who has never seen anything else. A rule states itself: what a schema accepts, what a setting guards. `docs/decisions/` and the numbered spec and plan are the exception — they are dated records of a decision already made, and a superseding ADR MUST name what it supersedes.
+- A package MUST NOT be named in `src/`, `tests/`, `CLAUDE.md` or `README.md` unless this system runs it. The question is what runs, not what `package.json` lists. A direct dependency runs. So does a compiler Fastify invokes on its own: `ajv` and `fast-json-stringify` are named deliberately, because a reader cannot find that behaviour under any other name. A removed package does not run, and naming one makes the reader carry a system that is not there — the comment rots the day the next one lands. These files describe the system as it is, to a reader who has never seen anything else. A rule states itself: what a schema accepts, what a setting guards. `docs/decisions/` and the numbered spec and plan are the exception — they are dated records of a decision already made, and a superseding ADR MUST name what it supersedes.
 
 ### Comments
 

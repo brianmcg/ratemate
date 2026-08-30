@@ -286,12 +286,13 @@ read / patched / deleted` tests, so coverage does not move. Manual reproduction 
 
 **Acceptance criteria:**
 
-- [ ] The document imports into Postman and produces a grouped collection.
+- [ ] The document imports into Postman and produces a grouped collection. _Not run: Brian
+      authorised the delete without it. See the deviation below._
 - [ ] Register, log in and create a hotel succeed without editing a generated request by hand.
-      If the CSRF token cannot be carried, that is a defect in Task 4, not a reason to keep
-      the collection.
-- [ ] `docs/postman/` is deleted.
-- [ ] No file in `src/`, `tests/`, `README.md` or `CLAUDE.md` refers to it.
+      _Not run. The document was checked to carry everything the flow needs; that is a proxy,
+      not the walk._
+- [x] `docs/postman/` is deleted.
+- [x] No file in `src/`, `tests/`, `README.md` or `CLAUDE.md` refers to it.
 
 **Verification:** All five gates. The Postman walk is manual and MUST be done before the
 delete is committed.
@@ -500,3 +501,30 @@ fail the boot for every deployment that keeps the documentation off.
 a list. This accepts exactly two values, so `Type.Enum` makes `DOCS_ENABLED=yes` fail the boot
 rather than read as false -- the safe direction for a flag that decides whether the shape of the
 API is published.
+
+### Task 7
+
+**The manual Postman walk was not performed.** Brian authorised the delete without it. What was
+checked instead, against the served document:
+
+- `servers` carries a base URL.
+- `POST /v1/auth/register` and `POST /v1/auth/login` declare an `email`+`password` body and
+  `security: []`.
+- `POST /v1/hotels` declares a `name` body and requires both `sessionCookie` and `csrfToken`.
+- `GET /v1/auth/me` returns `csrfToken`, so a client can obtain the value the header needs.
+- The scheme names the header exactly: `X-CSRF-Token`.
+
+That is everything the flow needs to be _expressible_. It is not proof that an import produces
+a working collection, and the two are not the same claim.
+
+**One thing an imported collection will not do, and the deleted one did.** The session cookie is
+`httpOnly` and a client stores it automatically, but the CSRF token has to be read out of a
+login response and put into a header. The generated document says the header is required and
+where its value comes from; it cannot chain the two. That chaining was among the 95 script lines
+R6 traded away, and it is the one place the trade is felt on every mutating request.
+
+**References removed beyond the directory itself.** `CLAUDE.md` lost the project-map entry and
+`docs/postman/` from the package-naming rule's file list. `src/openapi.ts` and `tests/app.test.ts`
+each named the tool in a comment or a test title; neither is a package this system runs, so both
+were reworded. Every remaining mention is in `docs/specs/`, `docs/decisions/` or this plan, which
+are dated records and exempt.

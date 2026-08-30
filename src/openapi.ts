@@ -16,8 +16,7 @@ export const openapiOptions: SwaggerOptions = {
       description: 'Sessions, hotels and the rooms beneath them.',
       version: '1.0.0',
     },
-    // What a client generated from this document will call. Postman reads it as
-    // the collection's base URL.
+    // The base URL a client generated from this document will call.
     servers: [{ url: env.API_PUBLIC_URL }],
     components: {
       securitySchemes: {

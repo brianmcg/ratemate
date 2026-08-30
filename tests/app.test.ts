@@ -172,7 +172,7 @@ describe('openapi document', () => {
     return found;
   };
 
-  test('is a version of OpenAPI that Postman imports', () => {
+  test('is a version of OpenAPI that client generators read', () => {
     assert.match(document.openapi, /^3\./v);
   });
 
