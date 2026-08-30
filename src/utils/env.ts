@@ -4,9 +4,6 @@ import { Value } from 'typebox/value';
 // eslint-disable-next-line import-x/no-unassigned-import -- loads dotenv's side effect of populating process.env
 import 'dotenv/config';
 
-// Read from process.env, not `env`: it shapes the schema below.
-const isProduction = process.env.NODE_ENV === 'production';
-
 const parseList = (value: string) =>
   value
     .split(',')
@@ -15,7 +12,7 @@ const parseList = (value: string) =>
 
 // Production MUST have no default, so a missing variable fails at boot rather
 // than connecting to localhost and looking healthy.
-const connectionString = (developmentDefault: string) =>
+const connectionString = (isProduction: boolean, developmentDefault: string) =>
   isProduction
     ? Type.String({ format: 'uri' })
     : Type.String({ format: 'uri', default: developmentDefault });
@@ -34,42 +31,50 @@ const parseTrustProxy = (value: string): boolean | string[] => {
   return parseList(value);
 };
 
-const envSchema = Type.Object({
-  NODE_ENV: Type.Enum(['development', 'test', 'production'], { default: 'development' }),
-  DATABASE_URL: connectionString('postgres://user:password@127.0.0.1:5432/postgres'),
-  REDIS_URL: connectionString('redis://127.0.0.1:6379/'),
-  PORT: Type.Integer({ default: 8080 }),
-  HOST: Type.String({ default: '127.0.0.1' }),
-  // Origins allowed to send credentialed cross-origin requests. Validated as
-  // the string it arrives as; parseEnv splits it below.
-  CORS_ORIGINS: Type.String({ default: 'http://localhost:3000' }),
-  TRUST_PROXY: Type.String({ default: 'false' }),
-  // Counted in Redis, so replicas share one allowance.
-  RATE_LIMIT_MAX: Type.Integer({ exclusiveMinimum: 0, default: 100 }),
-  RATE_LIMIT_WINDOW: Type.String({ default: '1 minute' }),
-  // Applied to register and login alike, far stricter than the global one and
-  // over a long window: credential stuffing and address enumeration are slow
-  // and patient rather than bursty. The limiter keys by method and url, so the
-  // two routes still get independent counters from this one policy.
-  AUTH_RATE_LIMIT_MAX: Type.Integer({ exclusiveMinimum: 0, default: 10 }),
-  AUTH_RATE_LIMIT_WINDOW: Type.String({ default: '15 minutes' }),
-  // Pino's levels. 'info' carries the per-request lines.
-  LOG_LEVEL: Type.Enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'], {
-    default: 'info',
-  }),
-  // Signs the session cookie. Production MUST set its own; the development
-  // default is public and signs nothing worth forging.
-  COOKIE_SECRET: isProduction
-    ? Type.String({ minLength: 32 })
-    : Type.String({ minLength: 32, default: 'development-cookie-secret-not-for-production' }),
-  // Read only by `yarn db:seed`. Optional, so the app boots without them.
-  ADMIN_EMAIL: Type.Optional(Type.String()),
-  ADMIN_PASSWORD: Type.Optional(Type.String()),
-  // Refreshed on every read, so this bounds idle time, not total session age.
-  SESSION_TTL_S: Type.Integer({ exclusiveMinimum: 0, default: 604_800 }),
-  // SHOULD stay below the orchestrator's grace period (Kubernetes: 30s).
-  SHUTDOWN_TIMEOUT_MS: Type.Integer({ exclusiveMinimum: 0, default: 10_000 }),
-});
+// Built per call, not once at import. Production drops the development
+// defaults, so the two shapes are different schemas. A module-level flag read
+// from the live process.env would make that branch unreachable from a test,
+// and it is the branch whose failure is a production boot against localhost.
+const buildEnvSchema = (isProduction: boolean) =>
+  Type.Object({
+    NODE_ENV: Type.Enum(['development', 'test', 'production'], { default: 'development' }),
+    DATABASE_URL: connectionString(
+      isProduction,
+      'postgres://user:password@127.0.0.1:5432/postgres',
+    ),
+    REDIS_URL: connectionString(isProduction, 'redis://127.0.0.1:6379/'),
+    PORT: Type.Integer({ default: 8080 }),
+    HOST: Type.String({ default: '127.0.0.1' }),
+    // Origins allowed to send credentialed cross-origin requests. Validated as
+    // the string it arrives as; parseEnv splits it below.
+    CORS_ORIGINS: Type.String({ default: 'http://localhost:3000' }),
+    TRUST_PROXY: Type.String({ default: 'false' }),
+    // Counted in Redis, so replicas share one allowance.
+    RATE_LIMIT_MAX: Type.Integer({ exclusiveMinimum: 0, default: 100 }),
+    RATE_LIMIT_WINDOW: Type.String({ default: '1 minute' }),
+    // Applied to register and login alike, far stricter than the global one and
+    // over a long window: credential stuffing and address enumeration are slow
+    // and patient rather than bursty. The limiter keys by method and url, so the
+    // two routes still get independent counters from this one policy.
+    AUTH_RATE_LIMIT_MAX: Type.Integer({ exclusiveMinimum: 0, default: 10 }),
+    AUTH_RATE_LIMIT_WINDOW: Type.String({ default: '15 minutes' }),
+    // Pino's levels. 'info' carries the per-request lines.
+    LOG_LEVEL: Type.Enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'], {
+      default: 'info',
+    }),
+    // Signs the session cookie. Production MUST set its own; the development
+    // default is public and signs nothing worth forging.
+    COOKIE_SECRET: isProduction
+      ? Type.String({ minLength: 32 })
+      : Type.String({ minLength: 32, default: 'development-cookie-secret-not-for-production' }),
+    // Read only by `yarn db:seed`. Optional, so the app boots without them.
+    ADMIN_EMAIL: Type.Optional(Type.String()),
+    ADMIN_PASSWORD: Type.Optional(Type.String()),
+    // Refreshed on every read, so this bounds idle time, not total session age.
+    SESSION_TTL_S: Type.Integer({ exclusiveMinimum: 0, default: 604_800 }),
+    // SHOULD stay below the orchestrator's grace period (Kubernetes: 30s).
+    SHUTDOWN_TIMEOUT_MS: Type.Integer({ exclusiveMinimum: 0, default: 10_000 }),
+  });
 
 // Composed explicitly, and in this order. Clean drops the rest of process.env,
 // Default fills what was not set, Convert turns the strings an environment
@@ -83,6 +88,10 @@ const envSchema = Type.Object({
 // the object they are handed, so passing process.env straight through would
 // strip every variable this schema does not declare from the live environment.
 export const parseEnv = (source: Record<string, string | undefined>) => {
+  // NODE_ENV shapes the schema and is itself one of the variables it declares.
+  // Taken from the source, so parsing depends on nothing but its argument.
+  const envSchema = buildEnvSchema(source.NODE_ENV === 'production');
+
   const parsed = Value.Convert(
     envSchema,
     Value.Default(envSchema, Value.Clean(envSchema, { ...source })),

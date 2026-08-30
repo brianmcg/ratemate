@@ -8,10 +8,9 @@ import { parseEnv } from '@api/utils/index.js';
 // Configuration is read once, at boot, so a mistake here fails the process
 // rather than a request. Nothing covered this before the JSON Schema migration.
 //
-// parseEnv is driven with an explicit source. The production branches cannot be
-// exercised this way -- the schema is shaped by process.env.NODE_ENV when the
-// module loads -- so those are asserted in the development shape only, and the
-// production rule is stated in the comment that carries it.
+// parseEnv is driven with an explicit source, and builds its schema from that
+// source's NODE_ENV. So the production shape is reachable here, rather than
+// only on a real production boot.
 describe('env parsing', () => {
   const secret = 'a-cookie-secret-of-at-least-32-chars';
 
@@ -170,5 +169,45 @@ describe('env parsing', () => {
   test('admin credentials stay optional', () => {
     assert.equal(parseEnv({}).ADMIN_EMAIL, undefined);
     assert.equal(parseEnv({ ADMIN_EMAIL: 'a@b.com' }).ADMIN_EMAIL, 'a@b.com');
+  });
+
+  // Production drops every development default. A missing variable MUST fail
+  // the boot rather than connect to localhost and look healthy, which is the
+  // failure nobody would see until the wrong database answered.
+  describe('under NODE_ENV=production', () => {
+    const complete = {
+      NODE_ENV: 'production',
+      DATABASE_URL: 'postgres://user:password@db:5432/app',
+      REDIS_URL: 'redis://cache:6379/',
+      COOKIE_SECRET: secret,
+    };
+
+    test('refuses a missing connection string or cookie secret', () => {
+      const password = 'a-password-that-must-never-be-logged';
+      let thrown: unknown;
+
+      try {
+        parseEnv({ NODE_ENV: 'production', ADMIN_PASSWORD: password });
+      } catch (error) {
+        thrown = error;
+      }
+
+      const printed = inspect(thrown, { depth: null });
+
+      assert.match(
+        printed,
+        /must have required properties DATABASE_URL, REDIS_URL, COOKIE_SECRET/v,
+        'all three MUST lose their development default',
+      );
+      assert.ok(!printed.includes(password), 'ADMIN_PASSWORD MUST NOT reach the crash log');
+    });
+
+    test('takes the configuration it is given, with no localhost fallback', () => {
+      const env = parseEnv(complete);
+
+      assert.equal(env.DATABASE_URL, complete.DATABASE_URL);
+      assert.equal(env.REDIS_URL, complete.REDIS_URL);
+      assert.equal(env.COOKIE_SECRET, secret);
+    });
   });
 });
