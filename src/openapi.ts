@@ -1,4 +1,5 @@
 import type { SwaggerOptions } from '@fastify/swagger';
+import { env } from '@api/utils/index.js';
 
 // The document is generated from the schemas the routes already declare. No
 // schema is restated here, and a wrong document means a wrong route schema.
@@ -15,6 +16,9 @@ export const openapiOptions: SwaggerOptions = {
       description: 'Sessions, hotels and the rooms beneath them.',
       version: '1.0.0',
     },
+    // What a client generated from this document will call. Postman reads it as
+    // the collection's base URL.
+    servers: [{ url: env.API_PUBLIC_URL }],
     components: {
       securitySchemes: {
         // Neither is readable by script, and neither can be set cross-site

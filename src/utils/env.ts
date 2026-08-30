@@ -66,6 +66,13 @@ const buildEnvSchema = (isProduction: boolean) =>
     SESSION_TTL_S: Type.Integer({ exclusiveMinimum: 0, default: 604_800 }),
     // SHOULD stay below the orchestrator's grace period (Kubernetes: 30s).
     SHUTDOWN_TIMEOUT_MS: Type.Integer({ exclusiveMinimum: 0, default: 10_000 }),
+    // Serving the document publishes every path, parameter and error code. Off
+    // in production unless an operator asks for it. An enum, so a typo fails the
+    // boot rather than reading as false.
+    DOCS_ENABLED: Type.Enum(['true', 'false'], { default: isProduction ? 'false' : 'true' }),
+    // Read only by the document, as the base URL a client should call. A wrong
+    // value misleads a reader of the docs; it cannot affect what the API serves.
+    API_PUBLIC_URL: Type.String({ format: 'uri', default: 'http://127.0.0.1:8080' }),
   });
 
 export const parseEnv = (source: Record<string, string | undefined>) => {
@@ -90,11 +97,12 @@ export const parseEnv = (source: Record<string, string | undefined>) => {
     throw new Error(`invalid configuration: ${[...new Set(failures)].join('; ')}`);
   }
 
-  // JSON Schema validates but does not transform, so these two are parsed here.
+  // JSON Schema validates but does not transform, so these three are parsed here.
   return {
     ...parsed,
     CORS_ORIGINS: parseList(parsed.CORS_ORIGINS),
     TRUST_PROXY: parseTrustProxy(parsed.TRUST_PROXY),
+    DOCS_ENABLED: parsed.DOCS_ENABLED === 'true',
   };
 };
 

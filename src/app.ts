@@ -2,10 +2,15 @@
 // the program only through a real import.
 import cookie from '@fastify/cookie';
 import fastify from 'fastify';
-import { openapiOptions } from './openapi.js';
 import { ajvOptions, createSchemaController } from './schema-compilers.js';
 import { dbPlugin } from '@api/db/index.js';
-import { authRoutes, healthRoutes, hotelRoutes, userRoutes } from '@api/routes/index.js';
+import {
+  authRoutes,
+  docsPlugin,
+  healthRoutes,
+  hotelRoutes,
+  userRoutes,
+} from '@api/routes/index.js';
 import {
   env,
   errorHandler,
@@ -17,7 +22,6 @@ import {
 } from '@api/utils/index.js';
 
 const API_VERSION = 'v1';
-const DOCS_PREFIX = '/docs';
 
 // MUST NOT listen, install signal handlers, or run anything on import;
 // src/index.ts owns that. Tests build and close an instance without a port.
@@ -58,21 +62,9 @@ export const buildApp = async () => {
   // schemas registered when it was registered, not when it is served.
   server.addSchema(errorResponseSchema);
 
-  // MUST precede every route plugin: the generator collects a route as it is
-  // registered, and sees nothing registered before it.
-  await server.register(import('@fastify/swagger'), openapiOptions);
-
-  // A documentation page issues several requests to render, and reading it MUST
-  // NOT spend a caller's allowance.
-  server.addHook('onRoute', (route) => {
-    if (route.url.startsWith(DOCS_PREFIX)) {
-      route.config = { ...route.config, rateLimit: false };
-    }
-  });
-
-  // The UI loads same-origin files, which `default-src 'self'` already allows,
-  // so relaxing helmet's policy here would widen it for nothing.
-  await server.register(import('@fastify/swagger-ui'), { routePrefix: DOCS_PREFIX });
+  // MUST precede every route plugin: the generator inside collects a route as
+  // that route registers.
+  await server.register(docsPlugin, { enabled: env.DOCS_ENABLED });
 
   // Outside the version prefix, so a prober's URL survives a /v2.
   await server.register(healthRoutes, {

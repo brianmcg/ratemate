@@ -246,16 +246,16 @@ unregistered path reports nothing.
 
 **Acceptance criteria:**
 
-- [ ] The variable is declared in `src/utils/env.ts` and `.env.example`.
-- [ ] Under `NODE_ENV=production` with no override, the docs paths 404 and the document is not
+- [x] The variable is declared in `src/utils/env.ts` and `.env.example`.
+- [x] Under `NODE_ENV=production` with no override, the docs paths 404 and the document is not
       built.
-- [ ] Setting the variable serves them under production too.
-- [ ] `tests/utils/env.test.ts` covers the default in both shapes, as it does for the rest.
+- [x] Setting the variable serves them under production too.
+- [x] `tests/utils/env.test.ts` covers the default in both shapes, as it does for the rest.
 
 **Verification:**
 
-- [ ] All five gates.
-- [ ] A test asserts the docs route 404s under a production-shaped environment.
+- [x] All five gates.
+- [x] A test asserts the docs route 404s under a production-shaped environment.
 
 **Dependencies:** T5.
 **Files likely touched:** `src/utils/env.ts`, `.env.example`, `src/app.ts`,
@@ -266,9 +266,9 @@ unregistered path reports nothing.
 
 ### Checkpoint B: after Tasks 5-6
 
-- [ ] All five gates pass, and every suite passes when run alone.
-- [ ] The UI renders; the global CSP is untouched.
-- [ ] The document is absent under a production environment, and its absence is tested.
+- [x] All five gates pass, and every suite passes when run alone.
+- [x] The UI renders; the global CSP is untouched.
+- [x] The document is absent under a production environment, and its absence is tested.
 
 ---
 
@@ -476,3 +476,27 @@ because `@fastify/swagger` alone serves nothing.
 **The rate-limit exemption needs an `onRoute` hook.** swagger-ui declares its own routes, so
 `config: { rateLimit: false }` cannot be written onto them. A hook matching the prefix sets it,
 and it MUST be registered before swagger-ui or it sees none of them.
+
+### Task 6
+
+**The gate is a plugin taking the flag, not a branch inside `buildApp()`.** `env` is parsed at
+import and cannot be varied per test, so a branch reading `env.DOCS_ENABLED` inside `buildApp()`
+would leave the disabled path testable only by spawning a child process with a production-shaped
+environment. `docsPlugin({ enabled })` moves the decision to something a test can call both ways,
+on a bare Fastify instance needing neither postgres nor redis.
+
+The acceptance criterion is therefore met by two tests rather than one:
+`tests/routes/docs/docs.test.ts` proves the plugin registers nothing when disabled, and
+`tests/utils/env.test.ts` proves the production shape defaults it off. Together they are the
+property; neither is it alone.
+
+**`API_PUBLIC_URL` lands here, folded in from T1.** The document's `servers` entry is what Postman
+reads as a collection's base URL. It keeps its development default in every environment rather
+than becoming required under production, because it is read only by the document: a wrong value
+misleads someone reading the docs and cannot change what the API serves. Making it required would
+fail the boot for every deployment that keeps the documentation off.
+
+**`DOCS_ENABLED` is an enum, not a free string.** `TRUST_PROXY` is a string because it also accepts
+a list. This accepts exactly two values, so `Type.Enum` makes `DOCS_ENABLED=yes` fail the boot
+rather than read as false -- the safe direction for a flag that decides whether the shape of the
+API is published.
