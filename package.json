@@ -1,59 +1,25 @@
 {
   "name": "fastify-drizzle-quick-start",
-  "version": "1.0.0",
-  "description": "Quick start for Fastify, TypeScript, ESlint, Prettier and DrizzleORM",
   "private": true,
-  "type": "module",
+  "packageManager": "pnpm@11.24.0+sha512.bd27e345e976dcb0be0b7a1228217b049a817e21b1f355c90dbe7dc46671895a8bc1e6d06c24554505ea93ea0b45f489a27ec1bfbc8de6a9659fca0f16fa0000",
   "engines": {
     "node": ">=24.19.0"
   },
-  "packageManager": "yarn@1.22.22",
-  "repository": "https://github.com/Looskie/fastify-drizzle-quick-start.git",
-  "author": "Cody Miller <50378828+Looskie@users.noreply.github.com>",
-  "license": "UNLICENSED",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "24.19.0"
+    }
+  },
   "scripts": {
-    "lint": "xo",
-    "dev": "yarn db:migrate && tsx watch --clear-screen=false src/index.ts",
-    "prettier": "prettier --write .",
-    "format:check": "prettier --check .",
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "tsx src/db/migrate.ts",
-    "db:migrate:dist": "node dist/db/migrate.js",
-    "db:seed": "tsx src/db/seed.ts",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "NODE_ENV=test LOG_LEVEL=silent DATABASE_URL=${TEST_DATABASE_URL:-postgres://user:password@127.0.0.1:5432/fastify_drizzle_test} tsx --test --test-concurrency=1 \"tests/**/*.test.ts\"",
-    "test:watch": "yarn test --watch",
-    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.build.json && tsc-alias -p tsconfig.build.json && node -e \"require('fs').cpSync('src/db/migrations','dist/db/migrations',{recursive:true})\"",
-    "start": "node dist/index.js"
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "format:check": "turbo run format:check",
+    "test": "turbo run test"
   },
   "devDependencies": {
-    "@types/node": "^26.3.0",
-    "drizzle-kit": "^0.31.10",
-    "pino-pretty": "^13.1.3",
-    "prettier": "^3.9.6",
-    "tsc-alias": "^1.9.2",
-    "tsx": "^4.23.12",
-    "typescript": "^6.0.3",
-    "xo": "^4.0.0"
-  },
-  "dependencies": {
-    "@fastify/ajv-compiler": "^4.0.6",
-    "@fastify/cookie": "^11.1.2",
-    "@fastify/cors": "^11.3.0",
-    "@fastify/error": "^4.2.0",
-    "@fastify/helmet": "^13.1.1",
-    "@fastify/rate-limit": "^11.2.0",
-    "@fastify/swagger": "^9.8.1",
-    "@fastify/swagger-ui": "^6.1.1",
-    "@fastify/type-provider-typebox": "^6.1.0",
-    "@node-rs/argon2": "^2.1.0",
-    "dotenv": "^17.4.2",
-    "drizzle-orm": "^0.45.2",
-    "fastify": "^5.12.1",
-    "fastify-plugin": "^6.0.0",
-    "pino": "^10.3.1",
-    "postgres": "^3.4.9",
-    "redis": "^6.2.1",
-    "typebox": "^1.3.22"
+    "turbo": "^2.10.12"
   }
 }

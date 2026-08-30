@@ -20,10 +20,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
 
-    # The same images docker-compose.yml runs locally, pinned to the same major
-    # versions, so a failure here is reproducible with `docker compose up -d`.
-    # Credentials match the development defaults in src/utils/env.ts, which is
-    # what lets `yarn test` run with no configuration.
+    # The same images apps/api/docker-compose.yml runs locally, pinned to the
+    # same major versions, so a failure here is reproducible with
+    # `docker compose up -d` in that directory. Credentials match the
+    # development defaults in apps/api/src/utils/env.ts, which is what lets
+    # `pnpm run test` run with no configuration.
     #
     # The health options matter: without them the job races the containers and
     # fails intermittently on a connection refused that has nothing to do with
@@ -56,44 +57,41 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Before setup-node, so the yarn on PATH is the one packageManager pins.
-      - name: Enable corepack
-        run: corepack enable
-
-      # node-version-file rather than a literal: .nvmrc is the single source of
-      # truth, so CI cannot drift from what developers run locally.
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      # pnpm/setup installs pnpm and Node in one step, reading versions from
+      # package.json (packageManager, devEngines.runtime) -- it does not read
+      # .nvmrc, so root package.json's devEngines.runtime MUST be kept equal
+      # to .nvmrc by hand. require-lockfile runs `pnpm install
+      # --frozen-lockfile`, which fails rather than silently resolving a
+      # different tree when pnpm-lock.yaml is out of step with package.json.
+      - name: Set up pnpm and Node
+        uses: pnpm/setup@v2
         with:
-          node-version-file: .nvmrc
-          cache: yarn
-
-      # --frozen-lockfile fails rather than silently resolving a different tree
-      # when yarn.lock is out of step with package.json.
-      - name: Install dependencies
-        run: yarn install --frozen-lockfile
+          cache: true
+          require-lockfile: true
 
       # Ordered cheapest first, so an obvious failure reports in seconds rather
       # than after the suite has run. Each is a separate step so the failing
-      # gate is named in the UI instead of buried in one log.
+      # gate is named in the UI instead of buried in one log. Each runs
+      # through turbo across every package that declares the script; a
+      # package without it is skipped rather than failing.
       - name: Typecheck
-        run: yarn typecheck
+        run: pnpm run typecheck
 
       - name: Lint
-        run: yarn lint
+        run: pnpm run lint
 
       # prettier --check, not --write: the writing script would rewrite files
       # inside this container and pass regardless.
       - name: Check formatting
-        run: yarn format:check
+        run: pnpm run format:check
 
       # Creates and migrates its own fastify_drizzle_test database against the
       # postgres service above; no setup step needed here.
       - name: Test
-        run: yarn test
+        run: pnpm run test
 
       # Last because it is the slowest and the least likely to fail alone --
       # but it does typecheck against tsconfig.build.json, which excludes the
-      # tests, so it can still catch what `yarn typecheck` does not.
+      # tests, so it can still catch what `pnpm run typecheck` does not.
       - name: Build
-        run: yarn build
+        run: pnpm run build

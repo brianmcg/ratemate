@@ -1,44 +1,35 @@
 # fastify-drizzle-quick-start
 
-Quick start for Fastify, TypeScript, XO, Prettier and DrizzleORM
+A pnpm/turbo monorepo: a Fastify + DrizzleORM (Postgres) + Redis API, and a React frontend.
 
-## Quick Start
+## Workspace layout
 
-### Comes equipped with
+- `apps/api` — the API. See `apps/api/README.md` and `apps/api/CLAUDE.md`.
+- `apps/web` — the frontend. See `apps/web/README.md` and `apps/web/CLAUDE.md`.
 
-- Dockerfile including postgres and redis
-- TypeScript
-- XO
-- Prettier
-- DrizzleORM
-- Fastify
-- TypeBox
-- OpenAPI documentation, generated from the route schemas
-
-### Prerequisites
+## Prerequisites
 
 - [Docker](https://docs.docker.com/get-docker/)
-- [Yarn](https://yarnpkg.com/getting-started/install)
-- [NodeJS](https://nodejs.org/en/download/)
+- [Node.js](https://nodejs.org/en/download/), pinned to `.nvmrc` — run `nvm use` before anything else
+- [pnpm](https://pnpm.io/installation) via Corepack — run `corepack enable` once per Node version if `pnpm` isn't found
 
-### Getting Started
+## Getting started
 
 1. Clone the repo
-2. Run `yarn install`
-3. Run `docker-compose up -d` (-d to detach from the terminal)
-4. Run `yarn dev` to start the dev server
-5. Open <http://127.0.0.1:8080/docs> to read the API
-6. Make your changes
-7. Run `yarn lint` to lint your code
-8. Run `yarn build` to build the project
-9. Run `yarn start` to start the production server
+2. Run `pnpm install`
+3. Run `pnpm dev` to start every app's dev server, or `pnpm --filter api run dev` / `pnpm --filter web run dev` for one
 
-### The API documentation
+## Commands
 
-`/docs` serves Swagger UI, and `/docs/json` the OpenAPI document behind it. Both
-are generated from the schemas the routes already declare, so a route is
-documented the moment it is written and no second copy can drift.
+Each runs the same script across every package that declares it, via `turbo`:
 
-`DOCS_ENABLED` gates them. It defaults to on outside production and off under
-it, because the document publishes every path, parameter and error code. Off
-means the routes are never registered, so `/docs` is a 404 rather than a 403.
+| Command             | What it does                      |
+| ------------------- | --------------------------------- |
+| `pnpm dev`          | Start every app's dev server      |
+| `pnpm build`        | Build every app                   |
+| `pnpm lint`         | Lint every app                    |
+| `pnpm typecheck`    | Typecheck every app               |
+| `pnpm format:check` | Check formatting, without writing |
+| `pnpm test`         | Run every app's test suite        |
+
+Scope any of these to one package with `--filter`, e.g. `pnpm --filter api run test`.
