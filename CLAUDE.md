@@ -32,6 +32,7 @@ Run from the repo root; each fans out through `turbo` to every package that has 
 | `pnpm lint`         | Lint every app                         |
 | `pnpm typecheck`    | Typecheck every app                    |
 | `pnpm format:check` | Check formatting, without writing      |
+| `pnpm prettier`     | Format every app, writing              |
 | `pnpm test`         | Run every app's test suite             |
 
 Scope to one package with `--filter`: `pnpm --filter api run test`. Or `cd` into the package and run its scripts directly — each package's own `CLAUDE.md` documents its commands that way.

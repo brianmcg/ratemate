@@ -17,6 +17,7 @@
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
     "format:check": "turbo run format:check",
+    "prettier": "turbo run prettier",
     "test": "turbo run test"
   },
   "devDependencies": {

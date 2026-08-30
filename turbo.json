@@ -18,6 +18,10 @@
     "format:check": {
       "outputs": []
     },
+    "prettier": {
+      "outputs": [],
+      "cache": false
+    },
     "test": {
       "outputs": [],
       "cache": false
