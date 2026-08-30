@@ -64,6 +64,33 @@ describe('rooms routes', () => {
     assert.equal(listed.json<RoomListResponse>().items.length, 0, 'neither MUST be stored');
   });
 
+  // Both columns are 32-bit integers, so an unbounded schema let Postgres raise
+  // on overflow: a value the schema could refuse arrived as a 500 instead. The
+  // update body inherits the bound through Type.Partial.
+  test('a room value past the column limit is a 400, not a 500', async () => {
+    const auth = await owner();
+    const tooBig = 2_147_483_648;
+
+    const number = await post(auth, { number: tooBig, beds: 2 });
+    const beds = await post(auth, { number: 7, beds: tooBig });
+    const room = await addRoom(auth, 900);
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: `/v1/hotels/me/rooms/${room.id}`,
+      headers: {
+        cookie: auth.cookie,
+        'x-csrf-token': auth.csrfToken,
+        'content-type': 'application/json',
+      },
+      payload: { beds: tooBig },
+    });
+
+    assert.equal(number.statusCode, 400, number.payload);
+    assert.equal(beds.statusCode, 400, beds.payload);
+    assert.equal(patched.statusCode, 400, patched.payload);
+    assert.equal(number.json<ErrorResponse>().code, 'FST_ERR_VALIDATION');
+  });
+
   test('creates a room in the caller own hotel', async () => {
     const auth = await owner();
 

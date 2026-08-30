@@ -17,13 +17,17 @@ export const roomParametersSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
 });
 
+// Both columns are 32-bit integers. Without the bound Postgres raises on
+// overflow, and a value the schema could have refused becomes a 500.
+const INT4_MAX = 2_147_483_647;
+
 // No hotel id, and no additional properties: the hotel comes from the session,
 // so a body naming one is a request the API refuses to interpret rather than
 // one it ignores.
 export const roomBodySchema = Type.Object(
   {
-    number: Type.Integer({ exclusiveMinimum: 0 }),
-    beds: Type.Integer({ exclusiveMinimum: 0 }),
+    number: Type.Integer({ exclusiveMinimum: 0, maximum: INT4_MAX }),
+    beds: Type.Integer({ exclusiveMinimum: 0, maximum: INT4_MAX }),
   },
   { additionalProperties: false },
 );
