@@ -27,9 +27,10 @@ const API_VERSION = 'v1';
 // Delete this and use the package's own types once it narrows them.
 type ExternalSchemas = Parameters<BuildCompilerFromPool>[0];
 type CompilerOptions = { customOptions?: Record<string, unknown> };
-// The four parts Fastify passes, spelled out rather than `string`. This is the
-// one dispatch in the app that fails open: a misspelt `'Body'` would compile,
-// and every body would silently start coercing again.
+// The four parts Fastify passes, spelled out rather than `string`, so that the
+// dispatch below is checked: `'Body'` is a compile error, not a route that
+// quietly coerces every body again. Typed `string` it would fail open, and
+// nothing else would catch it.
 type HttpPart = 'body' | 'headers' | 'params' | 'querystring';
 type RouteValidator = (route: { httpPart?: HttpPart }) => unknown;
 type AjvFactory = () => (schemas: ExternalSchemas, options: CompilerOptions) => RouteValidator;
@@ -65,6 +66,12 @@ const buildValidator = ((
   return (route) => (route.httpPart === 'body' ? forBody(route) : coercing(route));
 }) as BuildCompilerFromPool;
 
+// This builder MUST NOT listen, install signal handlers, or run anything on
+// import; src/index.ts owns that. Tests depend on it to build and close an
+// instance without binding a port.
+//
+// Registrations MUST be awaited, so a plugin that fails to load rejects at the
+// line that registered it rather than out of listen().
 export const buildApp = async () => {
   const server = fastify({
     bodyLimit: 1_000_000,
