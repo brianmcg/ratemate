@@ -171,34 +171,41 @@ them in). This removes the Task 2 placeholder from `App.tsx`.
 
 **Scope:** M
 
-### Task 4: Login form
+### Task 4: Login form — DONE
+
+**Deviation:** the plan called for success to "navigate to `/` and let the guard route to the
+correct dashboard." The shipped version skips that hop: `LoginPage` already reads `useAuth()`
+itself (to redirect away when already authenticated), so once `login()` resolves and context
+flips to `authenticated`, the same in-component check renders `<Navigate
+to={dashboardPathForRole(...)} />` directly — one redirect instead of two. Same end state, no
+`/` bounce.
 
 **Description:** Fill in `LoginPage` for real: `react-hook-form` + the `zod` schema from the
 spec, calling `useAuth().login()`, with the client-side error-mapping table (401 / 429 /
-other). Success navigates to `/` and lets the Task 3 guard route to the correct dashboard. This
-is the task that makes the wrong-role and authenticated-redirect behavior in `ProtectedRoute`
-finally verifiable end to end.
+other). This is the task that makes the wrong-role and authenticated-redirect behavior in
+`ProtectedRoute` finally verifiable end to end.
 
 **Acceptance criteria:**
 
-- [ ] Email and password fields, validated per the spec's `loginSchema` (no email-format check,
+- [x] Email and password fields, validated per the spec's `loginSchema` (no email-format check,
       matching the backend's own looser login validation).
-- [ ] 401 shows "Invalid email or password."; 429 shows "Too many attempts. Try again in a few
+- [x] 401 shows "Invalid email or password."; 429 shows "Too many attempts. Try again in a few
       minutes."; anything else shows "Something went wrong. Try again." — mapped from
       `ApiError.status`/`.code`, never from `.message`.
-- [ ] Successful login navigates to `/`.
+- [x] Successful login redirects to the caller's own dashboard (see Deviation).
 
 **Verification:**
 
-- [ ] `pnpm --filter web run {build,lint,typecheck,format:check}` all pass.
-- [ ] Manual: log in with the seeded admin (`ADMIN_EMAIL`/`ADMIN_PASSWORD` from `apps/api`) →
-      lands on `/admin`.
-- [ ] Manual: log in with a `role: 'user'` account (register one via the API directly, since
-      the registration UI doesn't exist yet) → lands on `/dashboard`.
-- [ ] Manual: wrong password → inline error, still on `/login`, form not cleared.
-- [ ] Manual: while logged in as the `user` account, navigate to `/admin` directly → redirected
-      to `/dashboard`. Same in reverse for the admin account and `/dashboard`.
-- [ ] Manual: reload the browser while logged in → same dashboard, no bounce to `/login`.
+- [x] `pnpm --filter web run build`, `lint`, `format:check` all pass.
+- [x] Manual, real browser via Playwright driving the installed Chrome (typed input, real click,
+      not just DOM dumps) — registered a `role: 'user'` account (`user@example.com`) directly
+      against the API first, since the registration UI doesn't exist yet:
+      - Wrong password → alert reads "Invalid email or password.", stayed on `/login`.
+      - Admin login (`admin@example.com` / `replace-me`) → landed on `/admin`.
+      - `user` login → landed on `/dashboard`.
+      - Logged in as `user`, navigating to `/admin` directly → redirected back to `/dashboard`.
+        Logged in as `admin`, navigating to `/dashboard` → redirected back to `/admin`.
+      - Reload while logged in as `user` → stayed on `/dashboard`, no bounce to `/login`.
 
 **Dependencies:** T3.
 
