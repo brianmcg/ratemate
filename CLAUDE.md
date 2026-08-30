@@ -7,18 +7,24 @@ Node `24.19.0` and pnpm `11.24.0` are pinned (`.nvmrc`, root `package.json`'s `p
 ## Workspace layout
 
 - `pnpm-workspace.yaml` — declares `apps/*` as workspace packages. This, not a `workspaces` field in `package.json`, is what pnpm reads.
-- `turbo.json` — the task graph: `build`, `dev`, `lint`, `typecheck`, `format:check`, `test`. Running one from the root runs it in every package that declares a matching script in its own `package.json`; a package without that script is skipped, not failed.
+- `turbo.json` — the task graph: `build`, `dev`, `lint`, `typecheck`, `format:check`, `prettier`, `test`. Running one from the root runs it in every package that declares a matching script in its own `package.json`; a package without that script is skipped, not failed.
 - `apps/api`, `apps/web` — one app each. A new app is a new directory under `apps/`; pnpm and turbo pick it up with no other registration.
 - Root `package.json` carries no application code — only workspace-wide devDependencies (`turbo`) and the scripts that invoke it.
-- `docs/` — decisions, specs and plans. A spec or plan MAY scope to one app or span `apps/api` and `apps/web`; either way it lives here, not under the app it happens to touch.
+- `docs/` — specs and plans. A spec or plan MAY scope to one app or span `apps/api` and `apps/web`; either way it lives here, not under the app it happens to touch.
 
-## Decisions, specs and plans
+## Specs and plans
 
-- `docs/decisions/` — ADRs, `NNNN-name.md`. A decision that would be expensive to reverse MUST be recorded here rather than re-argued.
 - `docs/specs/` — one spec per phase of work. A new spec MUST be `NNNN-name.md`, numbered in order. It MUST open with a `**Status:**` line, and that line MUST be corrected when the work lands. A spec left reading `draft, awaiting review` after it shipped tells a reader the opposite of the truth.
 - A spec MUST be implemented on its own branch, `feat/<name>`, branched from the commit that added it. The spec and its plan land on `main`; the implementation stays on the branch until reviewed. Implementing a spec directly on `main` leaves no diff to review.
 - `tasks/plan.md` — the active plan, when there is one. Tooling expects that exact path, so it MUST NOT be renamed. On completion it MUST move to `docs/plans/NNNN-name.md`, numbered to match its spec.
 - `docs/plans/` — completed plans, numbered to match their spec.
+
+## Files not worth reading in full
+
+- `pnpm-lock.yaml` — regenerated from the `package.json`s; read it only when debugging a dependency-resolution conflict, not for a general sense of what's installed.
+- `apps/api/src/db/migrations/meta/*.json` — Drizzle's own snapshot state for `db:generate`'s diffing. Read `src/db/schema/` instead to understand the schema.
+- `apps/web/src/assets/`, `apps/web/public/` — binary/vector assets (SVGs etc.), no code-relevant content.
+- `.turbo/` — Turborepo's local build cache; already excluded from git and so already out of reach by default.
 
 ## Commands
 

@@ -20,10 +20,10 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 - `src/routes/docs/` — `docsPlugin`, which registers the generator and the UI at `/docs`, or nothing. Gated on `DOCS_ENABLED`.
 - `src/routes/scope.ts` — resolves and authorizes which hotel a request operates on. One file, one decision.
 - `src/routes/auth/`, `routes/users/` — not hotel-scoped: sessions, and the operator's account listing.
-- `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`, `auth`, `session`, `password`, `pagination`; barrelled at `@api/utils`.
+- `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`, `auth`, `session`, `password`, `pagination`, `keyset`; barrelled at `@api/utils`.
 - `tests/` — every test, mirroring `src/`. `helpers.ts` (`startTestApp`, `resetState`, `registerUser`, `loginAs`, `loginAsAdmin`) and `types.ts` (response shapes) sit at its root, aliased to `@tests/*`.
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db`, `redis`, `user` and `hotelId`.
-- Decisions, specs and plans for this package live in the root `docs/` — see the root `CLAUDE.md` for that workflow. They moved out of this package because a spec or plan MAY now span both `apps/api` and `apps/web`.
+- Specs and plans for this package live in the root `docs/` — see the root `CLAUDE.md` for that workflow. They moved out of this package because a spec or plan MAY now span both `apps/api` and `apps/web`.
 
 ## Commands
 
@@ -242,7 +242,7 @@ The real risk is on the operator's screen: a tenant names their hotel, and the a
 - Sentences MUST be short.
 - Obligations MUST use RFC 2119 keywords: MUST, SHOULD, MAY.
 - Commit subjects MUST be imperative. A body MUST carry only a fact the diff cannot show; otherwise omit it.
-- A package MUST NOT be named in `src/`, `tests/`, `CLAUDE.md` or `README.md` unless this system runs it. The question is what runs, not what `package.json` lists. A direct dependency runs. So does a compiler Fastify invokes on its own: `ajv` and `fast-json-stringify` are named deliberately, because a reader cannot find that behaviour under any other name. A removed package does not run, and naming one makes the reader carry a system that is not there — the comment rots the day the next one lands. These files describe the system as it is, to a reader who has never seen anything else. A rule states itself: what a schema accepts, what a setting guards. `docs/decisions/` and the numbered spec and plan are the exception — they are dated records of a decision already made, and a superseding ADR MUST name what it supersedes.
+- A package MUST NOT be named in `src/`, `tests/`, `CLAUDE.md` or `README.md` unless this system runs it. The question is what runs, not what `package.json` lists. A direct dependency runs. So does a compiler Fastify invokes on its own: `ajv` and `fast-json-stringify` are named deliberately, because a reader cannot find that behaviour under any other name. A removed package does not run, and naming one makes the reader carry a system that is not there — the comment rots the day the next one lands. These files describe the system as it is, to a reader who has never seen anything else. A rule states itself: what a schema accepts, what a setting guards. The numbered spec and plan are the exception — they are dated records of a decision already made.
 
 ### Comments
 
