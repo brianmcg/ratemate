@@ -10,4 +10,10 @@ export default defineConfig({
       '@': path.resolve(import.meta.dirname, './src'),
     },
   },
+  server: {
+    // apps/api's CORS_ORIGINS defaults to http://localhost:3000, not Vite's own
+    // default of 5173. strictPort so a silent fallback can't break CORS quietly.
+    port: 3000,
+    strictPort: true,
+  },
 });

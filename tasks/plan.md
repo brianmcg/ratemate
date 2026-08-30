@@ -49,31 +49,36 @@ T1 deps + scaffolding ─── independent, ship first
 
 ## Phase 1: Foundation
 
-### Task 1: Dependencies, shadcn primitives, dev environment
+### Task 1: Dependencies, shadcn primitives, dev environment — DONE
+
+**Deviation:** the shadcn CLI's `form` registry item is an empty stub for this project's
+`base-nova` style (no files, no dependencies) — it doesn't exist for this registry the way the
+classic RHF-bound `Form` component does. Task 4 uses `react-hook-form` directly with `Input`
+and `Label` instead of a shadcn `Form` wrapper.
 
 **Description:** Everything later tasks need installed and configured, with no behavior change
 yet. `App.tsx` still renders the placeholder `<Button>`.
 
 **Acceptance criteria:**
 
-- [ ] `react-router`, `react-hook-form`, `zod`, `@hookform/resolvers` added to
+- [x] `react-router`, `react-hook-form`, `zod`, `@hookform/resolvers` added to
       `apps/web/package.json`.
-- [ ] shadcn `Input`, `Label`, `Card`, `Alert`, `Form` primitives added via the shadcn CLI into
-      `src/components/ui/`.
-- [ ] `vite.config.ts` sets `server.port = 3000` and `server.strictPort = true`.
-- [ ] `apps/web/.env.example` exists with `VITE_API_URL=http://localhost:8080`.
-- [ ] `apps/web/src/vite-env.d.ts` declares `VITE_API_URL` on `ImportMetaEnv`.
+- [x] shadcn `Input`, `Label`, `Card`, `Alert` primitives added via the shadcn CLI into
+      `src/components/ui/` (`Form` does not exist for this registry — see Deviation above).
+- [x] `vite.config.ts` sets `server.port = 3000` and `server.strictPort = true`.
+- [x] `apps/web/.env.example` exists with `VITE_API_URL=http://localhost:8080`.
+- [x] `apps/web/src/vite-env.d.ts` declares `VITE_API_URL` on `ImportMetaEnv`.
 
 **Verification:**
 
-- [ ] `pnpm --filter web run build`, `lint`, `typecheck`, `format:check` all pass.
-- [ ] `pnpm --filter web run dev` binds `http://localhost:3000` (not 5173).
-- [ ] App still renders the existing placeholder button — no behavior change.
+- [x] `pnpm --filter web run build`, `lint`, `typecheck`, `format:check` all pass.
+- [x] `pnpm --filter web run dev` binds `http://localhost:3000` (not 5173).
+- [x] App still renders the existing placeholder button — no behavior change.
 
 **Dependencies:** None.
 
 **Files:** `apps/web/package.json`, `apps/web/vite.config.ts`, `apps/web/.env.example`,
-`apps/web/src/vite-env.d.ts`, `apps/web/src/components/ui/{input,label,card,alert,form}.tsx`
+`apps/web/src/vite-env.d.ts`, `apps/web/src/components/ui/{input,label,card,alert}.tsx`
 
 **Scope:** S
 
