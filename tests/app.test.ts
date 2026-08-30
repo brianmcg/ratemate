@@ -175,8 +175,9 @@ describe('openapi document', () => {
   // A status a client reads as a failure.
   const errorResponses = () => responsesWhere((status) => status >= 400);
 
-  test('is a version of OpenAPI that client generators read', () => {
-    assert.match(document.openapi, /^3\./v);
+  // MUST be 3.1: a nullable field renders as `type: 'null'`, which 3.0 refuses.
+  test('is a version of OpenAPI that can express a nullable field', () => {
+    assert.match(document.openapi, /^3\.1\./v);
   });
 
   test('carries every route, and nothing else', () => {

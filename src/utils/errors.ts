@@ -33,6 +33,10 @@ export const errorResponse = {
   }),
   409: Type.Ref(ERROR_SCHEMA_ID, { description: 'The request conflicts with the current state.' }),
   429: Type.Ref(ERROR_SCHEMA_ID, { description: 'The allowance for this route is spent.' }),
+  500: Type.Ref(ERROR_SCHEMA_ID, {
+    description:
+      'The request failed for a reason the caller is not told. `code` is always `ERR_INTERNAL`.',
+  }),
 };
 
 // A new error MUST be declared here rather than thrown inline, so this list stays

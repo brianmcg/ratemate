@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { Type } from 'typebox';
 import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
-import { env, RoomNotFound } from '@api/utils/index.js';
+import { env, errorResponse, RoomNotFound } from '@api/utils/index.js';
 import type { ErrorResponse } from '@tests/types.js';
 
 describe('error contract', () => {
@@ -23,6 +23,17 @@ describe('error contract', () => {
     app.get('/__missing', async () => {
       throw new RoomNotFound();
     });
+
+    // Carries the 500 declaration every /v1 route does, which is what puts the
+    // body through fast-json-stringify. `/__throws` above declares none, so it
+    // cannot see a truncation.
+    app.get(
+      '/__throws-declared',
+      { schema: { response: { 500: errorResponse[500] } } },
+      async () => {
+        throw new Error('connection string postgres://user:hunter2@db:5432 exploded');
+      },
+    );
 
     // A 400 this suite can provoke without an application route. What the
     // compilers themselves do with a body is tests/app.test.ts.
@@ -154,6 +165,19 @@ describe('error contract', () => {
     // as ERR_INTERNAL: a throttled client MUST NOT read a 429 as a server failure.
     assert.equal(body.code, 'ERR_RATE_LIMIT_EXCEEDED');
     assert.match(body.message, /retry in/v);
+  });
+
+  // The serializer drops what the schema does not declare, so a declared 500 is
+  // the one that truncates silently if the handler and the schema drift apart.
+  test('a declared 500 keeps the whole error shape', async () => {
+    const response = await app.inject({ url: '/__throws-declared' });
+    const body = response.json<ErrorResponse>();
+
+    assert.equal(response.statusCode, 500);
+    assert.deepEqual(keysOf(body), expected);
+    assert.equal(body.code, 'ERR_INTERNAL');
+    assert.notEqual(body.requestId, '', 'the reqId the logs carry MUST survive serialization');
+    assert.doesNotMatch(response.payload, /hunter2|postgres:\/\//v);
   });
 
   test('an unrouted url carries a code too', async () => {

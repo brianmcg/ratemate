@@ -165,6 +165,15 @@ describe('env parsing', () => {
     assert.deepEqual(refusedFor({ DOCS_ENABLED: 'yes' }, /allowed values/v), ['/DOCS_ENABLED']);
   });
 
+  // A host and port with no scheme reads as a relative path to a generated
+  // client, which then calls the machine it was generated on.
+  test('refuses a base URL that is not one', () => {
+    assert.equal(parseEnv({}).API_PUBLIC_URL, 'http://127.0.0.1:8080');
+    assert.deepEqual(refusedFor({ API_PUBLIC_URL: 'not a url' }, /format "uri"/v), [
+      '/API_PUBLIC_URL',
+    ]);
+  });
+
   // Production drops every development default: a missing variable MUST fail the
   // boot rather than connect to localhost and look healthy.
   describe('under NODE_ENV=production', () => {

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import fastify from 'fastify';
 import { docsPlugin } from '@api/routes/index.js';
+import { env } from '@api/utils/index.js';
 
 // Needs no database or redis: the plugin registers the generator and the UI,
 // and nothing beneath them reads a request.
@@ -43,6 +44,6 @@ describe('documentation exposure', () => {
     await app.close();
 
     assert.equal(document.servers.length, 1);
-    assert.match(document.servers[0]?.url ?? '', /^https?:\/\//v);
+    assert.equal(document.servers[0]?.url, env.API_PUBLIC_URL);
   });
 });

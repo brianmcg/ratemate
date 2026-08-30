@@ -27,6 +27,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           401: errorResponse[401],
           403: errorResponse[403],
           429: errorResponse[429],
+          500: errorResponse[500],
         },
       },
     },
