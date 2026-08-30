@@ -85,7 +85,7 @@ jobs:
       - name: Check formatting
         run: pnpm run format:check
 
-      # Creates and migrates its own fastify_drizzle_test database against the
+      # Creates and migrates its own ratemate_test database against the
       # postgres service above; no setup step needed here.
       - name: Test
         run: pnpm run test

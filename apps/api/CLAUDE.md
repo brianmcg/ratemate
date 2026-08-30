@@ -31,23 +31,23 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 
 ## Commands
 
-| Command                    | What it does                                                                                                                                                    |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pnpm install`             | Install dependencies                                                                                                                                            |
-| `cp .env.example .env`     | Optional in dev (everything defaults to the docker-compose services); `.env.example` is the list of what the app reads                                          |
-| `docker compose up -d`     | Start Postgres (5432) and Redis (6379). Required before `pnpm run test`                                                                                         |
-| `pnpm run dev`             | Apply migrations, then dev server with hot reload                                                                                                               |
-| `pnpm run lint`            | Lint with XO                                                                                                                                                    |
-| `pnpm run prettier`        | Format the repo (writes)                                                                                                                                        |
-| `pnpm run format:check`    | Check formatting without writing — **this is the CI one**; `pnpm run prettier` rewrites and would always pass                                                   |
-| `pnpm run typecheck`       | `tsc --noEmit`                                                                                                                                                  |
-| `pnpm run db:generate`     | _Generate_ a migration from `src/db/schema/`. Applies nothing                                                                                                   |
-| `pnpm run db:migrate`      | _Apply_ pending migrations                                                                                                                                      |
-| `pnpm run db:migrate:dist` | Same, against the compiled build — deployments run this before `pnpm run start`                                                                                 |
-| `pnpm run build`           | Type-check, compile to `dist`, rewrite path aliases, copy migrations in                                                                                         |
-| `pnpm run start`           | Run the compiled server from `dist/index.js`                                                                                                                    |
-| `pnpm run test`            | Node's built-in runner via `tsx`. Creates and migrates its own `fastify_drizzle_test` database, so dev data is never touched. Override with `TEST_DATABASE_URL` |
-| `pnpm run test:watch`      | The same, re-running on change                                                                                                                                  |
+| Command                    | What it does                                                                                                                                             |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm install`             | Install dependencies                                                                                                                                     |
+| `cp .env.example .env`     | Optional in dev (everything defaults to the docker-compose services); `.env.example` is the list of what the app reads                                   |
+| `docker compose up -d`     | Start Postgres (5432) and Redis (6379). Required before `pnpm run test`                                                                                  |
+| `pnpm run dev`             | Apply migrations, then dev server with hot reload                                                                                                        |
+| `pnpm run lint`            | Lint with XO                                                                                                                                             |
+| `pnpm run prettier`        | Format the repo (writes)                                                                                                                                 |
+| `pnpm run format:check`    | Check formatting without writing — **this is the CI one**; `pnpm run prettier` rewrites and would always pass                                            |
+| `pnpm run typecheck`       | `tsc --noEmit`                                                                                                                                           |
+| `pnpm run db:generate`     | _Generate_ a migration from `src/db/schema/`. Applies nothing                                                                                            |
+| `pnpm run db:migrate`      | _Apply_ pending migrations                                                                                                                               |
+| `pnpm run db:migrate:dist` | Same, against the compiled build — deployments run this before `pnpm run start`                                                                          |
+| `pnpm run build`           | Type-check, compile to `dist`, rewrite path aliases, copy migrations in                                                                                  |
+| `pnpm run start`           | Run the compiled server from `dist/index.js`                                                                                                             |
+| `pnpm run test`            | Node's built-in runner via `tsx`. Creates and migrates its own `ratemate_test` database, so dev data is never touched. Override with `TEST_DATABASE_URL` |
+| `pnpm run test:watch`      | The same, re-running on change                                                                                                                           |
 
 ## When writing imports
 

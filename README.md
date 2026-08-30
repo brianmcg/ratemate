@@ -1,4 +1,4 @@
-# fastify-drizzle-quick-start
+# ratemate
 
 A pnpm/turbo monorepo: a Fastify + DrizzleORM (Postgres) + Redis API, and a React frontend.
 
