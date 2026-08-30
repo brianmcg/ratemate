@@ -209,8 +209,44 @@ describe('openapi document', () => {
     assert.deepEqual(uncovered, []);
   });
 
-  test('does not document the route that serves it', () => {
-    assert.equal(document.paths['/docs/json'], undefined);
+  test('does not document the routes that serve it', () => {
+    const documented = Object.keys(document.paths).filter((path) => path.startsWith('/docs'));
+
+    assert.deepEqual(documented, []);
+  });
+
+  // The premise this was planned on -- that the UI needs its own policy -- does
+  // not hold: it loads same-origin files, and `default-src 'self'` allows them.
+  // A relaxation here would widen the policy for nothing, so the test is that
+  // the two paths carry the SAME header.
+  test('serves the UI under the unrelaxed policy', async () => {
+    const [ui, route] = await Promise.all([
+      app.inject({ url: '/docs' }),
+      app.inject({ url: '/v1/users' }),
+    ]);
+
+    assert.equal(ui.statusCode, 200);
+    assert.equal(ui.headers['content-security-policy'], route.headers['content-security-policy']);
+    assert.match(String(ui.headers['content-security-policy']), /script-src 'self'/v);
+  });
+
+  // Nothing inline is what makes the policy above sufficient.
+  test('serves a UI page with no inline script', async () => {
+    const page = await app.inject({ url: '/docs' });
+
+    assert.doesNotMatch(page.payload, /<script(?![^>]+src=)/v);
+    assert.match(page.payload, /<script src="\/docs\/static\//v);
+  });
+
+  // A page issues several requests to render, and the limiter covers every
+  // route it is not told to skip.
+  test('exempts the documentation from the rate limit', async () => {
+    const asset = '/docs/static/swagger-ui.css';
+    const requests = Array.from({ length: 12 }, async () => app.inject({ url: asset }));
+    const responses = await Promise.all(requests);
+    const statuses = new Set(responses.map(({ statusCode }) => statusCode));
+
+    assert.deepEqual([...statuses], [200]);
   });
 
   // A route added without either reads as an untitled entry in whatever a

@@ -6,13 +6,7 @@ import fastify from 'fastify';
 import { openapiOptions } from './openapi.js';
 import { ajvOptions, createSchemaController } from './schema-compilers.js';
 import { dbPlugin } from '@api/db/index.js';
-import {
-  authRoutes,
-  docsRoutes,
-  healthRoutes,
-  hotelRoutes,
-  userRoutes,
-} from '@api/routes/index.js';
+import { authRoutes, healthRoutes, hotelRoutes, userRoutes } from '@api/routes/index.js';
 import {
   env,
   errorHandler,
@@ -24,6 +18,7 @@ import {
 } from '@api/utils/index.js';
 
 const API_VERSION = 'v1';
+const DOCS_PREFIX = '/docs';
 
 // This builder MUST NOT listen, install signal handlers, or run anything on
 // import; src/index.ts owns that. Tests depend on it to build and close an
@@ -76,9 +71,18 @@ export const buildApp = async () => {
   // registered, and sees nothing registered before it.
   await server.register(import('@fastify/swagger'), openapiOptions);
 
-  await server.register(docsRoutes, {
-    prefix: '/docs',
+  // A documentation page issues several requests to render, and reading the
+  // documentation MUST NOT spend a caller's allowance.
+  server.addHook('onRoute', (route) => {
+    if (route.url.startsWith(DOCS_PREFIX)) {
+      route.config = { ...route.config, rateLimit: false };
+    }
   });
+
+  // Helmet's own policy is left alone. The UI loads its scripts and styles from
+  // same-origin files, which `default-src 'self'` already allows, so relaxing
+  // the policy here would widen it for nothing. tests/app.test.ts pins that.
+  await server.register(import('@fastify/swagger-ui'), { routePrefix: DOCS_PREFIX });
 
   // Outside the version prefix: operational surface, so a prober's URL survives
   // a /v2.

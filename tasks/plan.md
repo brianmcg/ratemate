@@ -221,10 +221,12 @@ requests to render, and reading the docs SHOULD NOT spend a caller's allowance.
 
 **Acceptance criteria:**
 
-- [ ] `@fastify/swagger-ui` is a dependency and the UI renders.
-- [ ] The browser console reports no CSP violation on the docs page.
-- [ ] A request to any `/v1` route still carries the unrelaxed global policy.
-- [ ] A test asserts the CSP header differs between a docs route and a `/v1` route.
+- [x] `@fastify/swagger-ui` is a dependency and the UI renders.
+- [ ] The browser console reports no CSP violation on the docs page. _Proven statically: see the
+      deviation below. A real browser load is still Brian's to confirm._
+- [x] A request to any `/v1` route still carries the unrelaxed global policy.
+- [x] ~~A test asserts the CSP header **differs**~~ -- inverted. A test asserts the two carry the
+      **same** header, because no relaxation turned out to be needed.
 
 **Verification:** All five gates, plus the UI loaded in a real browser.
 **Dependencies:** T4.
@@ -450,3 +452,27 @@ satisfy the security field. It is declared `Array<Record<string, string[]>>`.
 **The new import belongs in the internal group.** `@api/openapi.js` sorts before
 `@api/routes/...` and `@api/utils`, and XO refuses it above the relative imports. Four files
 needed the import moved after they were edited.
+
+### Task 5
+
+**The premise of this task was wrong, and the requirement inverted.** The plan, following a
+standing note in `CLAUDE.md`, said helmet's default CSP blocks the UI and a policy MUST be
+configured for the documentation routes. It does not block it. `@fastify/swagger-ui` 6.1.1
+serves a page with **no inline script at all**, and helmet's default `style-src` already carries
+`'unsafe-inline'`. All seven subresources are same-origin and permitted by `default-src 'self'`,
+and each was fetched and confirmed to answer 200.
+
+So no CSP is configured. The test asserts the documentation page and a `/v1` route carry the
+**same** header, plus that the page has no inline `<script>`, which is what makes the shared
+policy sufficient. This removes the task's stated risk rather than mitigating it: a policy never
+relaxed cannot leak.
+
+`CLAUDE.md`'s warning is stale and MUST be corrected in T8 to say the UI needs no CSP change.
+
+**`src/routes/docs/` is deleted.** `@fastify/swagger-ui` serves `${routePrefix}/json` itself, so
+the hand-rolled route from T1 would be a second registration at the same path. T1 needed it
+because `@fastify/swagger` alone serves nothing.
+
+**The rate-limit exemption needs an `onRoute` hook.** swagger-ui declares its own routes, so
+`config: { rateLimit: false }` cannot be written onto them. A hook matching the prefix sets it,
+and it MUST be registered before swagger-ui or it sees none of them.
