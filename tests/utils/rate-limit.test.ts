@@ -15,8 +15,7 @@ describe('rate limiting', () => {
   before(async () => {
     app = await startTestApp();
 
-    // The app has no per-route override of its own. Routes MAY be added until
-    // inject() readies the instance.
+    // The app has no per-route override, and routes MAY be added until inject().
     app.get(
       '/__tight',
       { config: { rateLimit: { max: TIGHT_MAX, timeWindow: '15 minutes' } } },
@@ -70,8 +69,8 @@ describe('rate limiting', () => {
     assert.equal(otherRoute.statusCode, 429, 'a different route should see the same spent counter');
   });
 
-  // Regression: child() returned the same instance, keyed only on the client
-  // address, so an overridden route shared one counter and one window.
+  // An overridden route MUST get a new store: keyed only on the client address,
+  // it would share one counter and one window with everything else.
   test('a route with its own limit does not spend the global counter', async () => {
     await spend('/__plain', TIGHT_MAX + 1);
 

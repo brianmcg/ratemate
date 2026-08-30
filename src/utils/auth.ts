@@ -17,8 +17,6 @@ export type AuthenticatedUser = {
   hotelId: string | null;
 };
 
-// Returns the reply rather than discarding it: FastifyReply is thenable, so a
-// bare call reads as a floating promise.
 // GET, HEAD and OPTIONS change nothing, so they carry no csrf requirement.
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
@@ -30,11 +28,8 @@ const tokensMatch = (provided: string, expected: string) => {
   return left.length === right.length && timingSafeEqual(left, right);
 };
 
-// A synchroniser token, held with the session and echoed in a header. A
-// cross-site caller can read neither, and cannot set a custom header without a
-// preflight the CORS allowlist refuses.
-//
-// MUST run after `authenticate`: it reads the session that hook loads.
+// A cross-site caller can read neither the session nor the token, and cannot set
+// the header without a preflight. MUST run after `authenticate`, whose session it reads.
 export const requireCsrf = async (request: FastifyRequest): Promise<void> => {
   if (SAFE_METHODS.has(request.method)) {
     return;
@@ -47,15 +42,15 @@ export const requireCsrf = async (request: FastifyRequest): Promise<void> => {
   }
 };
 
+// Returns the reply rather than discarding it: FastifyReply is thenable.
 export const setSessionCookie = (reply: FastifyReply, id: string): FastifyReply =>
   reply.setCookie(SESSION_COOKIE, id, {
     httpOnly: true,
-    // Lax, not None: the app and the API MUST share a registrable domain.
-    // Cross-site would need None, which Safari blocks by default.
+    // Lax, not None: None is blocked by default in Safari, so the app and the API
+    // MUST share a registrable domain.
     sameSite: 'lax',
     secure: env.NODE_ENV === 'production',
-    // No domain attribute, so the cookie stays host-only and is never sent to
-    // a sibling subdomain.
+    // No domain attribute, so the cookie is never sent to a sibling subdomain.
     path: '/',
     signed: true,
     maxAge: env.SESSION_TTL_S,
@@ -69,9 +64,8 @@ export type RequestSession = {
   csrfToken: string;
 };
 
-// Read fresh from the database on every request, not carried in the cookie. A
-// role or hotel change therefore takes effect at once, which is the property a
-// signed token cannot offer.
+// Role and hotel are read from the database on every request, never carried in
+// the cookie, so a change to either takes effect at once.
 export const authenticate = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
   const raw = request.cookies[SESSION_COOKIE];
 
@@ -86,8 +80,8 @@ export const authenticate = async (request: FastifyRequest, reply: FastifyReply)
     throw new AuthenticationRequired();
   }
 
-  // A redis failure rejects rather than reading as "no session". Authentication
-  // fails closed; the rate limiter's skipOnError does NOT extend here.
+  // A redis failure rejects rather than reading as "no session": authentication
+  // fails closed, and the limiter's skipOnError does NOT extend here.
   const session = await readSession(request.redis, unsigned.value);
 
   if (!session) {
@@ -112,10 +106,8 @@ export const authenticate = async (request: FastifyRequest, reply: FastifyReply)
   request.user = user;
   request.session = { id: unsigned.value, csrfToken: session.csrfToken };
 
-  // The redis ttl slides on every read, but the cookie's Max-Age is absolute
-  // and set only at login. Without re-issuing it here, a user active every day
-  // would still be logged out exactly SESSION_TTL_S after signing in, while
-  // their session was alive in redis. Both now express the same idle timeout.
+  // The redis ttl slides on every read, but Max-Age is absolute and set at login.
+  // Without re-issuing, an active user is logged out SESSION_TTL_S after signing in.
   void setSessionCookie(reply, unsigned.value);
 };
 
@@ -126,8 +118,7 @@ export const requireHotel = async (request: FastifyRequest): Promise<void> => {
   }
 };
 
-// For the routes that are not hotel-scoped and so have no resolver to defer to:
-// the hotel listing and the account listing.
+// Only for the two routes that are not hotel-scoped and so have no resolver.
 export const requireAdmin = async (request: FastifyRequest): Promise<void> => {
   if (request.user.role !== 'admin') {
     throw new AdminRequired();

@@ -10,18 +10,16 @@ export const users = pgTable(
     email: varchar('email', { length: 256 }).notNull(),
     passwordHash: varchar('password_hash', { length: 256 }).notNull(),
     role: varchar('role', { length: 20 }).notNull().default('user'),
-    // Nullable, and deliberately not unique. A registered account has no hotel
-    // until it creates one, and one account per hotel is enforced at
-    // registration so lifting that is a code change, not a migration.
+    // Nullable, and deliberately not unique: one account per hotel is enforced at
+    // registration, so lifting that is a code change rather than a migration.
     hotelId: uuid('hotel_id').references(() => hotels.id, { onDelete: 'set null' }),
     ...timestamps,
   },
   (table) => [
-    // Unique on the lowercased address, so casing variants cannot both register.
-    // A lookup by email MUST compare on lower(email) to use this index.
+    // Unique on the lowercased address, so a lookup by email MUST compare on
+    // lower(email) to be case-insensitive and use this index.
     uniqueIndex('users_email_lower_unique').on(sql`lower(${table.email})`),
-    // A varchar with a check, not a pg enum: a future hotel-level role is then
-    // an edited constraint rather than ALTER TYPE.
+    // A varchar with a check, not a pg enum: a new role is an edited constraint.
     check('users_role_valid', sql`${table.role} in ('admin', 'user')`),
     // The keyset sort order for the operator's account listing.
     index('users_created_id').on(table.createdAt, table.id),

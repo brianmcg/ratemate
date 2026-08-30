@@ -6,8 +6,6 @@ import type { AppInstance } from '@api/app.js';
 import { hotels, users } from '@api/db/schema/index.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
 
-// The columns carry guarantees no route can express. They are asserted here,
-// against the database, rather than trusted from the schema file.
 // Drizzle's own message carries the query, not the constraint. The name is on
 // the PostgresError it wraps under `cause`.
 const violates = (constraint: string) => (error: unknown) =>
@@ -62,8 +60,8 @@ describe('users schema', () => {
     assert.equal(user?.hotelId, null);
   });
 
-  // No unique index on hotel_id. One account per hotel is enforced in the
-  // registration path, so lifting it later is a code change, not a migration.
+  // No unique index on hotel_id: one account per hotel is enforced at registration,
+  // so lifting it later is a code change rather than a migration.
   test('two accounts may point at the same hotel', async () => {
     const hotel = await insertHotel('Seaview');
 
@@ -73,8 +71,7 @@ describe('users schema', () => {
     assert.equal(second?.hotelId, hotel.id);
   });
 
-  // ON DELETE SET NULL, so deleting a hotel returns its owner to zero rather
-  // than deleting the account with it.
+  // ON DELETE SET NULL, so deleting a hotel does not delete the account with it.
   test('deleting a hotel frees its owner instead of deleting them', async () => {
     const hotel = await insertHotel('Seaview');
     const owner = await insertUser({ hotelId: hotel.id });

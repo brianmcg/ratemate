@@ -1,6 +1,5 @@
-// Statically imported, unlike helmet and cors: this one's type augmentation
-// (request.cookies, unsignCookie, reply.setCookie) only reaches the program
-// through a real import.
+// Statically imported, unlike helmet and cors: its type augmentation reaches
+// the program only through a real import.
 import cookie from '@fastify/cookie';
 import fastify from 'fastify';
 import { ajvOptions, createSchemaController } from './schema-compilers.js';
@@ -17,22 +16,16 @@ import {
 
 const API_VERSION = 'v1';
 
-// This builder MUST NOT listen, install signal handlers, or run anything on
-// import; src/index.ts owns that. Tests depend on it to build and close an
-// instance without binding a port.
-//
-// Registrations MUST be awaited, so a plugin that fails to load rejects at the
-// line that registered it rather than out of listen().
+// MUST NOT listen, install signal handlers, or run anything on import;
+// src/index.ts owns that. Tests build and close an instance without a port.
 export const buildApp = async () => {
   const server = fastify({
     bodyLimit: 1_000_000,
     trustProxy: env.TRUST_PROXY,
-    // Not `logger: true`: the migration script runs outside Fastify and shares
-    // this instance.
+    // Not `logger: true`: the migration script runs outside Fastify and shares this instance.
     loggerInstance: logger,
-    // An unknown key MUST be refused rather than stripped, and a JSON body MUST
-    // NOT be coerced. Both fail open, and both are guarded by
-    // tests/app.test.ts. See src/schema-compilers.ts.
+    // Both fail open, so a route that stops enforcing keeps answering 200.
+    // See src/schema-compilers.ts.
     ajv: ajvOptions,
     schemaController: createSchemaController(),
   });
@@ -51,8 +44,6 @@ export const buildApp = async () => {
     secret: env.COOKIE_SECRET,
   });
 
-  // Helmet's defaults. Adding API docs will need a CSP: the default blocks
-  // Swagger UI's inline styles and scripts.
   await server.register(import('@fastify/helmet'));
   await server.register(import('@fastify/cors'), {
     maxAge: 600,
@@ -60,8 +51,7 @@ export const buildApp = async () => {
     credentials: true,
   });
 
-  // Outside the version prefix: operational surface, so a prober's URL survives
-  // a /v2.
+  // Outside the version prefix, so a prober's URL survives a /v2.
   await server.register(healthRoutes, {
     prefix: '/health',
   });

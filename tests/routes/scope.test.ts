@@ -6,9 +6,8 @@ import type { AppInstance } from '@api/app.js';
 import { createHotel, loginAs, loginAsAdmin, resetState, startTestApp } from '@tests/helpers.js';
 import { authenticate } from '@api/utils/index.js';
 
-// The single place that decides which hotel a request may touch. Exercised here
-// through a probe route, so every branch is proven before any real route is
-// mounted on it.
+// Exercised through a probe route, so every branch is proven independently of
+// whichever real routes happen to mount the hook.
 describe('hotel scope resolution', () => {
   let app: AppInstance;
 
@@ -75,8 +74,8 @@ describe('hotel scope resolution', () => {
     assert.equal(response.json<{ hotelId: string }>().hotelId, owner.hotelId);
   });
 
-  // This is the terminal deny. No branch matches, so the resolver falls through
-  // to the throw. If that throw is ever removed, this is the test that fails.
+  // The terminal deny: no branch matches, so the resolver falls through to the
+  // throw. Removing that throw is what this fails on.
   test('an owner naming another hotel falls through to the deny', async () => {
     const mine = await withHotel('first@example.com', 'Seaview');
     const theirs = await withHotel('second@example.com', 'Hillside');

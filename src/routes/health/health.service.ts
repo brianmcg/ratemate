@@ -9,9 +9,8 @@ const withTimeout = async (run: (signal: AbortSignal) => Promise<unknown>): Prom
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
 
-  // This MUST both abort and race. Racing alone leaves the work running;
-  // aborting alone waits on a cancellation that travels over the same broken
-  // connection.
+  // MUST both abort and race: racing alone leaves the work running, and aborting
+  // alone waits on a cancellation travelling over the same broken connection.
   const deadline = new Promise<never>((_resolve, reject) => {
     // Unref()ed so the timer never holds the process open.
     timer = setTimeout(() => {
@@ -32,8 +31,8 @@ const withTimeout = async (run: (signal: AbortSignal) => Promise<unknown>): Prom
   }
 };
 
-// Issued through `$client`, not database.execute(): a postgres.js query has
-// cancel(), which frees the connection. Drizzle returns a plain promise.
+// Issued through `$client`, not database.execute(): only that carries cancel(),
+// which is what frees the connection.
 export const checkPostgres = async (database: Database): Promise<boolean> =>
   withTimeout(async (signal) => {
     const query = database.$client`select 1`;
@@ -50,6 +49,5 @@ export const checkPostgres = async (database: Database): Promise<boolean> =>
   });
 
 // An in-flight PING cannot be cancelled, so the deadline alone bounds this.
-// Tolerable because redis is one connection, not a pool.
 export const checkRedis = async (redis: RedisClient): Promise<boolean> =>
   withTimeout(async (signal) => redis.ping(signal));

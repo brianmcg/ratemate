@@ -80,7 +80,7 @@ describe('error contract', () => {
     assert.equal(response.json<ErrorResponse>().code, 'ERR_ROOM_NOT_FOUND');
   });
 
-  // Fastify sets this one, and the handler used to discard it.
+  // Fastify sets this code itself, so the handler MUST pass it through.
   test('a validation failure carries fastify own code', async () => {
     const response = await app.inject({
       method: 'POST',
@@ -107,12 +107,8 @@ describe('error contract', () => {
     assert.doesNotMatch(response.payload, /<img|onerror/v);
   });
 
-  // Every route that can answer 400 declares errorResponseSchema for it, so a
-  // 400 is written by fast-json-stringify rather than JSON.stringify. The
-  // serializer follows the schema and drops what the schema does not declare,
-  // so a handler and a schema that drifted would truncate the error contract
-  // without failing. The probe above carries no response map and cannot catch
-  // that; this is a real route.
+  // The serializer follows the schema and drops what it does not declare, so a
+  // drifted handler truncates the contract silently. The probe above cannot see it.
   test('a declared 400 keeps the whole error shape', async () => {
     const response = await app.inject({
       method: 'POST',
@@ -129,12 +125,8 @@ describe('error contract', () => {
     assert.notEqual(body.requestId, '', 'the reqId the logs carry MUST survive serialization');
   });
 
-  // A 429 is the one error body this API does not raise itself: the rate-limit
-  // plugin throws it and errorHandler shapes what it threw. Declaring 429 means
-  // fast-json-stringify writes it, so a plugin upgrade that changed the shape
-  // would be silently truncated to the schema rather than noticed. The limiter
-  // suite provokes 429s through probe routes, which carry no response map and
-  // so cannot see this.
+  // A 429 is the one error body this API does not raise itself, so a plugin
+  // upgrade that changed the shape would be truncated rather than noticed.
   test('a declared 429 keeps the whole error shape', async () => {
     const login = async () =>
       app.inject({
@@ -158,9 +150,8 @@ describe('error contract', () => {
     assert.equal(response.statusCode, 429, 'the auth allowance MUST be spent by now');
     assert.deepEqual(keysOf(body), expected);
     assert.equal(body.error, 'Too Many Requests');
-    // Regression: the plugin's default error carries no code, so the handler
-    // fell back to ERR_INTERNAL and a throttled client read the answer as a
-    // server failure. errorResponseBuilder returns a declared error instead.
+    // The plugin's default error carries no code, which the handler would report
+    // as ERR_INTERNAL: a throttled client MUST NOT read a 429 as a server failure.
     assert.equal(body.code, 'ERR_RATE_LIMIT_EXCEEDED');
     assert.match(body.message, /retry in/v);
   });
@@ -196,8 +187,7 @@ describe('error contract', () => {
     assert.match(body.message, /number/v);
   });
 
-  // Regression: the default handler returned error.message, which for a driver
-  // failure is the failing SQL.
+  // A driver failure's message is the failing SQL, so a 5xx MUST NOT return it.
   test('a 5xx leaks nothing from the thrown error', async () => {
     const response = await app.inject({ url: '/__throws' });
     const body = response.json<ErrorResponse>();

@@ -9,9 +9,7 @@ import { hotels, rooms, users } from '@api/db/schema/index.js';
 import { env, logger } from '@api/utils/index.js';
 import type { HotelResponse } from '@tests/types.js';
 
-// Resolved from this file to the generated SQL in src. The tests are never
-// compiled into dist, so unlike src/db/migrate.ts this only ever runs from
-// source and needs no build-relative form.
+// Resolved from this file. Tests never reach dist, so no build-relative form.
 const migrationsFolder = path.join(import.meta.dirname, '..', 'src', 'db', 'migrations');
 
 // CREATE DATABASE has no IF NOT EXISTS, and cannot run from inside the
@@ -41,8 +39,8 @@ const ensureDatabase = async () => {
   }
 };
 
-// Called per suite so a single file can run alone. --test-concurrency=1 keeps
-// two files from migrating at once.
+// Called per suite so a file can run alone. --test-concurrency=1 keeps two
+// files from migrating at once.
 export const setupDatabase = async () => {
   await ensureDatabase();
 
@@ -61,10 +59,8 @@ export const startTestApp = async (): Promise<AppInstance> => {
   return buildApp();
 };
 
-// Redis state outlives an app instance and is shared by every suite. Limiter
-// keys let one file spend another's allowance; a surviving session would let
-// one file authenticate as another file's user. Uses a raw client because
-// RedisClient exposes only what the app calls.
+// Redis state outlives an app instance: a surviving session would let one file
+// authenticate as another file's user, and limiter keys spend its allowance.
 const resetRedis = async () => {
   const client = createClient({ url: env.REDIS_URL, disableOfflineQueue: true });
   await client.connect();
@@ -80,9 +76,7 @@ const resetRedis = async () => {
   }
 };
 
-// Registers an account and hands back the session cookie, so a suite testing
-// something else does not repeat the same eight lines. Returns the raw Cookie
-// header value, ready to pass straight to inject().
+// Returns the raw Cookie header value, ready to pass straight to inject().
 export const registerUser = async (
   app: AppInstance,
   email = 'owner@example.com',
@@ -109,8 +103,6 @@ export const registerUser = async (
   };
 };
 
-// Registers, then hands back everything a mutating request needs: the cookie
-// and the csrf token that is bound to it.
 export const loginAs = async (
   app: AppInstance,
   email = 'owner@example.com',
@@ -127,9 +119,8 @@ export const loginAs = async (
   return { cookie, csrfToken: me.json<{ csrfToken: string }>().csrfToken, userId: user.id };
 };
 
-// Seeds the admin through the real script path, then signs in. There is no
-// HTTP route that grants the role, so a test cannot take a shortcut a caller
-// could not.
+// Seeded through the real script path: no HTTP route grants the role, so a test
+// cannot take a shortcut a caller could not.
 export const loginAsAdmin = async (
   app: AppInstance,
   email = 'admin@example.com',
@@ -157,11 +148,9 @@ export const loginAsAdmin = async (
   };
 };
 
-// What a mutating request needs. Named so suites stop restating it inline.
 export type TestAuth = { cookie: string; csrfToken: string };
 
-// The raw response, for the suites that assert a rejection. This is the ONLY
-// place the hotel-creation URL appears, so a change to it is one edit.
+// The only place the hotel-creation URL appears, so a change to it is one edit.
 export const postHotel = async (
   app: AppInstance,
   auth: TestAuth,
@@ -178,7 +167,6 @@ export const postHotel = async (
     payload: payload ?? { name: 'Seaview' },
   });
 
-// The happy path, for suites that need a hotel rather than a response.
 export const createHotel = async (
   app: AppInstance,
   auth: TestAuth,
@@ -193,8 +181,6 @@ export const createHotel = async (
   return response.json<HotelResponse>();
 };
 
-// Reads the caller's own hotel. For suites that need to verify a hotel from the
-// owner's side without restating the URL of a route they are not testing.
 export const readOwnHotel = async (app: AppInstance, auth: TestAuth) =>
   app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
 

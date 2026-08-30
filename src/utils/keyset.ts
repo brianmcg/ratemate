@@ -10,11 +10,8 @@ export type Page<T> = {
   total?: number;
 };
 
-// The seek predicate: a row-value comparison Postgres satisfies from a
-// composite index in one descent, rather than counting past rows.
-//
-// It compares values, not a reference to a row, so a cursor whose row has since
-// been deleted still resolves to the right position.
+// A row-value comparison, satisfied from a composite index in one descent. It
+// compares values, so a cursor whose row was deleted still resolves.
 export const afterCursor = (
   createdAt: PgColumn,
   id: PgColumn,
@@ -24,8 +21,7 @@ export const afterCursor = (
     ? undefined
     : sql`(${createdAt}, ${id}) > (${cursor.createdAt.toISOString()}, ${cursor.id})`;
 
-// Asks for one row more than the page. Its arrival is what `hasMore` reports,
-// which costs nothing beyond the row itself.
+// Asks for one row more than the page; its arrival is what `hasMore` reports.
 export const toPage = <T extends { id: string; createdAt: Date }>(
   collection: CursorCollection,
   rows: T[],
@@ -43,7 +39,6 @@ export const toPage = <T extends { id: string; createdAt: Date }>(
   };
 };
 
-// Maps a page's rows to their wire form, leaving the pagination fields alone.
 export const mapPage = <T, U>(page: Page<T>, toResponse: (row: T) => U): Page<U> => ({
   ...page,
   items: page.items.map((row) => toResponse(row)),

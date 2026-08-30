@@ -5,10 +5,8 @@ import { createDbClient } from '@api/db/client.js';
 import type { Database } from '@api/db/index.js';
 import { users } from '@api/db/schema/index.js';
 
-// Idempotent, because setup gets run more than once. An existing admin is left
-// exactly as it is: re-running MUST NOT revert a password the operator changed.
-//
-// There is no HTTP path to this role. Registration always produces 'user'.
+// Idempotent: re-running MUST NOT revert a password the operator changed. This
+// and the column default are the only writers of the role; registration is not.
 export const seedAdmin = async (
   database: Database,
   email: string,
@@ -40,9 +38,8 @@ export const seedAdmin = async (
 };
 
 const run = async () => {
-  // Absent from git. Both live in .env, which is ignored. Checked here rather
-  // than in the env schema, so a malformed value cannot stop the API booting
-  // over a variable it never reads.
+  // Checked here rather than in the env schema, so a malformed value cannot stop
+  // the API booting over a variable it never reads.
   const email = env.ADMIN_EMAIL ?? '';
   const password = env.ADMIN_PASSWORD ?? '';
 

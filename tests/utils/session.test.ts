@@ -53,8 +53,7 @@ describe('sessions', () => {
     assert.ok(id.length >= 43, `id was ${id.length} characters`);
   });
 
-  // Logout MUST end access immediately. This is the property a signed token
-  // cannot offer, and the reason sessions were chosen over JWT.
+  // Logout MUST end access at once, which a signed token cannot offer.
   test('a destroyed session stops authenticating at once', async () => {
     const { id } = await createSession(app.redis, 'user-1');
 

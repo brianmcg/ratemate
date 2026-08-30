@@ -28,9 +28,8 @@ describe('cursors', () => {
     assert.equal(decodeCursor('rooms', undefined), undefined);
   });
 
-  // A cursor from another list decodes cleanly on its own -- it is a timestamp
-  // and a uuid -- so it must be rejected by name, or it returns a plausible page
-  // from the wrong collection.
+  // A cursor from another list decodes cleanly, so it MUST be rejected by name or
+  // it returns a plausible page from the wrong collection.
   test('a cursor from another collection is refused', () => {
     const fromUsers = encodeCursor('users', { createdAt: at, id });
 
@@ -46,10 +45,8 @@ describe('cursors', () => {
     assert.equal(decodeCursor('users', fromUsers)?.id, id);
   });
 
-  // Strict, like every other schema reading client input. Only `c`, `t` and `i`
-  // are read, so a fourth key changes nothing today -- but a cursor carrying one
-  // is not a cursor this API issued, and accepting it would be the one place
-  // that guesses at a value's meaning rather than refusing it.
+  // Only `c`, `t` and `i` are read, so a fourth key changes nothing today. A
+  // cursor carrying one is not a cursor this API issued.
   test('a cursor carrying an unknown key is refused', () => {
     const payload = JSON.stringify({ c: 'rooms', t: at.toISOString(), i: id, v: 2 });
     const forged = Buffer.from(payload).toString('base64url');

@@ -1,5 +1,4 @@
-// Every list endpoint answers with this. `total` is present only when the
-// caller asked for it with ?includeTotal=true.
+// `total` is present only when the caller asked for it with ?includeTotal=true.
 type Page<T> = {
   items: T[];
   // eslint-disable-next-line @typescript-eslint/no-restricted-types -- the wire carries JSON null on the last page
