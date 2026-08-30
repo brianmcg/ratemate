@@ -2,6 +2,7 @@
 /* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { inspect } from 'node:util';
 import { parseEnv } from '@api/utils/index.js';
 
 // Configuration is read once, at boot, so a mistake here fails the process
@@ -19,17 +20,19 @@ describe('env parsing', () => {
   // fails for an unrelated reason, which is how a config test quietly stops
   // testing what it names. Parsing that succeeds returns nothing, so a rule
   // that stops being enforced fails the assertion too.
+  //
+  // Read from the message, which is `/PORT must be integer; ...`. That message
+  // is the whole diagnosis a failed boot prints, so asserting it is asserting
+  // what an operator actually sees.
   const refusedFor = (source: Record<string, string>, reason: RegExp): string[] => {
     try {
       parseEnv(source);
     } catch (error) {
-      const { errors = [] } =
-        (error as { cause?: { errors?: Array<{ instancePath: string; message: string }> } })
-          .cause ?? {};
-
-      const paths = errors
-        .filter((item) => reason.test(item.message))
-        .map((item) => item.instancePath);
+      const paths = (error as Error).message
+        .replace('invalid configuration: ', '')
+        .split('; ')
+        .filter((failure) => reason.test(failure))
+        .map((failure) => failure.slice(0, failure.indexOf(' ')));
 
       // Deduplicated: a union reports one failure per branch, so an unknown
       // NODE_ENV yields three identical paths plus an anyOf summary.
@@ -127,6 +130,30 @@ describe('env parsing', () => {
     parseEnv(source);
 
     assert.deepEqual(source, before, 'parseEnv MUST NOT strip or rewrite what it is given');
+  });
+
+  // Value.Assert throws carrying the entire parsed configuration, and parseEnv
+  // runs at import: the error escapes uncaught and Node prints a cause in full.
+  // One bad variable would put the cookie secret, the admin password and the
+  // database password into the crash log. This is the boot-time counterpart of
+  // the rule that a 5xx never returns a driver error's message.
+  test('names the variable that failed without printing any value', () => {
+    const password = 'a-password-that-must-never-be-logged';
+    let thrown: unknown;
+
+    try {
+      parseEnv({ DATABASE_URL: 'nope', COOKIE_SECRET: secret, ADMIN_PASSWORD: password });
+    } catch (error) {
+      thrown = error;
+    }
+
+    // Node prints an uncaught exception through inspect(), so this covers the
+    // message, the cause and anything else hung off the error.
+    const printed = inspect(thrown, { depth: null });
+
+    assert.match(printed, /\/DATABASE_URL must match format "uri"/v);
+    assert.ok(!printed.includes(password), 'ADMIN_PASSWORD MUST NOT reach the crash log');
+    assert.ok(!printed.includes(secret), 'COOKIE_SECRET MUST NOT reach the crash log');
   });
 
   // The whole shell arrives in process.env. None of it MUST reach the config.

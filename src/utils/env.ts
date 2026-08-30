@@ -85,7 +85,7 @@ const envSchema = Type.Object({
 
 // Composed explicitly, and in this order. Clean drops the rest of process.env,
 // Default fills what was not set, Convert turns the strings an environment
-// always carries into numbers, and Assert is what throws on a bad value.
+// always carries into numbers, and Check is what rejects a bad value.
 // Value.Parse's pipeline argument does not apply defaults the way these do.
 //
 // Exported so a test can drive it with a source other than process.env; the
@@ -100,7 +100,20 @@ export const parseEnv = (source: Record<string, string | undefined>) => {
     Value.Default(envSchema, Value.Clean(envSchema, { ...source })),
   );
 
-  Value.Assert(envSchema, parsed);
+  // Check and Errors, never Assert. Assert throws an AssertError carrying the
+  // whole parsed object as `cause.value`, and this runs at import: it escapes
+  // uncaught, and Node prints a cause in full. One typo would put
+  // COOKIE_SECRET, ADMIN_PASSWORD and the database password in DATABASE_URL
+  // into the crash log, where the log pipeline collects them. A path and a rule
+  // name the mistake; the value is no part of the diagnosis.
+  if (!Value.Check(envSchema, parsed)) {
+    const errors = Value.Errors(envSchema, parsed);
+    const failures = errors.map((error) => `${error.instancePath} ${error.message}`);
+
+    // Deduplicated: a union reports one failure per branch, so an unknown
+    // NODE_ENV would repeat one line three times.
+    throw new Error(`invalid configuration: ${[...new Set(failures)].join('; ')}`);
+  }
 
   // JSON Schema validates but does not transform, so these two are parsed here
   // rather than in the schema.
