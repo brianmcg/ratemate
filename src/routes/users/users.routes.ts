@@ -9,8 +9,7 @@ import {
   requireAdmin,
 } from '@api/utils/index.js';
 
-// The account list, which only the operator may see. It is not hotel-scoped, so
-// it sits outside the hotels tree with its own guard.
+// Not hotel-scoped, so it sits outside the hotels tree with its own guard.
 export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
   fastify.addHook('preHandler', requireAdmin);

@@ -16,13 +16,8 @@ import {
 // duplicate number.
 const NUMBER_CONSTRAINT = 'rooms_hotel_number_unique';
 
-// Translated here, not in the route, so a driver error code does not travel up
-// to HTTP wiring. Unhandled it answers 500.
-//
-// A patch may omit the number, in which case this constraint cannot fire: the
-// index is on (hotel_id, number), and a room cannot move between hotels. If it
-// somehow does, that is an impossible state and MUST surface as a 500 rather
-// than as a conflict message naming a number nobody sent.
+// Translated here, not in the route, so a driver error code never reaches HTTP
+// wiring, where it would answer 500.
 const asConflict = async <T>(work: Promise<T>, number: number | undefined): Promise<T> => {
   try {
     return await work;
@@ -37,10 +32,8 @@ const asConflict = async <T>(work: Promise<T>, number: number | undefined): Prom
   }
 };
 
-// Every one of these takes hotelId as its first scoping argument, and every
-// statement carries it in the WHERE clause. Scope is never a check applied
-// after a row has been fetched: a missed check would then read another hotel's
-// data, where a missing clause simply returns nothing.
+// Scope is a WHERE clause on every statement, never a check applied after a row
+// is fetched: a missed check reads another hotel's data.
 
 export const findAllRooms = async (
   database: Database,
@@ -58,8 +51,7 @@ export const findAllRooms = async (
     .orderBy(asc(rooms.createdAt), asc(rooms.id))
     .limit(limit + 1);
 
-  // Scoped, and only when asked for. An unscoped count would report how many
-  // rooms every other hotel has.
+  // Scoped like the rows: an unscoped count reports every other hotel's rooms.
   const totalPromise = includeTotal
     ? database.select({ value: count() }).from(rooms).where(scope)
     : undefined;

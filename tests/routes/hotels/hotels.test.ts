@@ -64,9 +64,8 @@ describe('own hotel routes', () => {
     assert.equal(stored.length, 1, 'the refused hotel MUST NOT be left behind');
   });
 
-  // The claim is an UPDATE guarded by `hotel_id IS NULL`, not a prior SELECT.
-  // A check-then-write would let both of these through and leave one hotel
-  // with no owner. The assertion holds whichever way they interleave.
+  // The claim is an UPDATE guarded by `hotel_id IS NULL`: a check-then-write would
+  // let both of these through and leave one hotel with no owner.
   test('two simultaneous creates still leave exactly one hotel', async () => {
     const auth = await loginAs(app);
 
@@ -106,8 +105,7 @@ describe('own hotel routes', () => {
     assert.equal(response.statusCode, 403);
   });
 
-  // Whitespace-only, not empty string: the rule is that a name MUST carry a
-  // non-whitespace character. Task 4 keeps it as a JSON Schema `pattern`.
+  // Whitespace-only, not empty: a name MUST carry a non-whitespace character.
   test('rejects an empty name', async () => {
     const auth = await loginAs(app);
 
@@ -168,10 +166,8 @@ describe('own hotel routes', () => {
     assert.equal(response.statusCode, 401);
   });
 
-  // Names are stored raw and encoded by whatever renders them. Escaping on the
-  // way in is the classic mistake: it double-encodes, and the right escaping
-  // depends on the output context, which an API cannot know. This test exists
-  // to fail if someone later adds "helpful" input sanitisation.
+  // Names are stored raw and encoded by whatever renders them. This test exists to
+  // fail if someone adds input sanitisation.
   const hostileName = '<script>alert(1)</script> & "quoted" \'sq\' </div>';
 
   test('a hostile name is stored and returned byte for byte', async () => {
@@ -202,8 +198,7 @@ describe('own hotel routes', () => {
     assert.equal(response.headers['x-content-type-options'], 'nosniff');
   });
 
-  // The id form, which the flat surface had no way to express. A tenant naming
-  // someone else's hotel is the case this whole tree has to get right.
+  // A tenant naming someone else's hotel is the case this tree has to get right.
   test('an owner may address their hotel by id as well as by me', async () => {
     const auth = await loginAs(app);
     const created = await createHotel(auth);
@@ -255,8 +250,7 @@ describe('own hotel routes', () => {
     assert.equal(survivor.json<HotelResponse>().name, 'Hillside', 'the row MUST be untouched');
   });
 
-  // The admin owns no hotel, and `me` depends on that staying true. Nothing
-  // stopped them claiming one: the create route only checked authentication.
+  // The admin owns no hotel, and `me` depends on that staying true.
   test('the admin cannot create and claim a hotel', async () => {
     const admin = await loginAsAdmin(app);
 
@@ -314,12 +308,8 @@ describe('own hotel routes', () => {
     assert.equal(response.json<HotelResponse>().name, 'The Grand');
   });
 
-  // Normalisation is split between the schema and the service, because JSON
-  // Schema validates but cannot rewrite. The schema's `pattern` refuses a name
-  // with no non-whitespace character; the trim itself is normalise() in
-  // hotels.service.ts. Both tests assert the stored row as well as the
-  // response: a trim applied on the way out would satisfy a response-only
-  // assertion while the database held the padded name.
+  // The stored row is asserted as well as the response: a trim applied on the way
+  // out would satisfy a response-only assertion over a padded name in the database.
   test('a surrounding-whitespace name is stored trimmed on create', async () => {
     const auth = await loginAs(app);
 
@@ -343,9 +333,8 @@ describe('own hotel routes', () => {
     assert.equal(stored?.name, 'The Grand', 'the database MUST hold the trimmed name');
   });
 
-  // `maxLength` measures what the caller sent, not what the service will store.
-  // A name over the limit is refused even where trimming would bring it under,
-  // so padding cannot buy characters and nothing is silently truncated to fit.
+  // `maxLength` measures what the caller sent, not what the service stores, so
+  // padding cannot buy characters and nothing is silently truncated to fit.
   test('a name over the limit is refused, not trimmed to fit', async () => {
     const auth = await loginAs(app);
 
@@ -358,8 +347,8 @@ describe('own hotel routes', () => {
     assert.equal(stored?.name, 'a'.repeat(256), 'a refused rename MUST leave the name alone');
   });
 
-  // Regression: with ajv coercing the body, this stored a hotel named "42".
-  // Coercion belongs to the query string, not to JSON that already has types.
+  // Coercion belongs to the query string, not to JSON that already has types: a
+  // coercing body schema would store a hotel named "42".
   test('a name that is not a string is refused, not coerced', async () => {
     const auth = await loginAs(app);
 
@@ -453,7 +442,7 @@ describe('own hotel routes', () => {
     assert.equal(response.json<HotelResponse>().name, 'Hillside');
   });
 
-  // ON DELETE CASCADE, decided when ownership was settled.
+  // ON DELETE CASCADE: a hotel is owned by one account, so its rooms go with it.
   test('deleting takes the hotel rooms with it', async () => {
     const auth = await loginAs(app);
     await createHotel(auth);
@@ -461,8 +450,8 @@ describe('own hotel routes', () => {
 
     await remove(auth);
 
-    // Read from the database, not the API: the owner now has no hotel, so
-    // every room route answers 403 rather than telling us the row is gone.
+    // Read from the database, not the API: with no hotel, every room route answers
+    // 403 rather than reporting the row gone.
     const remaining = await app.db.select().from(rooms);
     assert.equal(remaining.length, 0);
   });

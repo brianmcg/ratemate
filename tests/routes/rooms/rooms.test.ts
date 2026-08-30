@@ -46,9 +46,8 @@ describe('rooms routes', () => {
     return response.json<RoomResponse>();
   };
 
-  // Regression: with ajv coercing the body, `true` became room number 1 and the
-  // string "5" became 5. A JSON body already carries types; only the query
-  // string needs coercing.
+  // A JSON body already carries types: a coercing body schema would store `true`
+  // as room number 1 and the string "5" as 5.
   test('a room number that is not an integer is refused, not coerced', async () => {
     const auth = await owner();
 
@@ -64,9 +63,8 @@ describe('rooms routes', () => {
     assert.equal(listed.json<RoomListResponse>().items.length, 0, 'neither MUST be stored');
   });
 
-  // Both columns are 32-bit integers, so an unbounded schema let Postgres raise
-  // on overflow: a value the schema could refuse arrived as a 500 instead. The
-  // update body inherits the bound through Type.Partial.
+  // Both columns are 32-bit integers, so without the bound Postgres raises on
+  // overflow and a value the schema could refuse answers 500.
   test('a room value past the column limit is a 400, not a 500', async () => {
     const auth = await owner();
     const tooBig = 2_147_483_648;
@@ -167,8 +165,7 @@ describe('rooms routes', () => {
     assert.equal(response.json<RoomResponse>().number, 202);
   });
 
-  // The whole point of the work. Existence is not disclosed, so this is 404
-  // rather than 403.
+  // Existence is not disclosed, so this is 404 rather than 403.
   test('another hotel room cannot be read', async () => {
     const mine = await owner('first@example.com', 'Seaview');
     const theirs = await owner('second@example.com', 'Hillside');
@@ -374,8 +371,8 @@ describe('rooms routes', () => {
     assert.equal(secondPage.nextCursor, null);
   });
 
-  // A row inserted before the reader's position is what breaks offset paging.
-  // A cursor holds a value, so it cannot be shifted by one.
+  // A row inserted before the reader's position is what breaks offset paging; a
+  // cursor holds a value, so it cannot be shifted by one.
   test('paging is not disturbed by rows inserted behind the reader', async () => {
     const auth = await owner();
     await addRoom(auth, 1);
@@ -532,12 +529,8 @@ describe('rooms routes', () => {
     assert.equal(response.statusCode, 409);
   });
 
-  // `includeTotal` takes the two spellings JSON has for a boolean and no
-  // others: a query string carries only text, and ajv coerces `true` and
-  // `false` from it. `1`, `yes` and `on` are conventions no schema states, so
-  // they are a 400 rather than a guess. Pinned because the accepted set is a
-  // contract, and one that widens or narrows unnoticed is how a caller's
-  // request quietly changes answer.
+  // `1`, `yes` and `on` are conventions no schema states, so they are a 400 rather
+  // than a guess. The accepted set is a contract, so it is pinned.
   test('includeTotal takes true and false, and no other spelling', async () => {
     const auth = await owner();
 

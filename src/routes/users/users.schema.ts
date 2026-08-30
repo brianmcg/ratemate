@@ -1,8 +1,7 @@
 import { type Static, Type } from 'typebox';
 import { pageResponseSchema } from '@api/utils/index.js';
 
-// Never the password hash. Stated here so the shape an operator sees is
-// declared in one place.
+// Never the password hash.
 export const accountSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   email: Type.String(),
@@ -24,11 +23,8 @@ export type AccountSummary = {
   updatedAt: Date;
 };
 
-// Beside the schema it satisfies, so the two cannot drift.
-//
-// The return type is the schema's own. Serialization coerces rather than
-// checks, so a null would be written as 0 or an empty string. This annotation
-// is what refuses one.
+// The annotated return type is load-bearing: serialization coerces rather than
+// checks, so a null would be written as 0 or "" instead of failing.
 export const toAccountResponse = (account: AccountSummary): Static<typeof accountSchema> => ({
   ...account,
   createdAt: account.createdAt.toISOString(),

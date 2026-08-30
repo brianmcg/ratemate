@@ -32,9 +32,8 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.post(
     '/register',
     {
-      // A 409 necessarily tells a caller the address is taken, so this endpoint
-      // is an enumeration oracle. The rate of that disclosure is what is
-      // bounded, since the disclosure itself cannot be avoided.
+      // A 409 necessarily discloses that an address is taken, so the rate of that
+      // disclosure is what is bounded rather than the disclosure itself.
       config: {
         rateLimit: {
           max: env.AUTH_RATE_LIMIT_MAX,
@@ -57,8 +56,7 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request, reply) => {
       const user = await registerUser(request.db, request.body);
 
-      // Registering signs the caller in, so the client does not have to post
-      // the same credentials twice.
+      // Registering signs the caller in, so the client posts credentials once.
       const { id, session } = await createSession(request.redis, user.id);
 
       return setSessionCookie(reply, id).code(201).send(toSessionResponse(user, session.csrfToken));
@@ -68,8 +66,7 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.post(
     '/login',
     {
-      // Its own allowance, keyed by method and url, so credential stuffing
-      // cannot hide inside the global per-minute budget.
+      // Its own allowance, so credential stuffing cannot hide in the global budget.
       config: {
         rateLimit: {
           max: env.AUTH_RATE_LIMIT_MAX,
@@ -92,8 +89,7 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request, reply) => {
       const user = await authenticateUser(request.db, request.body);
 
-      // A fresh id on every login: reusing one would let a stolen cookie
-      // survive a password change.
+      // A fresh id: reusing one would let a stolen cookie survive a password change.
       const { id, session } = await createSession(request.redis, user.id);
 
       return setSessionCookie(reply, id).code(200).send(toSessionResponse(user, session.csrfToken));
@@ -129,10 +125,8 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: 'End the session',
         security: sessionAndCsrf,
         response: {
-          // Type.Null() rather than omitted: the type provider derives the
-          // codes reply.code() accepts from this map. No body is sent either
-          // way. The strip is upstream behaviour, not this code's, so
-          // tests/routes/auth/auth.test.ts guards it. See docs/decisions/0002.
+          // Fastify sends no body for a 204 whatever this says. The type provider
+          // derives the codes reply.code() accepts here, so omitting it is an error.
           204: Type.Null({ description: 'The session is destroyed and the cookie cleared.' }),
           401: errorResponse[401],
           403: errorResponse[403],
@@ -141,8 +135,7 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
-      // Removed server side, not merely cleared in the browser: a copy of the
-      // cookie MUST stop working too.
+      // Removed server side, so a copy of the cookie stops working too.
       await destroySession(request.redis, request.session.id);
 
       return clearSessionCookie(reply).code(204).send();

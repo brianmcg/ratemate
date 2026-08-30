@@ -24,9 +24,8 @@ export const healthRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async () => ({ status: 'ok' }) as const,
   );
 
-  // Readiness decides whether this instance receives traffic. Redis only
-  // degrades, since the limiter runs skipOnError; postgres alone sets the
-  // status code.
+  // Redis only degrades, since the limiter runs skipOnError. Postgres alone sets
+  // the status code.
   fastify.get(
     '/ready',
     {

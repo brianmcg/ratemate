@@ -4,16 +4,15 @@ import { type Static, Type } from 'typebox';
 export const registerBodySchema = Type.Object(
   {
     email: Type.String({ format: 'email', maxLength: 256 }),
-    // Length is the whole policy. Composition rules push people towards
-    // predictable substitutions without adding entropy.
+    // Length is the whole policy: composition rules buy predictable substitutions
+    // rather than entropy.
     password: Type.String({ minLength: 8, maxLength: 200 }),
   },
   { additionalProperties: false },
 );
 
-// Deliberately looser than registration: no format and no minimum length, so an
-// existing account MUST NOT be locked out by a policy that tightened after it
-// was created.
+// Looser than registration on purpose: an existing account MUST NOT be locked
+// out by a policy that tightens later.
 export const loginBodySchema = Type.Object(
   {
     email: Type.String({ maxLength: 256 }),
@@ -22,12 +21,8 @@ export const loginBodySchema = Type.Object(
   { additionalProperties: false },
 );
 
-// One shape for every response that starts or reports a session, so a client
-// gets the csrf token it needs from whichever it called.
-//
 // Its own shape, not the stored row plus a field: authenticate loads only what
-// authorisation needs, and inventing timestamps to satisfy a shared schema
-// would put fabricated data on the wire.
+// authorisation needs, and fabricating the rest would put invented data on the wire.
 export const sessionResponseSchema = Type.Object({
   id: Type.String({ format: 'uuid' }),
   email: Type.String(),

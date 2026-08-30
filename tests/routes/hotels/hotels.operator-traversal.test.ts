@@ -20,11 +20,8 @@ import type {
   RoomResponse,
 } from '@tests/types.js';
 
-// The operator moving through the whole /v1/hotels tree, not just the hotel
-// resource: the listing, a hotel by id, and the rooms nested beneath it. There
-// is no separate admin surface, so this is where the operator's reach over
-// every hotel-scoped resource is covered. A resource added to the tree SHOULD
-// gain its operator cases here rather than in a new file.
+// There is no separate admin surface, so a resource added to the hotels tree
+// SHOULD gain its operator cases here rather than in a new file.
 describe('the operator traversing the hotels tree', () => {
   let app: AppInstance;
 
@@ -86,10 +83,8 @@ describe('the operator traversing the hotels tree', () => {
     assert.equal(body.total, 2);
   });
 
-  // The threat this codebase actually has: a tenant names their hotel, and the
-  // operator's screen is where that name is rendered alongside every other
-  // tenant's. A payload here would run with an admin session, not the author's.
-  // The API's job is to deliver it unaltered; encoding is the renderer's.
+  // A payload in a tenant's hotel name runs with an admin session on the operator's
+  // screen. The API delivers it unaltered; encoding is the renderer's job.
   test('a tenant name reaches the operator listing unaltered', async () => {
     const hostile = '<img src=x onerror=alert(document.cookie)>';
     const auth = await loginAs(app, 'first@example.com');
@@ -123,8 +118,7 @@ describe('the operator traversing the hotels tree', () => {
     assert.notEqual(body.nextCursor, null, 'a next page MUST be reachable');
   });
 
-  // The operator's listing is one of the collections that grows first, so its
-  // paging is worth proving rather than assuming from the rooms suite.
+  // Proven here rather than assumed from the rooms suite: it is its own query.
   test('pages the hotel listing with a cursor, seeing each hotel once', async () => {
     await tenant('first@example.com', 'Seaview');
     await tenant('second@example.com', 'Hillside');
@@ -371,9 +365,8 @@ describe('the operator traversing the hotels tree', () => {
     assert.equal(response.statusCode, 404);
   });
 
-  // Reaching their own hotel by id is now legitimate -- it is the same tree.
-  // What must not work is naming someone else's, and that is 404 rather than
-  // the 403 the separate admin surface used to give.
+  // An owner MAY reach their own hotel by id. Naming someone else's is 404, so
+  // its existence is not disclosed.
   test('an ordinary account reaching another hotel rooms is refused', async () => {
     const mine = await tenant('first@example.com', 'Seaview');
     const theirs = await tenant('second@example.com', 'Hillside');

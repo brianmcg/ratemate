@@ -13,8 +13,7 @@ describe('authentication preHandlers', () => {
   before(async () => {
     app = await startTestApp();
 
-    // Probe routes, so the preHandlers are exercised without any real route
-    // being converted yet.
+    // Probe routes, so the preHandlers are exercised without a real route's schema.
     app.get('/probe/authenticate', { preHandler: authenticate }, async (request) => request.user);
     app.get('/probe/hotel', { preHandler: [authenticate, requireHotel] }, async (request) => ({
       hotelId: request.user.hotelId,

@@ -4,8 +4,8 @@ import { describe, test } from 'node:test';
 import type { RedisClientType } from 'redis';
 import { RedisClient } from '@api/utils/index.js';
 
-// A reply shape redis would not produce cannot be provoked from a working
-// server. The double assertion is confined here; only multi() is reached.
+// A reply shape redis would not produce cannot be provoked from a working server,
+// so the double assertion is confined here.
 const clientReturning = (replies: unknown) =>
   ({
     multi: () => ({

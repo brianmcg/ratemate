@@ -3,13 +3,11 @@ import createError from '@fastify/error';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { Type } from 'typebox';
 
-// Registered once with addSchema() in buildApp(), which is what makes every
-// Type.Ref below resolve. A route referencing an unregistered id serializes an
-// empty body rather than raising.
+// Registered once with addSchema() in buildApp(), which makes every Type.Ref
+// below resolve. An unregistered id serializes an empty body rather than raising.
 export const ERROR_SCHEMA_ID = 'Error';
 
-// One shape for every error, matching what Fastify already returns for
-// validation and not-found. requestId is the logs' reqId.
+// Matches what Fastify already returns for validation and not-found errors.
 export const errorResponseSchema = Type.Object(
   {
     statusCode: Type.Integer(),
@@ -22,9 +20,8 @@ export const errorResponseSchema = Type.Object(
   { $id: ERROR_SCHEMA_ID },
 );
 
-// Named per status, and written out at each route rather than spread in. A
-// helper would have to assert its own return type, and that assertion is the
-// only thing the response-code check would then rest on.
+// Written out at each route rather than spread in by a helper: a helper would
+// assert its own return type, and the response-code check would rest on that.
 export const errorResponse = {
   400: Type.Ref(ERROR_SCHEMA_ID, { description: 'The request failed validation.' }),
   401: Type.Ref(ERROR_SCHEMA_ID, {
@@ -38,24 +35,16 @@ export const errorResponse = {
   429: Type.Ref(ERROR_SCHEMA_ID, { description: 'The allowance for this route is spent.' }),
 };
 
-// Every error this API raises deliberately is declared here, with a code.
-//
-// The code, not the message, is the identifier. Prose gets reworded; a client
-// that branches on a sentence breaks when it does. Built with @fastify/error,
-// which is what Fastify uses for its own FST_ERR_* codes, so ours travel the
-// same path.
-//
-// A new error MUST be added here rather than thrown inline, so this list stays
+// A new error MUST be declared here rather than thrown inline, so this list stays
 // the whole vocabulary a client has to understand.
-
 export const AuthenticationRequired = createError(
   'ERR_AUTHENTICATION_REQUIRED',
   'Authentication required',
   401,
 );
 
-// One message for a wrong password and an unknown address alike. Naming which
-// half was wrong would report whether an address has an account.
+// One message for a wrong password and an unknown address: naming which half was
+// wrong would report whether an address has an account.
 export const InvalidCredentials = createError(
   'ERR_INVALID_CREDENTIALS',
   'Email address or password is incorrect',
@@ -112,19 +101,15 @@ export const RoomNumberTaken = createError(
   409,
 );
 
-// Raised by the rate-limit plugin rather than by this codebase, and declared
-// here for the same reason as the rest: a client branches on `code`. Without
-// one the handler falls back to ERR_INTERNAL, which reports a server failure on
-// a status the caller is meant to read as "slow down and retry". The message is
-// the plugin's own, so only the code changes. See src/utils/rate-limit.ts.
+// Raised by the rate-limit plugin, not by this codebase. Without a declared code
+// the handler falls back to ERR_INTERNAL, a 5xx code, on a 429.
 export const RateLimitExceeded = createError(
   'ERR_RATE_LIMIT_EXCEEDED',
   'Rate limit exceeded, retry in %s',
   429,
 );
 
-// What a 5xx reports. The thrown error's own code is part of the failure and is
-// withheld with its message.
+// The thrown error's own code is part of the failure, so it is withheld too.
 const INTERNAL_CODE = 'ERR_INTERNAL';
 
 const statusText = (statusCode: number) => STATUS_CODES[statusCode] ?? 'Error';
@@ -133,8 +118,8 @@ export const errorHandler = (error: FastifyError, request: FastifyRequest, reply
   const statusCode = error.statusCode ?? 500;
 
   if (statusCode >= 500) {
-    // A 5xx MUST NOT return error.message: for a driver failure it is the
-    // failing SQL. This MUST NOT be relaxed in development.
+    // A 5xx MUST NOT return error.message: for a driver failure it is the failing
+    // SQL. This MUST NOT be relaxed in development.
     request.log.error({ err: error }, 'request failed');
 
     return reply.code(statusCode).send({
@@ -151,9 +136,8 @@ export const errorHandler = (error: FastifyError, request: FastifyRequest, reply
 
   return reply.code(statusCode).send({
     statusCode,
-    // Fastify sets its own code on validation failures; ours come from the
-    // registry above. Anything without one is a programming error, not a
-    // vocabulary a client should learn.
+    // Fastify sets its own code on validation failures. Anything without one is a
+    // programming error, not a vocabulary a client should learn.
     code: error.code ?? INTERNAL_CODE,
     error: statusText(statusCode),
     message: error.message,

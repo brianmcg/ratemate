@@ -27,10 +27,8 @@ import {
   requireCsrf,
 } from '@api/utils/index.js';
 
-// Everything a caller may reach with a hotel named in the path. The scope hook
-// is registered once here, so a route added beneath it inherits authorization
-// rather than remembering it -- including resources mounted under this prefix
-// by other modules.
+// The scope hook is registered once here, so a route added beneath it inherits
+// authorization rather than remembering it.
 export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.addHook('preHandler', async (request) => {
     request.hotelId = await resolveHotelScope(request);
@@ -54,8 +52,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      // The scope hook read this row when scope came from the path. Fetching it
-      // again would be the same query twice in one request.
+      // The scope hook already read this row when the path named a uuid.
       const hotel = request.resolvedHotel ?? (await findHotelById(request.db, request.hotelId));
 
       if (!hotel) {
@@ -96,9 +93,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
   );
 
-  // Hotel-scoped resources mount here. They inherit the scope hook above, so a
-  // resource added to this list is authorized by construction. One line each,
-  // serving the owner and the operator alike.
+  // Mounted inside the scope hook above, so it is authorized by construction.
   await fastify.register(roomRoutes, { prefix: '/rooms' });
 
   fastify.delete(
@@ -110,13 +105,8 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         security: sessionAndCsrf,
         params: hotelScopeParametersSchema,
         response: {
-          // Fastify sends no body for a 204 whatever this says. The strip is
-          // upstream behaviour, not this code's, so
-          // tests/routes/hotels/hotels.test.ts guards it. The type provider
-          // derives the codes reply.code() accepts from this map, so omitting
-          // 204 makes reply.code(204) a type error. Type.Null() is the cost of
-          // keeping that check. Spec 0005 MUST emit this as an empty response
-          // rather than a null body.
+          // Fastify sends no body for a 204 whatever this says. The type provider
+          // derives the codes reply.code() accepts here, so omitting it is an error.
           204: Type.Null({ description: 'The hotel is gone, and its rooms with it.' }),
           400: errorResponse[400],
           401: errorResponse[401],
@@ -127,8 +117,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
-      // Cascades the rooms and nulls the owner's hotel_id, so the account
-      // survives and may create another.
+      // Cascades the rooms and nulls the owner's hotel_id, so the account survives.
       await deleteOwnHotel(request.db, request.hotelId);
 
       return reply.code(204).send(null);
@@ -136,14 +125,13 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   );
 };
 
-// The hotels tree. The collection names no hotel, so it carries no scope hook;
-// everything under /:hotelId does.
+// The collection names no hotel, so it carries no scope hook. Everything under
+// /:hotelId does.
 export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
   fastify.addHook('preHandler', requireCsrf);
 
-  // The only hotels route with no hotel named, so it carries no scope and needs
-  // its own guard. Everything else here is authorized by the subtree hook.
+  // The only hotels route naming no hotel, so it has no resolver to defer to.
   fastify.get(
     '/',
     {
@@ -189,7 +177,6 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request, reply) => {
       // The operator owns no hotel, and `me` depends on that staying true.
-      // Nothing else in the model produces an administrator with one.
       if (request.user.role === 'admin') {
         throw new AdminCannotOwnHotel();
       }

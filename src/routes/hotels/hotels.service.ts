@@ -11,14 +11,12 @@ import {
   toPage,
 } from '@api/utils/index.js';
 
-// Normalising a value is not validating it, so it belongs here rather than in
-// the schema. JSON Schema refuses a name with no non-whitespace character; it
-// cannot rewrite one. Every write of `hotels.name` MUST pass through this.
+// JSON Schema refuses an all-whitespace name but cannot rewrite one, so every
+// write of `hotels.name` MUST pass through this.
 const normalise = ({ name }: HotelBody): HotelBody => ({ name: name.trim() });
 
-// One transaction, and the claim is an UPDATE guarded by `hotel_id IS NULL`
-// rather than a prior SELECT. Two concurrent creates would both pass a
-// check-then-write, and the loser's hotel would be left with no owner.
+// The claim is an UPDATE guarded by `hotel_id IS NULL`, not a prior SELECT: two
+// concurrent creates would both pass a check-then-write.
 export const createOwnHotel = async (
   database: Database,
   userId: string,
@@ -65,8 +63,7 @@ export const renameOwnHotel = async (
   return hotel;
 };
 
-// The rooms foreign key cascades and the users one sets null, so this one
-// statement empties the hotel and returns its owner to zero.
+// The rooms key cascades and the users key sets null, so one statement suffices.
 export const deleteOwnHotel = async (database: Database, hotelId: string): Promise<void> => {
   await database.delete(hotels).where(eq(hotels.id, hotelId));
 };

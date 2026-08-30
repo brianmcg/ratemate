@@ -14,8 +14,7 @@ export type Session = {
   csrfToken: string;
 };
 
-// The csrf token rides with the session rather than in its own store: it shares
-// the session's lifetime exactly, and dies with it on logout.
+// The csrf token rides with the session, so it shares that lifetime exactly.
 export const createSession = async (
   redis: RedisClient,
   userId: string,
@@ -29,11 +28,8 @@ export const createSession = async (
   return { id, session };
 };
 
-// Reading refreshes the expiry, so an active session does not lapse.
-//
-// A redis failure rejects. It MUST NOT be caught and reported as "no session":
-// the rate limiter serves traffic during an outage, but authentication fails
-// closed.
+// Reading refreshes the expiry, so an active session does not lapse. A redis
+// failure rejects and MUST NOT be reported as "no session".
 export const readSession = async (
   redis: RedisClient,
   id: string,
