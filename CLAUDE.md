@@ -7,6 +7,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 ## Project map
 
 - `src/app.ts` — `buildApp()`: registers plugins, mounts routes under `/v1`. No side effects on import.
+- `src/schema-compilers.ts` — how this app compiles schemas: the `ajv` options and the schema controller `buildApp()` passes to `fastify()`. Both fail open, so both are guarded by `tests/app.test.ts`.
 - `src/index.ts` — entry point: signal handlers and `listen()`. The only module with import-time side effects.
 - `src/db/schema/` — Drizzle tables, one per file; `columns.ts` has shared `id()`/`timestamps`; `index.ts` barrels.
 - `src/db/client.ts` — `createDbClient()` factory.
@@ -106,8 +107,8 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 ## When registering a plugin or changing startup and shutdown
 
 - `src/app.ts` MUST NOT listen, install signal handlers, or run anything on import — that is what lets tests drive it through `inject()`. Side effects belong in `src/index.ts`.
-- `buildApp()` MUST keep `ajv: { customOptions: { removeAdditional: false } }`. Fastify defaults it to `true`, under which `additionalProperties: false` **strips** an unknown key and answers 200 instead of rejecting. Every strict schema here depends on the rejection, and this is the one setting in the app that fails **open**: the route keeps working and silently stops enforcing. `tests/app.test.ts` guards it, and the two strict-body tests in `tests/routes/auth/auth.test.ts` fail with it reverted.
-- `buildApp()` MUST keep its `schemaController.compilersFactory.buildValidator`. It builds two `ajv` instances and picks by `httpPart`, so a query string, path segment and header are coerced — they carry only text — and a **JSON body is not**. Without the split, `{"name": 42}` stores the hotel name `"42"` and `{"number": true}` stores room number 1, instead of answering 400. See `docs/decisions/0002`.
+- `buildApp()` MUST keep `ajv: ajvOptions`, which sets `removeAdditional: false`. Fastify defaults it to `true`, under which `additionalProperties: false` **strips** an unknown key and answers 200 instead of rejecting. Every strict schema here depends on the rejection, and it fails **open**: the route keeps working and silently stops enforcing. `tests/app.test.ts` guards it, and the two strict-body tests in `tests/routes/auth/auth.test.ts` fail with it reverted.
+- `buildApp()` MUST keep `schemaController: createSchemaController()`. It builds two `ajv` instances and picks by `httpPart`, so a query string, path segment and header are coerced — they carry only text — and a **JSON body is not**. Without the split, `{"name": 42}` stores the hotel name `"42"` and `{"number": true}` stores room number 1, instead of answering 400. It is called per `buildApp()`, so apps built and closed independently do not share an `ajv` pool. See `src/schema-compilers.ts` and `docs/decisions/0002`.
 - `useDefaults` is load-bearing and MUST NOT be disabled: it is what applies a schema's `default`, which `paginationQuerySchema` relies on for `limit`.
 - A test that sends a well-formed body proves nothing about coercion. A guard MUST send a wrong **type** that would coerce into a _valid_ value — a numeric password of eight digits, not `{"email": 42}`, which fails the email format either way and so discriminates nothing.
 - Register `rateLimitPlugin` _after_ `redisPlugin`; it reads the client that plugin decorates.
