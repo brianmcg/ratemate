@@ -23,3 +23,10 @@ export type AccountSummary = {
   createdAt: Date;
   updatedAt: Date;
 };
+
+// Beside the schema it satisfies, so the two cannot drift.
+export const toAccountResponse = (account: AccountSummary) => ({
+  ...account,
+  createdAt: account.createdAt.toISOString(),
+  updatedAt: account.updatedAt.toISOString(),
+});
