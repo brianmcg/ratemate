@@ -1,6 +1,6 @@
 # Spec: Authentication and hotel tenancy
 
-**Status:** draft, awaiting review. Nothing implemented.
+**Status:** implemented; landed on `main` 2026-08-29. Its plan is archived under `docs/plans/`.
 **Source:** confirmed intent, `~/Documents/Claude/fastify-drizzle-auth-and-tenancy.md` (2026-08-29),
 refined by the design discussion of 2026-08-29.
 **Conventions:** `CLAUDE.md` governs. This spec adds to it and MUST NOT contradict it.

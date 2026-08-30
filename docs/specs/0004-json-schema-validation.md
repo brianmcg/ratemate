@@ -1,5 +1,9 @@
 # Spec 0004: Validate with JSON Schema
 
+**Status:** implemented on `feat/json-schema-validation`; landed on `main` 2026-08-29. Its plan
+is archived at `docs/plans/0004-json-schema-validation.md`, which carries the completion record.
+The acceptance list below was never ticked.
+
 ## Why
 
 [ADR-0002](../decisions/0002-validate-with-json-schema-via-typebox.md) reverses ADR-0001 and

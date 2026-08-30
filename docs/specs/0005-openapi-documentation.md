@@ -1,7 +1,6 @@
 # Spec 0005: OpenAPI documentation
 
-**Status:** implemented on `feat/openapi-documentation`, awaiting review. Ten of the twelve
-acceptance items are met. The two open ones are named below, and both are manual checks.
+**Status:** implemented on `feat/openapi-documentation`, awaiting review. Two items below are open.
 **Depends on:** 0004, which landed. A TypeBox schema _is_ a JSON Schema object, so there is
 nothing to translate and nothing to patch. Spec 0004 named this as the work it cleared the way
 for.

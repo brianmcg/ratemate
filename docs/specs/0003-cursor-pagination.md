@@ -1,6 +1,6 @@
 # Spec: Cursor pagination
 
-**Status:** draft, awaiting review. Nothing implemented.
+**Status:** implemented; landed on `main` 2026-08-30. No plan was archived for it.
 **Supersedes:** the pagination decisions in `0001-auth-and-tenancy.md`, which specified
 `limit`/`offset` and a `total` on every list. Everything else in 0001 and 0002 stands.
 

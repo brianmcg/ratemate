@@ -1,6 +1,6 @@
 # Spec: Nested hotel-scoped routes
 
-**Status:** draft, awaiting review. Nothing implemented.
+**Status:** implemented; landed on `main` 2026-08-29. Its plan is archived under `docs/plans/`.
 **Supersedes:** the routing decisions in `0001-auth-and-tenancy.md`, which listed nesting as
 out of scope. That document stays as the record of what was built and why; this one records
 the reversal. Everything in 0001 about sessions, passwords, CSRF and the data model stands.

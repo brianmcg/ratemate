@@ -24,7 +24,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - `tests/` — every test, mirroring `src/`. `helpers.ts` (`startTestApp`, `resetState`, `registerUser`, `loginAs`, `loginAsAdmin`) and `types.ts` (response shapes) sit at its root, aliased to `@tests/*`.
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db`, `redis`, `user` and `hotelId`.
 - `docs/decisions/` — ADRs, `NNNN-name.md`. A decision that would be expensive to reverse MUST be recorded here rather than re-argued.
-- `docs/specs/` — one spec per phase of work. A new spec MUST be `NNNN-name.md`, numbered in order.
+- `docs/specs/` — one spec per phase of work. A new spec MUST be `NNNN-name.md`, numbered in order. It MUST open with a `**Status:**` line, and that line MUST be corrected when the work lands. A spec left reading `draft, awaiting review` after it shipped tells a reader the opposite of the truth.
 - A spec MUST be implemented on its own branch, `feat/<name>`, branched from the commit that added it. The spec and its plan land on `main`; the implementation stays on the branch until reviewed. Implementing a spec directly on `main` leaves no diff to review.
 - `tasks/plan.md` — the active plan, when there is one. Tooling expects that exact path, so it MUST NOT be renamed. On completion it MUST move to `docs/plans/NNNN-name.md`, numbered to match its spec.
 - `docs/plans/` — completed plans, numbered to match their spec.
