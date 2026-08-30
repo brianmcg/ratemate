@@ -76,7 +76,15 @@ export type ReadyResponse = {
 };
 
 // The document a generator produces, narrowed to what the suite asserts on.
+export type OpenApiResponse = {
+  description: string;
+  content?: {
+    'application/json': { schema: { $ref?: string; properties?: Record<string, unknown> } };
+  };
+};
+
 export type OpenApiDocument = {
   openapi: string;
-  paths: Record<string, Record<string, unknown>>;
+  components: { schemas: Record<string, unknown> };
+  paths: Record<string, Record<string, { responses: Record<string, OpenApiResponse> }>>;
 };

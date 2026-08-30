@@ -16,6 +16,7 @@ import {
 import {
   env,
   errorHandler,
+  errorResponseSchema,
   logger,
   notFoundHandler,
   rateLimitPlugin,
@@ -66,6 +67,10 @@ export const buildApp = async () => {
     origin: env.CORS_ORIGINS,
     credentials: true,
   });
+
+  // MUST precede every route plugin: a route resolves Type.Ref against the
+  // schemas registered when it was registered, not when it is served.
+  server.addSchema(errorResponseSchema);
 
   // MUST precede every route plugin: the generator collects a route as it is
   // registered, and sees nothing registered before it.

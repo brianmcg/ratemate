@@ -3,16 +3,52 @@ import createError from '@fastify/error';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { Type } from 'typebox';
 
+// Registered once with addSchema() in buildApp(), which is what makes every
+// Type.Ref below resolve. A route referencing an unregistered id serializes an
+// empty body rather than raising.
+export const ERROR_SCHEMA_ID = 'Error';
+
 // One shape for every error, matching what Fastify already returns for
 // validation and not-found. requestId is the logs' reqId.
-export const errorResponseSchema = Type.Object({
-  statusCode: Type.Integer(),
-  // The stable identifier. A client branches on this, never on `message`.
-  code: Type.String(),
-  error: Type.String(),
-  message: Type.String(),
-  requestId: Type.String(),
-});
+export const errorResponseSchema = Type.Object(
+  {
+    statusCode: Type.Integer(),
+    // The stable identifier. A client branches on this, never on `message`.
+    code: Type.String(),
+    error: Type.String(),
+    message: Type.String(),
+    requestId: Type.String(),
+  },
+  { $id: ERROR_SCHEMA_ID },
+);
+
+// A status means the same thing on every route that answers it, so the wording
+// is declared once rather than written onto each response map.
+const errorDescriptions = {
+  400: 'The request failed validation.',
+  401: 'Authentication is required, or the session is no longer valid.',
+  403: 'Authenticated, but not permitted to do this.',
+  404: 'No such resource, or none this caller may see.',
+  409: 'The request conflicts with the current state.',
+  429: 'The allowance for this route is spent.',
+} as const;
+
+type ErrorStatus = keyof typeof errorDescriptions;
+
+// Spread into a route's response map. The return type names the exact statuses
+// passed, so the type provider still refuses a reply.code() the route does not
+// declare.
+export const errorResponses = <const Statuses extends readonly ErrorStatus[]>(
+  ...statuses: Statuses
+) => {
+  const entries = statuses.map((status) => {
+    const description = errorDescriptions[status];
+
+    return [status, Type.Ref(ERROR_SCHEMA_ID, { description })] as const;
+  });
+
+  return Object.fromEntries(entries) as Record<Statuses[number], ReturnType<typeof Type.Ref>>;
+};
 
 // Every error this API raises deliberately is declared here, with a code.
 //

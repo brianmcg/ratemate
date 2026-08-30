@@ -6,7 +6,7 @@ import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
 import { hotelResponseSchema, toHotelResponse } from '@api/routes/hotels/hotels.schema.js';
 import { roomResponseSchema, toRoomResponse } from '@api/routes/rooms/rooms.schema.js';
-import type { ErrorResponse, OpenApiDocument } from '@tests/types.js';
+import type { ErrorResponse, OpenApiDocument, OpenApiResponse } from '@tests/types.js';
 
 // The schema compilers buildApp installs, which every route inherits and no
 // route restates. Each one fails open: the route keeps answering and quietly
@@ -172,6 +172,23 @@ describe('openapi document', () => {
     await app.close();
   });
 
+  // Every response a route declares for a status a client reads as a failure.
+  const errorResponses = () => {
+    const found: Array<{ where: string; response: OpenApiResponse }> = [];
+
+    for (const [path, operations] of Object.entries(document.paths)) {
+      for (const [method, operation] of Object.entries(operations)) {
+        for (const [status, response] of Object.entries(operation.responses)) {
+          if (Number(status) >= 400) {
+            found.push({ where: `${method} ${path} ${status}`, response });
+          }
+        }
+      }
+    }
+
+    return found;
+  };
+
   test('is a version of OpenAPI that Postman imports', () => {
     assert.match(document.openapi, /^3\./v);
   });
@@ -194,5 +211,30 @@ describe('openapi document', () => {
 
   test('does not document the route that serves it', () => {
     assert.equal(document.paths['/docs/json'], undefined);
+  });
+
+  test('references one Error definition rather than inlining it', () => {
+    const inlined = errorResponses()
+      .filter(({ response }) => {
+        const schema = response.content?.['application/json'].schema;
+
+        return schema?.properties?.requestId !== undefined;
+      })
+      .map(({ where }) => where);
+
+    assert.deepEqual(Object.keys(document.components.schemas), ['Error']);
+    assert.deepEqual(inlined, []);
+  });
+
+  // The envelope's own field. A response carrying it inline is a copy of the
+  // definition rather than a reference to it.
+  test('describes every error response', () => {
+    // What the generator emits for a response that declares none.
+    const generated = 'Default Response';
+    const undescribed = errorResponses()
+      .filter(({ response }) => response.description === generated)
+      .map(({ where }) => where);
+
+    assert.deepEqual(undescribed, []);
   });
 });

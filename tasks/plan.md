@@ -121,22 +121,22 @@ component is the requirement, the helper is the convenience.
 
 **Acceptance criteria:**
 
-- [ ] `errorResponseSchema` carries `$id: 'Error'` and is registered with `addSchema()`.
-- [ ] `refResolver.buildLocalReference` returns `json.$id`, so the component is `Error` and not
+- [x] `errorResponseSchema` carries `$id: 'Error'` and is registered with `addSchema()`.
+- [x] `refResolver.buildLocalReference` returns `json.$id`, so the component is `Error` and not
       `def-0` (decision 2).
-- [ ] `components.schemas.Error` appears once; no route inlines the object.
-- [ ] Every error response carries a description that is not "Default Response".
-- [ ] `reply.code(404)` on a route that does not declare 404 is still a type error.
+- [x] `components.schemas.Error` appears once; no route inlines the object.
+- [x] Every error response carries a description that is not "Default Response".
+- [x] `reply.code(404)` on a route that does not declare 404 is still a type error.
 
 **Verification:**
 
-- [ ] `tests/utils/errors.test.ts` passes with **no edit to its assertions**. It pins the wire
+- [x] `tests/utils/errors.test.ts` passes with **no edit to its assertions**. It pins the wire
       shape of a 400 and a 429 against real routes, and this task changes the serialization
       path for every error body in the API.
-- [ ] `grep -c '"\$ref"' ` on the document shows 66 references to one definition.
-- [ ] Renaming the `$id` and leaving one `Type.Ref('Error')` behind fails a test rather than
+- [x] `grep -c '"\$ref"' ` on the document shows 66 references to one definition.
+- [x] Renaming the `$id` and leaving one `Type.Ref('Error')` behind fails a test rather than
       truncating a body. Confirm by hand; do not commit it.
-- [ ] All five gates.
+- [x] All five gates.
 
 **Dependencies:** T1.
 **Files likely touched:** `src/utils/errors.ts`, `src/app.ts`, all five `*.routes.ts`,
@@ -380,3 +380,27 @@ document disagrees with its behaviour.
 mirroring `src/schema-compilers.ts` -- the app builder does not carry compiler or generator
 configuration. `src/routes/docs/` holds the route that serves the document, so T5 and T6 have a
 module to extend rather than a route declared inline in `buildApp()`.
+
+### Task 2
+
+**The helper kept the type narrowing, so the fallback was not needed.** The plan allowed
+reverting to explicit per-status entries if `errorResponses()` widened the response map.
+It does not: `reply.code(404)` on a route declaring 400, 401, 403 and 429 fails with
+`'404' is not assignable to '400 | 401 | 403 | 429 | 200'`.
+
+**Not every response over 400 is the error envelope.** `GET /health/ready` answers 503 with
+`readyResponseSchema`, which is correct: a probe reports dependencies, not an error. The first
+version of the coverage test asserted every response at 400 or above was a `$ref` to `Error`,
+and that route failed it. The test now looks for an **inlined envelope** -- a response carrying
+`requestId` in its own properties -- which is the thing the requirement forbids.
+`readyResponseSchema` gained a description so it no longer reads "Default Response".
+
+**The `$id` is a constant, so the plan's break scenario cannot arise from a rename.** Both the
+schema and every `Type.Ref` read `ERROR_SCHEMA_ID`. The check was run by changing the literal
+instead: all eight assertions in `tests/utils/errors.test.ts` fail, so an unresolved reference
+fails loudly rather than truncating a body.
+
+**XO and Prettier disagree on `@stylistic/function-paren-newline` for a multi-line arrow passed
+to a call.** Prettier wraps at 100 characters, and XO then refuses the wrap. Three helpers were
+restructured into method chains or an extracted `const` to satisfy both. T3 edits the same
+files and will meet it again.

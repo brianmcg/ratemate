@@ -10,12 +10,7 @@ import {
 } from './rooms.schema.js';
 import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service.js';
 import { hotelScopeParametersSchema } from '@api/routes/scope.js';
-import {
-  errorResponseSchema,
-  mapPage,
-  paginationQuerySchema,
-  RoomNotFound,
-} from '@api/utils/index.js';
+import { errorResponses, mapPage, paginationQuerySchema, RoomNotFound } from '@api/utils/index.js';
 
 // Mounted once, beneath the hotel subtree. `request.hotelId` is whichever hotel
 // that subtree's scope hook resolved and authorized, so these handlers serve a
@@ -29,11 +24,7 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         querystring: paginationQuerySchema,
         response: {
           200: roomListResponseSchema,
-          400: errorResponseSchema,
-          401: errorResponseSchema,
-          403: errorResponseSchema,
-          404: errorResponseSchema,
-          429: errorResponseSchema,
+          ...errorResponses(400, 401, 403, 404, 429),
         },
       },
     },
@@ -52,12 +43,7 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         body: roomBodySchema,
         response: {
           201: roomResponseSchema,
-          400: errorResponseSchema,
-          401: errorResponseSchema,
-          403: errorResponseSchema,
-          404: errorResponseSchema,
-          409: errorResponseSchema,
-          429: errorResponseSchema,
+          ...errorResponses(400, 401, 403, 404, 409, 429),
         },
       },
     },
@@ -75,11 +61,7 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         params: roomParametersSchema,
         response: {
           200: roomResponseSchema,
-          400: errorResponseSchema,
-          401: errorResponseSchema,
-          403: errorResponseSchema,
-          404: errorResponseSchema,
-          429: errorResponseSchema,
+          ...errorResponses(400, 401, 403, 404, 429),
         },
       },
     },
@@ -104,12 +86,7 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         body: roomUpdateBodySchema,
         response: {
           200: roomResponseSchema,
-          400: errorResponseSchema,
-          401: errorResponseSchema,
-          403: errorResponseSchema,
-          404: errorResponseSchema,
-          409: errorResponseSchema,
-          429: errorResponseSchema,
+          ...errorResponses(400, 401, 403, 404, 409, 429),
         },
       },
     },
@@ -138,11 +115,7 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           // keeping that check. Spec 0005 MUST emit this as an empty response
           // rather than a null body.
           204: Type.Null(),
-          400: errorResponseSchema,
-          401: errorResponseSchema,
-          403: errorResponseSchema,
-          404: errorResponseSchema,
-          429: errorResponseSchema,
+          ...errorResponses(400, 401, 403, 404, 429),
         },
       },
     },
