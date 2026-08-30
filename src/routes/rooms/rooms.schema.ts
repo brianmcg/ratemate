@@ -14,7 +14,7 @@ import { pageResponseSchema } from '@api/utils/index.js';
 // id to add, and an alias for it would be a second name for one thing.
 export const roomParametersSchema = Type.Object({
   ...hotelScopeParametersSchema.properties,
-  id: Type.String({ format: 'uuid' }),
+  roomId: Type.String({ format: 'uuid' }),
 });
 
 // Both columns are 32-bit integers. Without the bound Postgres raises on

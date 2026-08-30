@@ -156,9 +156,9 @@ from the path: `me` as a hotel id, and another tenant's hotel answering 404 rath
 
 **Acceptance criteria:**
 
-- [ ] Every operation has a tag and a summary.
-- [ ] The document groups into exactly five tags.
-- [ ] A test asserts no operation is missing either field, so a route added later fails rather
+- [x] Every operation has a tag and a summary.
+- [x] The document groups into exactly five tags.
+- [x] A test asserts no operation is missing either field, so a route added later fails rather
       than appearing untitled.
 
 **Verification:** All five gates. The document renders as five groups.
@@ -404,3 +404,27 @@ fails loudly rather than truncating a body.
 to a call.** Prettier wraps at 100 characters, and XO then refuses the wrap. Three helpers were
 restructured into method chains or an extracted `const` to satisfy both. T3 edits the same
 files and will meet it again.
+
+### Task 3
+
+**The trailing slash stands.** T1 left the decision here. Normalising it means
+`prefixTrailingSlash: 'no-slash'`, which stops serving `/v1/hotels/` -- and spec 0005 puts a
+change to a route's URL out of scope. The document keeps the slash; a later spec MAY take it.
+
+**`{id}` is renamed to `{roomId}`.** This is not a URL change: the same requests match, and only
+the placeholder name and the `request.params` key move. It is worth doing because a generated
+Postman variable called `id` sitting beside `hotelId` is a trap for whoever fills it in.
+
+**The `me` rule went onto the parameter, not onto two routes.** The plan said to describe the
+two routes whose behaviour is not evident from the path. Describing
+`hotelScopeParametersSchema.hotelId` instead carries it to all eight operations beneath the
+subtree, and keeps the wording in the file that decides the rule.
+
+**XO refuses an apostrophe inside a single-quoted string**, and Prettier will not switch to
+double quotes for it. Three summaries were reworded rather than escaped, which reads better
+anyway.
+
+**Two routes were missed on the first pass, and the new test named them.** `GET /v1/auth/me` and
+`POST /v1/auth/logout` carry a `preHandler` above `schema`, so the edit anchored on `schema: {`
+following a response map did not match them. `titles and groups every operation` failed with
+both paths listed. The test earned its place before the task it belongs to was finished.

@@ -19,6 +19,8 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/',
     {
       schema: {
+        tags: ['Users'],
+        summary: 'List every account',
         querystring: paginationQuerySchema,
         response: {
           200: accountListResponseSchema,

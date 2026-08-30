@@ -86,5 +86,12 @@ export type OpenApiResponse = {
 export type OpenApiDocument = {
   openapi: string;
   components: { schemas: Record<string, unknown> };
-  paths: Record<string, Record<string, { responses: Record<string, OpenApiResponse> }>>;
+  tags: Array<{ name: string }>;
+  paths: Record<
+    string,
+    Record<
+      string,
+      { tags?: string[]; summary?: string; responses: Record<string, OpenApiResponse> }
+    >
+  >;
 };

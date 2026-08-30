@@ -213,6 +213,40 @@ describe('openapi document', () => {
     assert.equal(document.paths['/docs/json'], undefined);
   });
 
+  // A route added without either reads as an untitled entry in whatever a
+  // client generates from this, so the gap fails here instead.
+  test('titles and groups every operation', () => {
+    const untitled: string[] = [];
+
+    for (const [path, operations] of Object.entries(document.paths)) {
+      for (const [method, operation] of Object.entries(operations)) {
+        const summary = operation.summary ?? '';
+
+        if (operation.tags?.length !== 1 || summary.length === 0) {
+          untitled.push(`${method} ${path}`);
+        }
+      }
+    }
+
+    assert.deepEqual(untitled, []);
+  });
+
+  test('groups into exactly the declared tags', () => {
+    const declared = document.tags.map(({ name }) => name);
+    const used = new Set<string>();
+
+    for (const operations of Object.values(document.paths)) {
+      for (const operation of Object.values(operations)) {
+        for (const name of operation.tags ?? []) {
+          used.add(name);
+        }
+      }
+    }
+
+    assert.deepEqual(declared, ['Health', 'Auth', 'Hotels', 'Rooms', 'Users']);
+    assert.deepEqual([...used].toSorted(), declared.toSorted());
+  });
+
   test('references one Error definition rather than inlining it', () => {
     const inlined = errorResponses()
       .filter(({ response }) => {

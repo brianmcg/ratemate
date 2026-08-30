@@ -41,6 +41,8 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         },
       },
       schema: {
+        tags: ['Auth'],
+        summary: 'Create an account and start a session',
         body: registerBodySchema,
         response: {
           201: sessionResponseSchema,
@@ -71,6 +73,8 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         },
       },
       schema: {
+        tags: ['Auth'],
+        summary: 'Start a session',
         body: loginBodySchema,
         response: {
           200: sessionResponseSchema,
@@ -94,6 +98,8 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     {
       preHandler: authenticate,
       schema: {
+        tags: ['Auth'],
+        summary: 'Read the current session',
         response: {
           200: sessionResponseSchema,
           ...errorResponses(401, 429),
@@ -111,6 +117,8 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     {
       preHandler: [authenticate, requireCsrf],
       schema: {
+        tags: ['Auth'],
+        summary: 'End the session',
         response: {
           // Type.Null() rather than omitted: the type provider derives the
           // codes reply.code() accepts from this map. No body is sent either

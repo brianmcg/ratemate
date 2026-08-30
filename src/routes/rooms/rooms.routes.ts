@@ -20,6 +20,8 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/',
     {
       schema: {
+        tags: ['Rooms'],
+        summary: 'List the rooms of a hotel',
         params: hotelScopeParametersSchema,
         querystring: paginationQuerySchema,
         response: {
@@ -39,6 +41,8 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/',
     {
       schema: {
+        tags: ['Rooms'],
+        summary: 'Add a room',
         params: hotelScopeParametersSchema,
         body: roomBodySchema,
         response: {
@@ -55,9 +59,11 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   );
 
   fastify.get(
-    '/:id',
+    '/:roomId',
     {
       schema: {
+        tags: ['Rooms'],
+        summary: 'Read a room',
         params: roomParametersSchema,
         response: {
           200: roomResponseSchema,
@@ -68,7 +74,7 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       // Scoped in the query, not checked after the fetch: a room outside the
       // scope is not found rather than found and then rejected.
-      const room = await findRoomById(request.db, request.hotelId, request.params.id);
+      const room = await findRoomById(request.db, request.hotelId, request.params.roomId);
 
       if (!room) {
         throw new RoomNotFound();
@@ -79,9 +85,11 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   );
 
   fastify.patch(
-    '/:id',
+    '/:roomId',
     {
       schema: {
+        tags: ['Rooms'],
+        summary: 'Update a room',
         params: roomParametersSchema,
         body: roomUpdateBodySchema,
         response: {
@@ -91,7 +99,12 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const room = await updateRoom(request.db, request.hotelId, request.params.id, request.body);
+      const room = await updateRoom(
+        request.db,
+        request.hotelId,
+        request.params.roomId,
+        request.body,
+      );
 
       if (!room) {
         throw new RoomNotFound();
@@ -102,9 +115,11 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   );
 
   fastify.delete(
-    '/:id',
+    '/:roomId',
     {
       schema: {
+        tags: ['Rooms'],
+        summary: 'Delete a room',
         params: roomParametersSchema,
         response: {
           // Fastify sends no body for a 204 whatever this says. The strip is
@@ -120,7 +135,7 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const room = await deleteRoom(request.db, request.hotelId, request.params.id);
+      const room = await deleteRoom(request.db, request.hotelId, request.params.roomId);
 
       if (!room) {
         throw new RoomNotFound();

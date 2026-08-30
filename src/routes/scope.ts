@@ -8,7 +8,10 @@ import { HotelNotFound, NoHotel } from '@api/utils/index.js';
 // `me` means the caller's own, which the server already knows. Asking a client
 // to restate its own id invites it sending the wrong one.
 export const hotelScopeParametersSchema = Type.Object({
-  hotelId: Type.Union([Type.Literal('me'), Type.String({ format: 'uuid' })]),
+  hotelId: Type.Union([Type.Literal('me'), Type.String({ format: 'uuid' })], {
+    description:
+      'Either `me` for the hotel this caller owns, or a uuid. A hotel owned by another tenant answers 404, not 403.',
+  }),
 });
 
 const findHotel = async (database: Database, id: string): Promise<Hotel | undefined> => {

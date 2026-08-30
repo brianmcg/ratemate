@@ -11,7 +11,14 @@ export const healthRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   // cures nothing wrong with a dependency.
   fastify.get(
     '/live',
-    { config: routeConfig, schema: { response: { 200: liveResponseSchema } } },
+    {
+      config: routeConfig,
+      schema: {
+        tags: ['Health'],
+        summary: 'Report that the process is running',
+        response: { 200: liveResponseSchema },
+      },
+    },
     async () => ({ status: 'ok' }) as const,
   );
 
@@ -22,7 +29,11 @@ export const healthRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/ready',
     {
       config: routeConfig,
-      schema: { response: { 200: readyResponseSchema, 503: readyResponseSchema } },
+      schema: {
+        tags: ['Health'],
+        summary: 'Report whether each dependency is reachable',
+        response: { 200: readyResponseSchema, 503: readyResponseSchema },
+      },
     },
     async (request, reply) => {
       // Concurrent: sequential timeouts would double the worst case.

@@ -39,6 +39,8 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/',
     {
       schema: {
+        tags: ['Hotels'],
+        summary: 'Read a hotel',
         params: hotelScopeParametersSchema,
         response: {
           200: hotelResponseSchema,
@@ -63,6 +65,8 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/',
     {
       schema: {
+        tags: ['Hotels'],
+        summary: 'Rename a hotel',
         params: hotelScopeParametersSchema,
         body: hotelBodySchema,
         response: {
@@ -91,6 +95,8 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/',
     {
       schema: {
+        tags: ['Hotels'],
+        summary: 'Delete a hotel and its rooms',
         params: hotelScopeParametersSchema,
         response: {
           // Fastify sends no body for a 204 whatever this says. The strip is
@@ -128,6 +134,8 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     {
       preHandler: requireAdmin,
       schema: {
+        tags: ['Hotels'],
+        summary: 'List every hotel',
         querystring: paginationQuerySchema,
         response: {
           200: hotelListResponseSchema,
@@ -146,6 +154,9 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     '/',
     {
       schema: {
+        tags: ['Hotels'],
+        summary: 'Create a hotel for the caller',
+        description: 'An administrator owns no hotel, and `me` depends on that staying true.',
         body: hotelBodySchema,
         response: {
           201: hotelResponseSchema,

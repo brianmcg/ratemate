@@ -15,5 +15,14 @@ export const openapiOptions: SwaggerOptions = {
       description: 'Sessions, hotels and the rooms beneath them.',
       version: '1.0.0',
     },
+    // Named here so each group carries a blurb. A route's own `tags` entry that
+    // matches none of these still documents, in a group with no description.
+    tags: [
+      { name: 'Health', description: 'Liveness and readiness, outside the version prefix.' },
+      { name: 'Auth', description: 'Sessions. Register and login are the only anonymous routes.' },
+      { name: 'Hotels', description: 'One tree, addressed by `me` or by uuid.' },
+      { name: 'Rooms', description: 'Mounted beneath a hotel, and authorized by that path.' },
+      { name: 'Users', description: 'Every account, which only the operator may list.' },
+    ],
   },
 };
