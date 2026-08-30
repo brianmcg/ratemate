@@ -46,6 +46,20 @@ describe('cursors', () => {
     assert.equal(decodeCursor('users', fromUsers)?.id, id);
   });
 
+  // Strict, like every other schema reading client input. Only `c`, `t` and `i`
+  // are read, so a fourth key changes nothing today -- but a cursor carrying one
+  // is not a cursor this API issued, and accepting it would be the one place
+  // that guesses at a value's meaning rather than refusing it.
+  test('a cursor carrying an unknown key is refused', () => {
+    const payload = JSON.stringify({ c: 'rooms', t: at.toISOString(), i: id, v: 2 });
+    const forged = Buffer.from(payload).toString('base64url');
+
+    assert.throws(
+      () => decodeCursor('rooms', forged),
+      (error: unknown) => (error as { code?: string }).code === 'ERR_INVALID_CURSOR',
+    );
+  });
+
   // A cursor is client input and MUST NOT reach a query half-parsed.
   for (const bad of [
     'not-base64!!',

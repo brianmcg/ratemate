@@ -13,11 +13,22 @@ export type Cursor = {
 // The collections that paginate. Naming one in the cursor is what makes a
 // cursor from one list rejected by another rather than silently returning a
 // plausible page, and it is where a version would go if the sort key changed.
-const cursorPayloadSchema = Type.Object({
-  c: Type.Enum(['hotels', 'rooms', 'users']),
-  t: Type.String({ format: 'date-time' }),
-  i: Type.String({ format: 'uuid' }),
-});
+const cursorPayloadSchema = Type.Object(
+  {
+    c: Type.Enum(['hotels', 'rooms', 'users']),
+    t: Type.String({ format: 'date-time' }),
+    i: Type.String({ format: 'uuid' }),
+  },
+  // Strict, like every other schema here that reads client input. A cursor this
+  // API issued carries these three keys and no others, so a fourth means the
+  // value was built rather than returned.
+  //
+  // A version belongs in `c`, which is already where a changed sort key would
+  // be named. Adding a key instead would make a newer replica's cursor a 400 on
+  // an older one mid-deploy: paging restarts, rather than an older replica
+  // reading a cursor it only half understands.
+  { additionalProperties: false },
+);
 
 // Derived, so a new collection is added in one place. Two declarations of one
 // list can disagree, and nothing would fail when they did.
