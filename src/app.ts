@@ -27,10 +27,14 @@ const API_VERSION = 'v1';
 // Delete this and use the package's own types once it narrows them.
 type ExternalSchemas = Parameters<BuildCompilerFromPool>[0];
 type CompilerOptions = { customOptions?: Record<string, unknown> };
-// The four parts Fastify passes, spelled out rather than `string`, so that the
-// dispatch below is checked: `'Body'` is a compile error, not a route that
-// quietly coerces every body again. Typed `string` it would fail open, and
-// nothing else would catch it.
+// The four parts Fastify passes, spelled out rather than `string`. A typo in
+// the dispatch below is then a compile error: `'Body'` does not typecheck.
+//
+// That is the limit of what the type checks. The shape reaches the program
+// through the cast below, so a `httpPart` renamed upstream would still compile,
+// read as undefined, and send every body down the coercing branch. Only the
+// tests catch that: tests/app.test.ts probes the compilers directly, and
+// hotels, rooms and auth each pin it at a real route.
 type HttpPart = 'body' | 'headers' | 'params' | 'querystring';
 type RouteValidator = (route: { httpPart?: HttpPart }) => unknown;
 type AjvFactory = () => (schemas: ExternalSchemas, options: CompilerOptions) => RouteValidator;
