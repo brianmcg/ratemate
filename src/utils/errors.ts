@@ -22,32 +22,20 @@ export const errorResponseSchema = Type.Object(
   { $id: ERROR_SCHEMA_ID },
 );
 
-// A status means the same thing on every route that answers it, so the wording
-// is declared once rather than written onto each response map.
-const errorDescriptions = {
-  400: 'The request failed validation.',
-  401: 'Authentication is required, or the session is no longer valid.',
-  403: 'Authenticated, but not permitted to do this.',
-  404: 'No such resource, or none this caller may see.',
-  409: 'The request conflicts with the current state.',
-  429: 'The allowance for this route is spent.',
-} as const;
-
-type ErrorStatus = keyof typeof errorDescriptions;
-
-// Spread into a route's response map. The return type names the exact statuses
-// passed, so the type provider still refuses a reply.code() the route does not
-// declare.
-export const errorResponses = <const Statuses extends readonly ErrorStatus[]>(
-  ...statuses: Statuses
-) => {
-  const entries = statuses.map((status) => {
-    const description = errorDescriptions[status];
-
-    return [status, Type.Ref(ERROR_SCHEMA_ID, { description })] as const;
-  });
-
-  return Object.fromEntries(entries) as Record<Statuses[number], ReturnType<typeof Type.Ref>>;
+// Named per status, and written out at each route rather than spread in. A
+// helper would have to assert its own return type, and that assertion is the
+// only thing the response-code check would then rest on.
+export const errorResponse = {
+  400: Type.Ref(ERROR_SCHEMA_ID, { description: 'The request failed validation.' }),
+  401: Type.Ref(ERROR_SCHEMA_ID, {
+    description: 'Authentication is required, or the session is no longer valid.',
+  }),
+  403: Type.Ref(ERROR_SCHEMA_ID, { description: 'Authenticated, but not permitted to do this.' }),
+  404: Type.Ref(ERROR_SCHEMA_ID, {
+    description: 'No such resource, or none this caller may see.',
+  }),
+  409: Type.Ref(ERROR_SCHEMA_ID, { description: 'The request conflicts with the current state.' }),
+  429: Type.Ref(ERROR_SCHEMA_ID, { description: 'The allowance for this route is spent.' }),
 };
 
 // Every error this API raises deliberately is declared here, with a code.

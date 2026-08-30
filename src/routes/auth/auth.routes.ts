@@ -10,7 +10,7 @@ import {
   createSession,
   destroySession,
   env,
-  errorResponses,
+  errorResponse,
   requireCsrf,
   setSessionCookie,
 } from '@api/utils/index.js';
@@ -48,7 +48,9 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         body: registerBodySchema,
         response: {
           201: sessionResponseSchema,
-          ...errorResponses(400, 409, 429),
+          400: errorResponse[400],
+          409: errorResponse[409],
+          429: errorResponse[429],
         },
       },
     },
@@ -81,7 +83,9 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         body: loginBodySchema,
         response: {
           200: sessionResponseSchema,
-          ...errorResponses(400, 401, 429),
+          400: errorResponse[400],
+          401: errorResponse[401],
+          429: errorResponse[429],
         },
       },
     },
@@ -105,7 +109,8 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: 'Read the current session',
         response: {
           200: sessionResponseSchema,
-          ...errorResponses(401, 429),
+          401: errorResponse[401],
+          429: errorResponse[429],
         },
       },
     },
@@ -129,7 +134,9 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           // way. The strip is upstream behaviour, not this code's, so
           // tests/routes/auth/auth.test.ts guards it. See docs/decisions/0002.
           204: Type.Null({ description: 'The session is destroyed and the cookie cleared.' }),
-          ...errorResponses(401, 403, 429),
+          401: errorResponse[401],
+          403: errorResponse[403],
+          429: errorResponse[429],
         },
       },
     },

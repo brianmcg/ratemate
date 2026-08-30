@@ -383,10 +383,18 @@ module to extend rather than a route declared inline in `buildApp()`.
 
 ### Task 2
 
-**The helper kept the type narrowing, so the fallback was not needed.** The plan allowed
-reverting to explicit per-status entries if `errorResponses()` widened the response map.
-It does not: `reply.code(404)` on a route declaring 400, 401, 403 and 429 fails with
-`'404' is not assignable to '400 | 401 | 403 | 429 | 200'`.
+**The helper was replaced by a per-status constant, and the plan's fallback was taken.** The
+plan allowed reverting to explicit entries if `errorResponses()` widened the response map. It
+did not widen it -- but it did not derive it either. Removing the
+`as Record<Statuses[number], ...>` assertion collapsed the accepted codes to `200`, which means
+the spread contributed nothing to the type and the assertion was the only thing the
+response-code check rested on. An unchecked assertion holding up a safety property is worse
+than the 50 lines it saved.
+
+`src/utils/errors.ts` now exports `errorResponse`, keyed by status, and a route writes
+`400: errorResponse[400]`. TypeScript derives `'200 | 400 | 401 | 403 | 429'` with no assertion
+anywhere. The generated document is byte-identical -- 2055 lines, diffed before and after --
+and no test changed, because the tests assert the document rather than how it is built.
 
 **Not every response over 400 is the error envelope.** `GET /health/ready` answers 503 with
 `readyResponseSchema`, which is correct: a probe reports dependencies, not an error. The first

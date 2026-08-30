@@ -3,7 +3,7 @@ import { accountListResponseSchema, toAccountResponse } from './users.schema.js'
 import { findAllUsers } from './users.service.js';
 import {
   authenticate,
-  errorResponses,
+  errorResponse,
   mapPage,
   paginationQuerySchema,
   requireAdmin,
@@ -24,7 +24,10 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         querystring: paginationQuerySchema,
         response: {
           200: accountListResponseSchema,
-          ...errorResponses(400, 401, 403, 429),
+          400: errorResponse[400],
+          401: errorResponse[401],
+          403: errorResponse[403],
+          429: errorResponse[429],
         },
       },
     },
