@@ -40,6 +40,7 @@ Scope to one package with `--filter`: `pnpm --filter api run test`. Or `cd` into
 
 - A dependency used by one app goes in that app's `package.json` (`pnpm --filter api add X`). Only a tool the whole workspace needs — `turbo` itself — belongs at the root, added with `pnpm add -w X`.
 - `workspace:*` refers to another package in this monorepo, not the registry. There are no internal packages yet; introduce one under `packages/` and add it to `pnpm-workspace.yaml`'s `packages` list only when code is actually shared between `apps/api` and `apps/web`.
+- A dependency both apps install independently — currently `typescript` — MUST use pnpm's `catalog:` protocol rather than two hand-kept semver ranges: one entry in `pnpm-workspace.yaml`'s `catalog`, referenced as `"typescript": "catalog:"` in each app's `package.json`. Two ranges that merely resolve to the same version today (`^6.0.3` and `~6.0.2` both landing on `6.0.3`) can still drift apart on a later `pnpm update`; a catalog entry cannot.
 
 ## When changing CI
 

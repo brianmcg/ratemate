@@ -28,7 +28,7 @@
     "prettier": "^3.9.6",
     "tsc-alias": "^1.9.2",
     "tsx": "^4.23.12",
-    "typescript": "^6.0.3",
+    "typescript": "catalog:",
     "xo": "^4.0.0"
   },
   "dependencies": {

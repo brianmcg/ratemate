@@ -1,5 +1,7 @@
 packages:
   - 'apps/*'
+catalog:
+  typescript: ^6.0.3
 allowBuilds:
   esbuild: true
   unrs-resolver: true
