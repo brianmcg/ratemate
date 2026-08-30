@@ -156,7 +156,10 @@ does mean a response-shape bug that used to surface as a loud 500 can now surfac
 wrong data. Two things bound it:
 
 - **An unexpected field is still dropped**, so a column added to a table cannot leak by being
-  forgotten. `passwordHash` was checked explicitly.
+  forgotten. `passwordHash` was checked explicitly, but those responses are built field by
+  field and would pass with the drop gone. `tests/utils/errors.test.ts` pins it where it is
+  actually relied on: `toHotelResponse` and `toRoomResponse` spread a whole row, against the
+  real response schemas.
 - **A value that genuinely cannot be written still fails**, and `errorHandler` replaces it with
   `ERR_INTERNAL` and generic status text, disclosing nothing. Checked against the real app, not
   a spike.
