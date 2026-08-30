@@ -137,7 +137,7 @@ until Task 3, which removes this placeholder.
 
 ## Phase 3: Routes and the login form
 
-### Task 3: Routing, role guard, placeholder pages
+### Task 3: Routing, role guard, placeholder pages — DONE
 
 **Description:** Real `App.tsx`: `BrowserRouter` wraps `AuthProvider`, `Routes` for `/login`,
 `/dashboard`, `/admin`, `/`. `ProtectedRoute` implements the guard table from the spec.
@@ -147,20 +147,21 @@ them in). This removes the Task 2 placeholder from `App.tsx`.
 
 **Acceptance criteria:**
 
-- [ ] `ProtectedRoute` redirects an unauthenticated caller to `/login` from `/dashboard` and
+- [x] `ProtectedRoute` redirects an unauthenticated caller to `/login` from `/dashboard` and
       `/admin`.
-- [ ] `/` redirects to `/login` while unauthenticated.
-- [ ] While the initial `/me` call is in flight, `/login` and the guarded routes render a
+- [x] `/` redirects to `/login` while unauthenticated.
+- [x] While the initial `/me` call is in flight, `/login` and the guarded routes render a
       loading state, not a premature redirect.
-- [ ] `LoginPage` is reachable directly; it renders (a static placeholder is fine for now).
+- [x] `LoginPage` is reachable directly; it renders (a static placeholder is fine for now).
 
 **Verification:**
 
-- [ ] `pnpm --filter web run {build,lint,typecheck,format:check}` all pass.
-- [ ] Manual, logged out (no cookie): visiting `/`, `/dashboard`, and `/admin` all land on
-      `/login`.
-- [ ] Manual: a brief loading state is visible on first load before the redirect (throttle the
-      network in DevTools if it's too fast to see).
+- [x] `pnpm --filter web run build`, `lint`, `format:check` all pass (no separate `typecheck`
+      script — see Task 2's note).
+- [x] Manual, real browser (headless Chrome, fresh profile per check, no cookie): `/`,
+      `/dashboard`, `/admin`, and `/login` all rendered the login placeholder card.
+- [x] Manual: with `--virtual-time-budget=1` (dumping the DOM before `GET /me` resolves),
+      `/dashboard` rendered `Loading…`, confirming the guard doesn't redirect prematurely.
 
 **Dependencies:** T2.
 

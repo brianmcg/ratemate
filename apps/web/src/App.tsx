@@ -1,25 +1,51 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router';
 import { AuthProvider, useAuth } from '@/lib/auth-context';
+import { ProtectedRoute, dashboardPathForRole } from '@/components/ProtectedRoute';
+import { LoadingScreen } from '@/components/LoadingScreen';
+import LoginPage from '@/pages/LoginPage';
+import DashboardPage from '@/pages/DashboardPage';
+import AdminPage from '@/pages/AdminPage';
 
-// Temporary: proves GET /me fires on mount and session state updates. Replaced
-// by real routing in Task 3 of tasks/plan.md.
-function SessionStatus() {
+function RootRedirect() {
   const auth = useAuth();
 
-  if (auth.status === 'loading') return <p>loading…</p>;
-  if (auth.status === 'unauthenticated') return <p>unauthenticated</p>;
+  if (auth.status === 'loading') return <LoadingScreen />;
+  if (auth.status === 'unauthenticated') return <Navigate to="/login" replace />;
+
+  return <Navigate to={dashboardPathForRole(auth.session.role)} replace />;
+}
+
+function AppRoutes() {
   return (
-    <p>
-      authenticated as {auth.session.email} ({auth.session.role})
-    </p>
+    <Routes>
+      <Route path="/" element={<RootRedirect />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedRoute role="user">
+            <DashboardPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin"
+        element={
+          <ProtectedRoute role="admin">
+            <AdminPage />
+          </ProtectedRoute>
+        }
+      />
+    </Routes>
   );
 }
 
 function App() {
   return (
     <AuthProvider>
-      <div className="flex min-h-screen flex-col items-center justify-center">
-        <SessionStatus />
-      </div>
+      <BrowserRouter>
+        <AppRoutes />
+      </BrowserRouter>
     </AuthProvider>
   );
 }
