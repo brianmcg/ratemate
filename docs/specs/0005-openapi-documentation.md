@@ -74,8 +74,12 @@ for a 204 whatever the schema says. The null is there because the type provider 
 codes `reply.code()` accepts from the response map, so omitting 204 makes `reply.code(204)` a
 type error.
 
-The generated document MUST show a 204 with no content. Carried from
-`docs/plans/0004-json-schema-validation.md`, which deferred it here.
+The generated document MUST show a 204 with no content, and each MUST carry a description.
+
+Carried from `docs/plans/0004-json-schema-validation.md`, which deferred it here. A probe run
+before planning found the obligation already met: `Type.Null()` documents as a description with
+no `content` key. This requirement therefore adds a description and a test, not a schema
+change.
 
 ### R5 -- The session cookie and the CSRF token are declared
 

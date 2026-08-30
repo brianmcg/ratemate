@@ -1,0 +1,355 @@
+# Implementation Plan: OpenAPI documentation
+
+**Spec:** `docs/specs/0005-openapi-documentation.md`
+**Branch:** `feat/openapi-documentation`, from the commit that added the spec.
+
+## Overview
+
+The API already describes itself. Seventeen routes declare params, body, querystring and every
+error status they answer, in JSON Schema, because spec 0004 made that the validation format.
+This plan publishes that description and deletes the hand-maintained copy of it.
+
+Four phases. Phase 1 produces a correct document with no route edits. Phase 2 makes it
+readable. Phase 3 serves it and decides who may read it. Phase 4 removes the collection and
+records the conventions.
+
+## Architecture decisions
+
+Five questions were settled by measurement before this plan was written. A probe registered
+`@fastify/swagger` against this project's own `ajvOptions` and `createSchemaController()`.
+
+1. **Two packages, not one.** `@fastify/swagger@9.8.1` generates the document.
+   `@fastify/swagger-ui@6.1.1` serves the UI and pulls in `@fastify/static`. Phase 1 needs
+   only the first.
+2. **`addSchema` with an `$id` produces a `$ref`, and the default name is wrong.** A registered
+   schema lands in `components.schemas` and every route referencing it emits
+   `{"$ref": "#/components/schemas/..."}`. The name defaults to **`def-0`**. Naming it `Error`
+   requires `refResolver.buildLocalReference` returning `json.$id`. Without that line the
+   document is correct and unreadable.
+3. **The `$ref` resolves at runtime.** A 404 through a `Type.Ref('Error')` response serialized
+   all five fields. This was the spec's stated fail-open risk (R3); the mechanism works, and
+   the risk narrows to getting the `$id` wrong.
+4. **A 204 already documents as empty.** `204: Type.Null()` emits `{"description": ...}` with
+   no `content` key. Spec R4 needs **no code change** -- only a description and a test. The
+   obligation carried from `docs/plans/0004` is already met by the code that plan shipped.
+5. **Every response says "Default Response" unless told otherwise.** A description is set per
+   route with `Type.Ref('Error', { description })` or `Type.Null({ description })`.
+
+Decision 5 drives the shape of Task 2. There are 66 inlined `NNN: errorResponseSchema` entries.
+Writing a description onto each by hand is 66 edits and 66 chances to disagree. Instead one
+helper in `src/utils/errors.ts` maps a status to its `$ref` and its description, and a route
+declares `...errorResponses(400, 401, 429)`. That satisfies R3, gives every error a real
+description, and shrinks five route files at the same time.
+
+## Dependency graph
+
+```text
+T1 add @fastify/swagger, serve the document      (no route edits)
+     │
+T2 shared Error component + errorResponses()     (66 entries become 17 calls)
+     │
+     ├── T3 tags and summaries ......... 5 route files, no behaviour
+     │        │
+     │   T4 security schemes + 204 descriptions
+     │        │
+     │   ── Checkpoint A: the document is correct and readable ──
+     │        │
+     ├── T5 swagger-ui + a CSP scoped to its routes
+     │        │
+     │   T6 env gate, absent under production
+     │        │
+     │   ── Checkpoint B: served, and only where intended ──
+     │        │
+     └── T7 delete docs/postman, verify the Postman import
+              │
+         T8 CLAUDE.md, archive the plan
+              │
+         ── Checkpoint C: complete ──
+```
+
+---
+
+## Phase 1: The document
+
+### Task 1: Add the generator and serve the document
+
+**Description:** Add `@fastify/swagger`. Register it in `buildApp()` before the routes, so
+every route is registered after it and appears. Serve the document as JSON. No route schema is
+edited in this task: the point is to see what 17 undecorated routes produce.
+
+Registration order matters. `@fastify/swagger` collects routes as they register, so it MUST
+precede `healthRoutes`, `authRoutes`, `hotelRoutes` and `userRoutes`.
+
+**Acceptance criteria:**
+
+- [ ] `@fastify/swagger` is a dependency.
+- [ ] `buildApp()` registers it, awaited, before the first route plugin.
+- [ ] The document is served as JSON at a path recorded in the spec, and `app.swagger()`
+      returns an object with all 17 operations.
+- [ ] A test asserts the operation count and that each of the five prefixes is present.
+
+**Verification:**
+
+- [ ] `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test`, `yarn build`.
+- [ ] The document parses as OpenAPI 3.
+- [ ] Removing a route from `src/routes/index.ts` drops it from the document. Confirm by hand;
+      do not commit it.
+
+**Dependencies:** None.
+**Files likely touched:** `package.json`, `yarn.lock`, `src/app.ts`, `tests/app.test.ts`
+**Estimated scope:** Small.
+
+---
+
+### Task 2: One `Error` component, and a helper that references it
+
+**Description:** Register `errorResponseSchema` with `$id: 'Error'` through `addSchema()`, set
+`refResolver.buildLocalReference` to return `json.$id`, and replace the 66 inlined entries
+with a helper.
+
+The helper takes the statuses a route answers and returns the response map:
+
+```ts
+...errorResponses(400, 401, 403, 404, 429);
+```
+
+Each entry is `Type.Ref('Error', { description })`, with one agreed description per status. The
+type provider derives the codes `reply.code()` accepts from the response map, so the helper's
+return type MUST stay precise enough to keep that check. If it cannot be typed without
+widening, keep the explicit per-status entries and add the descriptions by hand -- the shared
+component is the requirement, the helper is the convenience.
+
+**Acceptance criteria:**
+
+- [ ] `errorResponseSchema` carries `$id: 'Error'` and is registered with `addSchema()`.
+- [ ] `refResolver.buildLocalReference` returns `json.$id`, so the component is `Error` and not
+      `def-0` (decision 2).
+- [ ] `components.schemas.Error` appears once; no route inlines the object.
+- [ ] Every error response carries a description that is not "Default Response".
+- [ ] `reply.code(404)` on a route that does not declare 404 is still a type error.
+
+**Verification:**
+
+- [ ] `tests/utils/errors.test.ts` passes with **no edit to its assertions**. It pins the wire
+      shape of a 400 and a 429 against real routes, and this task changes the serialization
+      path for every error body in the API.
+- [ ] `grep -c '"\$ref"' ` on the document shows 66 references to one definition.
+- [ ] Renaming the `$id` and leaving one `Type.Ref('Error')` behind fails a test rather than
+      truncating a body. Confirm by hand; do not commit it.
+- [ ] All five gates.
+
+**Dependencies:** T1.
+**Files likely touched:** `src/utils/errors.ts`, `src/app.ts`, all five `*.routes.ts`,
+`tests/utils/errors.test.ts`
+**Estimated scope:** Large. It touches every route file, and it is the task that can break the
+error contract silently.
+
+---
+
+## Phase 2: Make it readable
+
+### Task 3: Tags and summaries
+
+**Description:** Add `tags` and `summary` to all 17 routes. Tags are `Health`, `Auth`,
+`Hotels`, `Rooms`, `Users`. Add `description` to the two routes whose behaviour is not evident
+from the path: `me` as a hotel id, and another tenant's hotel answering 404 rather than 403.
+
+**Acceptance criteria:**
+
+- [ ] Every operation has a tag and a summary.
+- [ ] The document groups into exactly five tags.
+- [ ] A test asserts no operation is missing either field, so a route added later fails rather
+      than appearing untitled.
+
+**Verification:** All five gates. The document renders as five groups.
+**Dependencies:** T2.
+**Files likely touched:** five `*.routes.ts`, `tests/app.test.ts`
+**Estimated scope:** Medium. Seventeen routes, three lines each.
+
+---
+
+### Task 4: Security schemes, and the 204 descriptions
+
+**Description:** Declare the session cookie and the CSRF token as security schemes, and mark
+`auth/register` and `auth/login` as the two exempt routes. Add a description to each of the
+three 204 responses.
+
+The 204 bodies do **not** change: decision 4 measured that `Type.Null()` already documents as
+empty. This task adds the description and the test that pins it.
+
+**Acceptance criteria:**
+
+- [ ] `components.securitySchemes` declares `sid` as a cookie and `X-CSRF-Token` as a header.
+- [ ] Every route except the two health probes, `auth/register` and `auth/login` requires the
+      cookie. Every mutating route except those two also requires the token.
+- [ ] The three 204 operations carry a description and no `content` (spec R4).
+
+**Verification:**
+
+- [ ] All five gates.
+- [ ] A test asserts the three 204 operations have no `content` key.
+
+**Dependencies:** T3.
+**Files likely touched:** `src/app.ts`, `src/routes/auth/auth.routes.ts`,
+`src/routes/hotels/hotels.routes.ts`, `src/routes/rooms/rooms.routes.ts`, `tests/app.test.ts`
+**Estimated scope:** Small.
+
+---
+
+### Checkpoint A: after Tasks 1-4
+
+- [ ] All five gates pass, and every suite passes when run alone.
+- [ ] The document is complete, grouped, and every response is described.
+- [ ] The error contract is unchanged on the wire.
+- [ ] Review with Brian before Phase 3. Task 2 is the one worth a second pair of eyes.
+
+---
+
+## Phase 3: Serving it
+
+### Task 5: Swagger UI, with a CSP that does not leak
+
+**Description:** Add `@fastify/swagger-ui` and register it. Helmet's default CSP blocks the
+inline styles and scripts the UI serves, so a policy MUST be set for the documentation routes
+only.
+
+The global policy MUST NOT be relaxed. `nosniff` and the CSP on JSON responses are two of the
+things stopping a browser rendering an API response as HTML.
+
+Set `config: { rateLimit: false }` on the documentation routes: a UI page issues several
+requests to render, and reading the docs SHOULD NOT spend a caller's allowance.
+
+**Acceptance criteria:**
+
+- [ ] `@fastify/swagger-ui` is a dependency and the UI renders.
+- [ ] The browser console reports no CSP violation on the docs page.
+- [ ] A request to any `/v1` route still carries the unrelaxed global policy.
+- [ ] A test asserts the CSP header differs between a docs route and a `/v1` route.
+
+**Verification:** All five gates, plus the UI loaded in a real browser.
+**Dependencies:** T4.
+**Files likely touched:** `package.json`, `yarn.lock`, `src/app.ts`, `tests/app.test.ts`
+**Estimated scope:** Medium. The CSP scoping is the whole of it.
+
+---
+
+### Task 6: Gate exposure on the environment
+
+**Description:** Add a variable to the TypeBox schema in `src/utils/env.ts` and to
+`.env.example`. It MUST default to served outside production and absent under
+`NODE_ENV=production`.
+
+Absent means the routes are not registered. A 403 reports that documentation exists; an
+unregistered path reports nothing.
+
+**Acceptance criteria:**
+
+- [ ] The variable is declared in `src/utils/env.ts` and `.env.example`.
+- [ ] Under `NODE_ENV=production` with no override, the docs paths 404 and the document is not
+      built.
+- [ ] Setting the variable serves them under production too.
+- [ ] `tests/utils/env.test.ts` covers the default in both shapes, as it does for the rest.
+
+**Verification:**
+
+- [ ] All five gates.
+- [ ] A test asserts the docs route 404s under a production-shaped environment.
+
+**Dependencies:** T5.
+**Files likely touched:** `src/utils/env.ts`, `.env.example`, `src/app.ts`,
+`tests/utils/env.test.ts`, `tests/app.test.ts`
+**Estimated scope:** Small.
+
+---
+
+### Checkpoint B: after Tasks 5-6
+
+- [ ] All five gates pass, and every suite passes when run alone.
+- [ ] The UI renders; the global CSP is untouched.
+- [ ] The document is absent under a production environment, and its absence is tested.
+
+---
+
+## Phase 4: Removal
+
+### Task 7: Delete the collection, and prove the replacement
+
+**Description:** Delete `docs/postman/`. Before deleting it, import the generated document into
+Postman and walk the flow it replaces: register, log in, create a hotel.
+
+This is the task that spends what spec R6 decided. The walkthrough's 34 requests, its chained
+variable capture and its tenant-isolation folder go. Those assertions are pinned by
+`tests/routes/hotels/hotels.operator-traversal.test.ts` and the `another hotel room cannot be
+read / patched / deleted` tests, so coverage does not move. Manual reproduction does.
+
+**Acceptance criteria:**
+
+- [ ] The document imports into Postman and produces a grouped collection.
+- [ ] Register, log in and create a hotel succeed without editing a generated request by hand.
+      If the CSRF token cannot be carried, that is a defect in Task 4, not a reason to keep
+      the collection.
+- [ ] `docs/postman/` is deleted.
+- [ ] No file in `src/`, `tests/`, `README.md` or `CLAUDE.md` refers to it.
+
+**Verification:** All five gates. The Postman walk is manual and MUST be done before the
+delete is committed.
+**Dependencies:** T4 for the security schemes; T6 for a served document.
+**Files likely touched:** `docs/postman/` (deleted)
+**Estimated scope:** Small, and irreversible in the sense that rebuilding the walkthrough means
+writing it again.
+
+---
+
+### Task 8: Record the conventions, archive the plan
+
+**Description:** Update `CLAUDE.md`, and move this plan to `docs/plans/0005-openapi-documentation.md`.
+
+**Acceptance criteria:**
+
+- [ ] The project map drops `docs/postman/`, and the rule that its URLs MUST be updated with
+      the routes goes with it.
+- [ ] The helmet note states the CSP that is configured, rather than warning about what would
+      break.
+- [ ] "When adding a route or resource" requires a tag and a summary, and points at
+      `errorResponses()` rather than an inlined schema.
+- [ ] "When adding or reading configuration" names the new variable.
+- [ ] `tasks/plan.md` is moved to `docs/plans/0005-openapi-documentation.md`, with a
+      "Deviations as built" section filled in.
+
+**Verification:** All five gates. `grep -ri postman` returns only the archived spec and plan.
+**Dependencies:** T7.
+**Files likely touched:** `CLAUDE.md`, `tasks/plan.md`
+**Estimated scope:** Small.
+
+---
+
+### Checkpoint C: complete
+
+- [ ] Every acceptance box in `docs/specs/0005-openapi-documentation.md` is ticked.
+- [ ] All five gates pass, and every suite passes when run alone.
+- [ ] The plan is archived and `tasks/plan.md` is gone.
+
+---
+
+## Risks and mitigations
+
+- **The shared component fails open.** T2 changes the serialization path for every error body
+  at once, and a `$ref` that does not resolve truncates rather than raises. The probe proved
+  the mechanism works; the residual risk is a typo in an `$id`. Mitigation: T2 ships with the
+  existing error tests unedited, and the deliberate-break check.
+- **The type provider loses the response-code check.** `errorResponses()` returning a widened
+  type would make `reply.code(418)` compile. Mitigation: the fallback in T2 is explicit
+  per-status entries; the helper is not worth losing the check for.
+- **CSP relaxed globally.** T5's whole risk. Mitigation: a test asserting the two paths carry
+  different policies.
+- **Exposure under a misread environment.** T6 is read once at boot and fails quietly the wrong
+  way. Mitigation: the production-shape test, alongside the existing `env.test.ts` coverage.
+
+## Open questions
+
+None. Five were settled by probe before this plan was written; they are recorded under
+"Architecture decisions" above. One of them removed work: R4 needs no code change.
+
+## Deviations as built
+
+_Filled in during implementation._
