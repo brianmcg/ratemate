@@ -1,6 +1,7 @@
 # Spec: Login screen
 
-**Status:** draft, awaiting review.
+**Status:** implemented; landed on `feat/login-screen` 2026-08-31. Its plan is archived under
+`docs/plans/`.
 **Source:** confirmed intent via `interview-me`, 2026-08-31.
 **Conventions:** `CLAUDE.md` (root and `apps/web/`) governs. This spec adds to it and MUST NOT
 contradict it.
