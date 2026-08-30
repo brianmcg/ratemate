@@ -22,8 +22,10 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         querystring: paginationQuerySchema,
         response: {
           200: accountListResponseSchema,
+          400: errorResponseSchema,
           401: errorResponseSchema,
           403: errorResponseSchema,
+          429: errorResponseSchema,
         },
       },
     },

@@ -5,6 +5,7 @@ import rateLimit, {
   type FastifyRateLimitStore,
 } from '@fastify/rate-limit';
 import { env } from './env.js';
+import { RateLimitExceeded } from './errors.js';
 import type { RedisClient } from './redis.js';
 
 // Derived from the plugin, so the signatures cannot drift from the version
@@ -60,5 +61,15 @@ export const rateLimitPlugin = fp(async (fastify: FastifyInstance) => {
     // Fails open: an unreachable Redis serves traffic unlimited. Set false to
     // shed traffic instead.
     skipOnError: true,
+    // The plugin throws whatever this returns, so a declared error is what
+    // carries a code as far as errorHandler. The plugin's own default returns a
+    // bare Error holding only a statusCode, which `error.code ?? INTERNAL_CODE`
+    // reports as ERR_INTERNAL -- the 5xx code, on a status a client is meant to
+    // read as "retry later". The message is unchanged: `after` is the plugin's
+    // own formatted delay.
+    //
+    // `ban` is not set, so 429 is the only status this is asked to build.
+    // Enabling it MUST declare its own 403 error rather than widen this one.
+    errorResponseBuilder: (_request, context) => new RateLimitExceeded(context.after),
   });
 });

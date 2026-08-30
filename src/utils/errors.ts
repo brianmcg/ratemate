@@ -88,6 +88,17 @@ export const RoomNumberTaken = createError(
   409,
 );
 
+// Raised by the rate-limit plugin rather than by this codebase, and declared
+// here for the same reason as the rest: a client branches on `code`. Without
+// one the handler falls back to ERR_INTERNAL, which reports a server failure on
+// a status the caller is meant to read as "slow down and retry". The message is
+// the plugin's own, so only the code changes. See src/utils/rate-limit.ts.
+export const RateLimitExceeded = createError(
+  'ERR_RATE_LIMIT_EXCEEDED',
+  'Rate limit exceeded, retry in %s',
+  429,
+);
+
 // What a 5xx reports. The thrown error's own code is part of the failure and is
 // withheld with its message.
 const INTERNAL_CODE = 'ERR_INTERNAL';

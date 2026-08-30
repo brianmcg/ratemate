@@ -42,7 +42,12 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
       schema: {
         body: registerBodySchema,
-        response: { 201: sessionResponseSchema, 409: errorResponseSchema },
+        response: {
+          201: sessionResponseSchema,
+          400: errorResponseSchema,
+          409: errorResponseSchema,
+          429: errorResponseSchema,
+        },
       },
     },
     async (request, reply) => {
@@ -69,7 +74,12 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
       schema: {
         body: loginBodySchema,
-        response: { 200: sessionResponseSchema, 401: errorResponseSchema },
+        response: {
+          200: sessionResponseSchema,
+          400: errorResponseSchema,
+          401: errorResponseSchema,
+          429: errorResponseSchema,
+        },
       },
     },
     async (request, reply) => {
@@ -88,7 +98,11 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     {
       preHandler: authenticate,
       schema: {
-        response: { 200: sessionResponseSchema, 401: errorResponseSchema },
+        response: {
+          200: sessionResponseSchema,
+          401: errorResponseSchema,
+          429: errorResponseSchema,
+        },
       },
     },
     async (request) => ({
@@ -110,6 +124,7 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           204: Type.Null(),
           401: errorResponseSchema,
           403: errorResponseSchema,
+          429: errorResponseSchema,
         },
       },
     },

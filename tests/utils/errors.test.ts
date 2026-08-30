@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { Type } from 'typebox';
 import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
-import { RoomNotFound } from '@api/utils/index.js';
+import { env, RoomNotFound } from '@api/utils/index.js';
 import type { ErrorResponse } from '@tests/types.js';
 
 describe('error contract', () => {
@@ -105,6 +105,64 @@ describe('error contract', () => {
 
     assert.equal(response.statusCode, 400);
     assert.doesNotMatch(response.payload, /<img|onerror/v);
+  });
+
+  // Every route that can answer 400 declares errorResponseSchema for it, so a
+  // 400 is written by fast-json-stringify rather than JSON.stringify. The
+  // serializer follows the schema and drops what the schema does not declare,
+  // so a handler and a schema that drifted would truncate the error contract
+  // without failing. The probe above carries no response map and cannot catch
+  // that; this is a real route.
+  test('a declared 400 keeps the whole error shape', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/register',
+      headers: { 'content-type': 'application/json' },
+      payload: { email: 'not-an-email', password: 'a-long-enough-password' },
+    });
+
+    const body = response.json<ErrorResponse>();
+
+    assert.equal(response.statusCode, 400);
+    assert.deepEqual(keysOf(body), expected);
+    assert.equal(body.code, 'FST_ERR_VALIDATION');
+    assert.notEqual(body.requestId, '', 'the reqId the logs carry MUST survive serialization');
+  });
+
+  // A 429 is the one error body this API does not raise itself: the rate-limit
+  // plugin throws it and errorHandler shapes what it threw. Declaring 429 means
+  // fast-json-stringify writes it, so a plugin upgrade that changed the shape
+  // would be silently truncated to the schema rather than noticed. The limiter
+  // suite provokes 429s through probe routes, which carry no response map and
+  // so cannot see this.
+  test('a declared 429 keeps the whole error shape', async () => {
+    const login = async () =>
+      app.inject({
+        method: 'POST',
+        url: '/v1/auth/login',
+        headers: { 'content-type': 'application/json' },
+        payload: { email: 'nobody@example.com', password: 'a-wrong-password' },
+      });
+
+    // One past the allowance. Sequential: the limiter counts requests, not
+    // concurrency.
+    let response = await login();
+
+    for (let spent = 0; spent < env.AUTH_RATE_LIMIT_MAX; spent += 1) {
+      // eslint-disable-next-line no-await-in-loop -- sequential on purpose
+      response = await login();
+    }
+
+    const body = response.json<ErrorResponse>();
+
+    assert.equal(response.statusCode, 429, 'the auth allowance MUST be spent by now');
+    assert.deepEqual(keysOf(body), expected);
+    assert.equal(body.error, 'Too Many Requests');
+    // Regression: the plugin's default error carries no code, so the handler
+    // fell back to ERR_INTERNAL and a throttled client read the answer as a
+    // server failure. errorResponseBuilder returns a declared error instead.
+    assert.equal(body.code, 'ERR_RATE_LIMIT_EXCEEDED');
+    assert.match(body.message, /retry in/v);
   });
 
   test('an unrouted url carries a code too', async () => {

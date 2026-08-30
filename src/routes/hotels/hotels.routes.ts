@@ -42,9 +42,11 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         params: hotelScopeParametersSchema,
         response: {
           200: hotelResponseSchema,
+          400: errorResponseSchema,
           401: errorResponseSchema,
           403: errorResponseSchema,
           404: errorResponseSchema,
+          429: errorResponseSchema,
         },
       },
     },
@@ -69,9 +71,11 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         body: hotelBodySchema,
         response: {
           200: hotelResponseSchema,
+          400: errorResponseSchema,
           401: errorResponseSchema,
           403: errorResponseSchema,
           404: errorResponseSchema,
+          429: errorResponseSchema,
         },
       },
     },
@@ -105,9 +109,11 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           // keeping that check. Spec 0005 MUST emit this as an empty response
           // rather than a null body.
           204: Type.Null(),
+          400: errorResponseSchema,
           401: errorResponseSchema,
           403: errorResponseSchema,
           404: errorResponseSchema,
+          429: errorResponseSchema,
         },
       },
     },
@@ -137,8 +143,10 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         querystring: paginationQuerySchema,
         response: {
           200: hotelListResponseSchema,
+          400: errorResponseSchema,
           401: errorResponseSchema,
           403: errorResponseSchema,
+          429: errorResponseSchema,
         },
       },
     },
@@ -156,9 +164,11 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         body: hotelBodySchema,
         response: {
           201: hotelResponseSchema,
+          400: errorResponseSchema,
           401: errorResponseSchema,
           403: errorResponseSchema,
           409: errorResponseSchema,
+          429: errorResponseSchema,
         },
       },
     },

@@ -80,7 +80,10 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - A new error MUST be declared there with its own `ERR_*` code, not thrown inline. That file is the whole vocabulary a client has to understand.
 - The **code** is the identifier, not the message. A client branches on `code`; prose gets reworded. Fastify's own codes (`FST_ERR_VALIDATION`) pass through unchanged.
 - 5xx never returns its own message or its own code: a driver error's message is the failing SQL, table and column names included, and its code is part of the same failure. Both are replaced with `ERR_INTERNAL`. It goes to `request.log.error`; the client gets generic status text. This is deliberately not relaxed in development.
-- Declare `errorResponseSchema` for any error status a route documents.
+- Declare `errorResponseSchema` for every error status a route can answer. A status left undeclared is one the generated documentation will not carry. Two are systematic rather than per-route:
+  - **400** -- any route carrying a `body`, `params` or `querystring` schema. Every strict schema, every refused coercion and every `minProperties` rule produces one. Only the four routes with no input schema do not: `GET /v1/auth/me`, `POST /v1/auth/logout` and the two health probes.
+  - **429** -- every route the limiter covers, which is all of them except the two health probes, since those set `config: { rateLimit: false }`.
+- Declaring a status means `fast-json-stringify` writes that body, and it drops what the schema does not declare. So `errorResponseSchema` and `errorHandler` MUST agree: a field added to one and not the other vanishes from the wire rather than failing. `tests/utils/errors.test.ts` pins both against real routes -- probe routes carry no response map and cannot see it. The 429 matters most: the rate-limit plugin raises that error, not this codebase, so a plugin upgrade is what would move it.
 - A constraint violation MUST be translated in the service, with `isConstraintViolation`, so a driver error code never reaches HTTP wiring. Match the constraint by name: a second constraint on the table would otherwise report the wrong conflict.
 
 ## When changing the schema or writing a migration
@@ -193,6 +196,7 @@ The real risk is on the operator's screen: a tenant names their hotel, and the a
 - The counter lives in Redis so replicas share one allowance. The plugin's own Redis store is unusable here — it calls `defineCommand`, which the `redis` client does not implement — hence the small store in `src/utils/rate-limit.ts`.
 - `child()` MUST return a **new** store keyed by method and URL, never `this`. Sharing one key is wrong both ways: unrelated traffic spends the stricter route's allowance, and because the window is anchored with `PEXPIRE ... NX`, whichever route incremented first fixes the deadline for all — silently collapsing a 15-minute login window to the global minute.
 - `skipOnError: true` means a Redis outage serves traffic unlimited, and a broken store fails **silently** — so tests MUST assert a real 429, not just that probes are exempt.
+- The 429 MUST come from `errorResponseBuilder` returning `RateLimitExceeded`. The plugin throws whatever that returns, and its own default is a bare `Error` carrying only a `statusCode`, which `errorHandler` reports as `ERR_INTERNAL` -- the 5xx code, on a status a client is meant to read as "retry later". The message is the plugin's, so only the code is ours. `ban` is not enabled; enabling it MUST declare its own 403 rather than widen this error.
 - Set `config: { rateLimit: false }` on probe routes; a throttled probe returns 429, which reads as unhealthy.
 
 ## When adding a health check
