@@ -82,17 +82,17 @@ precede `healthRoutes`, `authRoutes`, `hotelRoutes` and `userRoutes`.
 
 **Acceptance criteria:**
 
-- [ ] `@fastify/swagger` is a dependency.
-- [ ] `buildApp()` registers it, awaited, before the first route plugin.
-- [ ] The document is served as JSON at a path recorded in the spec, and `app.swagger()`
+- [x] `@fastify/swagger` is a dependency.
+- [x] `buildApp()` registers it, awaited, before the first route plugin.
+- [x] The document is served as JSON at a path recorded in the spec, and `app.swagger()`
       returns an object with all 17 operations.
-- [ ] A test asserts the operation count and that each of the five prefixes is present.
+- [x] A test asserts the operation count and that each of the five prefixes is present.
 
 **Verification:**
 
-- [ ] `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test`, `yarn build`.
-- [ ] The document parses as OpenAPI 3.
-- [ ] Removing a route from `src/routes/index.ts` drops it from the document. Confirm by hand;
+- [x] `yarn typecheck`, `yarn lint`, `yarn format:check`, `yarn test`, `yarn build`.
+- [x] The document parses as OpenAPI 3.
+- [x] Removing a route from `src/routes/index.ts` drops it from the document. Confirm by hand;
       do not commit it.
 
 **Dependencies:** None.
@@ -352,4 +352,31 @@ None. Five were settled by probe before this plan was written; they are recorded
 
 ## Deviations as built
 
-_Filled in during implementation._
+### Task 1
+
+**"Five prefixes" was wrong; there are four.** Rooms nest under hotels, so they carry no prefix
+of their own. The document is 11 paths and 17 operations, and the test asserts both numbers
+rather than a prefix count.
+
+**Collection paths document with a trailing slash.** A route registered as `'/'` under a prefix
+appears as `/v1/hotels/`, `/v1/hotels/{hotelId}/` and `/v1/hotels/{hotelId}/rooms/`. Both forms
+serve -- Fastify registers the prefix with and without -- so this is cosmetic, but a generated
+Postman collection will carry the slash. T3 SHOULD decide whether to normalise it.
+
+**The room parameter is `{id}`, not `{roomId}`.** So a nested path reads
+`/v1/hotels/{hotelId}/rooms/{id}`, which reads worse than it needs to next to `{hotelId}`.
+Renaming it is a route change and belongs in T3, if it is wanted.
+
+**`servers` is not declared.** Postman takes a collection's base URL from it. Without one an
+imported collection carries relative URLs, which T7 will notice. Declaring it needs a public
+base URL, which is configuration: folded into **T6**, not left to T7.
+
+**`config: { rateLimit: false }` was set here, not in T5.** The plan put it in T5, but a
+documentation route that can answer 429 MUST declare that status, and this one declares no
+error responses. Setting it now keeps the contract correct rather than shipping a route whose
+document disagrees with its behaviour.
+
+**Two files the task list did not name.** `src/openapi.ts` holds the generator's options,
+mirroring `src/schema-compilers.ts` -- the app builder does not carry compiler or generator
+configuration. `src/routes/docs/` holds the route that serves the document, so T5 and T6 have a
+module to extend rather than a route declared inline in `buildApp()`.

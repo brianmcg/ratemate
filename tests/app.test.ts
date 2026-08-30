@@ -6,7 +6,7 @@ import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
 import { hotelResponseSchema, toHotelResponse } from '@api/routes/hotels/hotels.schema.js';
 import { roomResponseSchema, toRoomResponse } from '@api/routes/rooms/rooms.schema.js';
-import type { ErrorResponse } from '@tests/types.js';
+import type { ErrorResponse, OpenApiDocument } from '@tests/types.js';
 
 // The schema compilers buildApp installs, which every route inherits and no
 // route restates. Each one fails open: the route keeps answering and quietly
@@ -147,5 +147,52 @@ describe('app schema configuration', () => {
     // the response being empty.
     assert.equal(hotel.json<{ name: string }>().name, 'Seaview');
     assert.equal(room.json<{ number: number }>().number, 101);
+  });
+});
+
+// The document is generated from the schemas the routes already declare, so
+// what it lists is the coverage. A route added without one is the gap this
+// count catches.
+describe('openapi document', () => {
+  let app: AppInstance;
+  let document: OpenApiDocument;
+
+  before(async () => {
+    // Its own instance: the probe routes the suite above registers would be
+    // collected by the generator and counted here.
+    app = await startTestApp();
+
+    const response = await app.inject({ url: '/docs/json' });
+
+    assert.equal(response.statusCode, 200);
+    document = response.json<OpenApiDocument>();
+  });
+
+  after(async () => {
+    await app.close();
+  });
+
+  test('is a version of OpenAPI that Postman imports', () => {
+    assert.match(document.openapi, /^3\./v);
+  });
+
+  test('carries every route, and nothing else', () => {
+    const operations = Object.values(document.paths).flatMap((path) => Object.keys(path));
+
+    assert.equal(Object.keys(document.paths).length, 11);
+    assert.equal(operations.length, 17);
+  });
+
+  test('reaches every mounted prefix', () => {
+    const paths = Object.keys(document.paths);
+    const prefixes = ['/health', '/v1/auth', '/v1/hotels', '/v1/users'];
+    const isCovered = (prefix: string) => paths.some((path) => path.startsWith(prefix));
+    const uncovered = prefixes.filter((prefix) => !isCovered(prefix));
+
+    assert.deepEqual(uncovered, []);
+  });
+
+  test('does not document the route that serves it', () => {
+    assert.equal(document.paths['/docs/json'], undefined);
   });
 });

@@ -3,9 +3,16 @@
 // through a real import.
 import cookie from '@fastify/cookie';
 import fastify from 'fastify';
+import { openapiOptions } from './openapi.js';
 import { ajvOptions, createSchemaController } from './schema-compilers.js';
 import { dbPlugin } from '@api/db/index.js';
-import { authRoutes, healthRoutes, hotelRoutes, userRoutes } from '@api/routes/index.js';
+import {
+  authRoutes,
+  docsRoutes,
+  healthRoutes,
+  hotelRoutes,
+  userRoutes,
+} from '@api/routes/index.js';
 import {
   env,
   errorHandler,
@@ -58,6 +65,14 @@ export const buildApp = async () => {
     maxAge: 600,
     origin: env.CORS_ORIGINS,
     credentials: true,
+  });
+
+  // MUST precede every route plugin: the generator collects a route as it is
+  // registered, and sees nothing registered before it.
+  await server.register(import('@fastify/swagger'), openapiOptions);
+
+  await server.register(docsRoutes, {
+    prefix: '/docs',
   });
 
   // Outside the version prefix: operational surface, so a prober's URL survives

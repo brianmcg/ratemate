@@ -74,3 +74,9 @@ export type ReadyResponse = {
   postgres: string;
   redis: string;
 };
+
+// The document a generator produces, narrowed to what the suite asserts on.
+export type OpenApiDocument = {
+  openapi: string;
+  paths: Record<string, Record<string, unknown>>;
+};
