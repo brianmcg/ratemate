@@ -162,5 +162,5 @@ Three behaviours change. Each MUST be asserted, so it is a recorded decision rat
   This was first written as "covers `z.stringbool()` and `z.coerce.number()`", and that the
   existing pagination tests covered the difference. Both were wrong. `z.stringbool()` also
   accepted `1`, `yes`, `on` and their negatives, so `?includeTotal=1` became a 400; no test
-  asserted any of those spellings, so nothing failed. See `docs/decisions/0002`, which records
-  the narrowing, and `rooms.test.ts`, which now pins it.
+  asserted any of those spellings, so nothing failed. The ADR that recorded this narrowing
+  (`docs/decisions/0002`) has since been deleted; `rooms.test.ts` still pins it.

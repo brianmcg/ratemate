@@ -1,7 +1,7 @@
 # Implementation Plan: Validate with JSON Schema
 
 **Spec:** `docs/specs/0004-json-schema-validation.md`
-**ADR:** `docs/decisions/0002-validate-with-json-schema-via-typebox.md`
+**ADR:** `docs/decisions/0002-validate-with-json-schema-via-typebox.md` (deleted; see git history)
 **Status:** complete. All eight tasks landed on `feat/json-schema-validation`; Checkpoint C
 passed 2026-08-29. Reopened the same day for a defect the checkpoint missed -- see **Body
 coercion** below -- and closed again once it was fixed and guarded.
@@ -480,8 +480,8 @@ to. An unexpected extra field is still stripped by both, and a value that cannot
 still fails as `ERR_INTERNAL` with nothing disclosed.
 
 Unlike the body coercion above, this one is **not fixed**. It is the trade that buys the
-throughput this migration was for, and `docs/decisions/0002` records it as a consequence rather
-than a defect. So R1 -- "behaviour is preserved exactly" -- ended up with two exceptions: one
+throughput this migration was for (see "What the migration bought" below) -- the deleted ADR
+recorded it as a consequence rather than a defect. So R1 -- "behaviour is preserved exactly" -- ended up with two exceptions: one
 corrected, one accepted and written down. A plan that asserts exact preservation SHOULD name
 the parts of the request it actually checked.
 
