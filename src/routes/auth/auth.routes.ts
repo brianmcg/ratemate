@@ -3,9 +3,9 @@ import { type Static, Type } from 'typebox';
 import { loginBodySchema, sessionResponseSchema, registerBodySchema } from './auth.schema.js';
 import { authenticateUser, registerUser } from './auth.service.js';
 import { anonymous, sessionAndCsrf } from '@api/openapi.js';
-import type { User } from '@api/db/schema/index.js';
 import {
   authenticate,
+  type AuthenticatedUser,
   clearSessionCookie,
   createSession,
   destroySession,
@@ -18,7 +18,7 @@ import {
 // Built field by field rather than by deleting the hash, so a column added to
 // users later cannot leak by being forgotten.
 const toSessionResponse = (
-  user: User,
+  user: AuthenticatedUser,
   csrfToken: string,
 ): Static<typeof sessionResponseSchema> => ({
   id: user.id,
@@ -113,10 +113,7 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         },
       },
     },
-    async (request) => ({
-      ...request.user,
-      csrfToken: request.session.csrfToken,
-    }),
+    async (request) => toSessionResponse(request.user, request.session.csrfToken),
   );
 
   fastify.post(

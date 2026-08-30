@@ -4,10 +4,10 @@ import type { Database } from '@api/db/index.js';
 import { users } from '@api/db/schema/index.js';
 import {
   afterCursor,
+  collectPage,
   decodeCursor,
   type Page,
   type PaginationQuery,
-  toPage,
 } from '@api/utils/index.js';
 
 // Selected field by field, never `select()`, so a column added later cannot reach
@@ -18,7 +18,7 @@ export const findAllUsers = async (
 ): Promise<Page<AccountSummary>> => {
   const seek = afterCursor(users.createdAt, users.id, decodeCursor('users', cursor));
 
-  const rowsPromise = database
+  const rowsQuery = database
     .select({
       id: users.id,
       email: users.email,
@@ -32,10 +32,7 @@ export const findAllUsers = async (
     .orderBy(asc(users.createdAt), asc(users.id))
     .limit(limit + 1);
 
-  const totalPromise = includeTotal ? database.select({ value: count() }).from(users) : undefined;
+  const totalQuery = includeTotal ? database.select({ value: count() }).from(users) : undefined;
 
-  const [rows, totals] = await Promise.all([rowsPromise, totalPromise]);
-  const page = toPage('users', rows, limit);
-
-  return totals === undefined ? page : { ...page, total: totals[0]?.value ?? 0 };
+  return collectPage('users', rowsQuery, totalQuery, limit);
 };

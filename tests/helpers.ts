@@ -1,4 +1,5 @@
 import path from 'node:path';
+import type { LightMyRequestResponse } from 'fastify';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import postgres from 'postgres';
 import { createClient } from 'redis';
@@ -76,7 +77,15 @@ const resetRedis = async () => {
   }
 };
 
-// Returns the raw Cookie header value, ready to pass straight to inject().
+// Only the name=value pair; the attributes are for the browser. Ready to pass
+// straight back to inject() as a Cookie header.
+export const sessionCookie = (response: LightMyRequestResponse): string => {
+  const raw = response.headers['set-cookie'];
+  const header = Array.isArray(raw) ? raw[0] : raw;
+
+  return String(header).split(';', 1)[0] ?? '';
+};
+
 export const registerUser = async (
   app: AppInstance,
   email = 'owner@example.com',
@@ -93,13 +102,9 @@ export const registerUser = async (
     throw new Error(`registerUser failed: ${response.statusCode} ${response.payload}`);
   }
 
-  const raw = response.headers['set-cookie'];
-  const header = Array.isArray(raw) ? raw[0] : raw;
-
   return {
     user: response.json<{ id: string; email: string }>(),
-    // Only the name=value pair; the attributes are for the browser.
-    cookie: String(header).split(';', 1)[0] ?? '',
+    cookie: sessionCookie(response),
   };
 };
 
@@ -139,16 +144,27 @@ export const loginAsAdmin = async (
     throw new Error(`loginAsAdmin failed: ${response.statusCode} ${response.payload}`);
   }
 
-  const raw = response.headers['set-cookie'];
-  const header = Array.isArray(raw) ? raw[0] : raw;
-
   return {
-    cookie: String(header).split(';', 1)[0] ?? '',
+    cookie: sessionCookie(response),
     csrfToken: response.json<{ csrfToken: string }>().csrfToken,
   };
 };
 
 export type TestAuth = { cookie: string; csrfToken: string };
+
+// The session and the token that session issued. Every mutating request carries
+// both; a safe one needs neither.
+export const authHeaders = ({ cookie, csrfToken }: TestAuth) => ({
+  cookie,
+  'x-csrf-token': csrfToken,
+});
+
+// The same, for a request that carries a body. A bodyless request MUST NOT set
+// this: Fastify refuses an empty body declared as JSON.
+export const jsonHeaders = (auth: TestAuth) => ({
+  ...authHeaders(auth),
+  'content-type': 'application/json',
+});
 
 // The only place the hotel-creation URL appears, so a change to it is one edit.
 export const postHotel = async (
@@ -159,11 +175,7 @@ export const postHotel = async (
   app.inject({
     method: 'POST',
     url: '/v1/hotels',
-    headers: {
-      cookie: auth.cookie,
-      'x-csrf-token': auth.csrfToken,
-      'content-type': 'application/json',
-    },
+    headers: jsonHeaders(auth),
     payload: payload ?? { name: 'Seaview' },
   });
 

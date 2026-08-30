@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { eq } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { AdminRequired, AuthenticationRequired, CsrfTokenInvalid, NoHotel } from './errors.js';
+import { AdminRequired, AuthenticationRequired, CsrfTokenInvalid } from './errors.js';
 import { env } from './env.js';
 import { readSession } from './session.js';
 import { users } from '@api/db/schema/index.js';
@@ -109,13 +109,6 @@ export const authenticate = async (request: FastifyRequest, reply: FastifyReply)
   // The redis ttl slides on every read, but Max-Age is absolute and set at login.
   // Without re-issuing, an active user is logged out SESSION_TTL_S after signing in.
   void setSessionCookie(reply, unsigned.value);
-};
-
-// A registered account has no hotel until it creates one.
-export const requireHotel = async (request: FastifyRequest): Promise<void> => {
-  if (request.user.hotelId === null) {
-    throw new NoHotel();
-  }
 };
 
 // Only for the two routes that are not hotel-scoped and so have no resolver.

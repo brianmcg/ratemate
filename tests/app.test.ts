@@ -7,7 +7,12 @@ import { resetState, startTestApp } from '@tests/helpers.js';
 import { hotelResponseSchema, toHotelResponse } from '@api/routes/hotels/hotels.schema.js';
 import { roomResponseSchema, toRoomResponse } from '@api/routes/rooms/rooms.schema.js';
 import { env } from '@api/utils/index.js';
-import type { ErrorResponse, OpenApiDocument, OpenApiResponse } from '@tests/types.js';
+import type {
+  ErrorResponse,
+  OpenApiDocument,
+  OpenApiOperation,
+  OpenApiResponse,
+} from '@tests/types.js';
 
 // Both compiler settings fail open: the route keeps answering and quietly stops
 // enforcing, so nothing but these probes would notice one change.
@@ -156,15 +161,29 @@ describe('openapi document', () => {
     await app.close();
   });
 
+  // What the generator writes where a schema carries no description of its own.
+  const placeholder = 'Default Response';
+
+  // Every operation, flattened, each labelled the way a failure names it.
+  const operations = () => {
+    const found: Array<{ where: string; method: string; operation: OpenApiOperation }> = [];
+
+    for (const [path, methods] of Object.entries(document.paths)) {
+      for (const [method, operation] of Object.entries(methods)) {
+        found.push({ where: `${method} ${path}`, method, operation });
+      }
+    }
+
+    return found;
+  };
+
   const responsesWhere = (isWanted: (status: number) => boolean) => {
     const found: Array<{ where: string; response: OpenApiResponse }> = [];
 
-    for (const [path, operations] of Object.entries(document.paths)) {
-      for (const [method, operation] of Object.entries(operations)) {
-        for (const [status, response] of Object.entries(operation.responses)) {
-          if (isWanted(Number(status))) {
-            found.push({ where: `${method} ${path} ${status}`, response });
-          }
+    for (const { where, operation } of operations()) {
+      for (const [status, response] of Object.entries(operation.responses)) {
+        if (isWanted(Number(status))) {
+          found.push({ where: `${where} ${status}`, response });
         }
       }
     }
@@ -181,10 +200,8 @@ describe('openapi document', () => {
   });
 
   test('carries every route, and nothing else', () => {
-    const operations = Object.values(document.paths).flatMap((path) => Object.keys(path));
-
     assert.equal(Object.keys(document.paths).length, 11);
-    assert.equal(operations.length, 17);
+    assert.equal(operations().length, 17);
   });
 
   test('reaches every mounted prefix', () => {
@@ -240,32 +257,16 @@ describe('openapi document', () => {
   // A route added without either reads as an untitled entry in whatever a
   // client generates from this, so the gap fails here instead.
   test('titles and groups every operation', () => {
-    const untitled: string[] = [];
-
-    for (const [path, operations] of Object.entries(document.paths)) {
-      for (const [method, operation] of Object.entries(operations)) {
-        const summary = operation.summary ?? '';
-
-        if (operation.tags?.length !== 1 || summary.length === 0) {
-          untitled.push(`${method} ${path}`);
-        }
-      }
-    }
+    const untitled = operations()
+      .filter(({ operation }) => operation.tags?.length !== 1 || (operation.summary ?? '') === '')
+      .map(({ where }) => where);
 
     assert.deepEqual(untitled, []);
   });
 
   test('groups into exactly the declared tags', () => {
     const declared = document.tags.map(({ name }) => name);
-    const used = new Set<string>();
-
-    for (const operations of Object.values(document.paths)) {
-      for (const operation of Object.values(operations)) {
-        for (const name of operation.tags ?? []) {
-          used.add(name);
-        }
-      }
-    }
+    const used = new Set(operations().flatMap(({ operation }) => operation.tags ?? []));
 
     assert.deepEqual(declared, ['Health', 'Auth', 'Hotels', 'Rooms', 'Users']);
     assert.deepEqual([...used].toSorted(), declared.toSorted());
@@ -280,15 +281,9 @@ describe('openapi document', () => {
   // An operation declaring nothing inherits the document default, which is the
   // session cookie. Only the two exceptions are stated per route.
   test('opens exactly the routes with no session to protect', () => {
-    const open: string[] = [];
-
-    for (const [path, operations] of Object.entries(document.paths)) {
-      for (const [method, operation] of Object.entries(operations)) {
-        if (operation.security?.length === 0) {
-          open.push(`${method} ${path}`);
-        }
-      }
-    }
+    const open = operations()
+      .filter(({ operation }) => operation.security?.length === 0)
+      .map(({ where }) => where);
 
     assert.deepEqual(open.toSorted(), [
       'get /health/live',
@@ -303,18 +298,14 @@ describe('openapi document', () => {
   test('declares the token on every route that requires one', () => {
     const exempt = new Set(['post /v1/auth/register', 'post /v1/auth/login']);
     const mutating = new Set(['post', 'patch', 'delete']);
-    const undeclared: string[] = [];
 
-    for (const [path, operations] of Object.entries(document.paths)) {
-      for (const [method, operation] of Object.entries(operations)) {
-        const where = `${method} ${path}`;
+    const undeclared = operations()
+      .filter(({ where, method, operation }) => {
         const schemes = operation.security?.flatMap((entry) => Object.keys(entry)) ?? [];
 
-        if (mutating.has(method) && !exempt.has(where) && !schemes.includes('csrfToken')) {
-          undeclared.push(where);
-        }
-      }
-    }
+        return mutating.has(method) && !exempt.has(where) && !schemes.includes('csrfToken');
+      })
+      .map(({ where }) => where);
 
     assert.deepEqual(undeclared, []);
   });
@@ -325,16 +316,14 @@ describe('openapi document', () => {
     const undocumented: string[] = [];
     let declared = 0;
 
-    for (const operations of Object.values(document.paths)) {
-      for (const [method, operation] of Object.entries(operations)) {
-        const response = operation.responses['204'];
+    for (const { where, operation } of operations()) {
+      const response = operation.responses['204'];
 
-        if (response !== undefined) {
-          declared += 1;
+      if (response !== undefined) {
+        declared += 1;
 
-          if (response.content !== undefined || response.description === 'Default Response') {
-            undocumented.push(method);
-          }
+        if (response.content !== undefined || response.description === placeholder) {
+          undocumented.push(where);
         }
       }
     }
@@ -361,9 +350,8 @@ describe('openapi document', () => {
   // Prose is the whole of what a reader gets beyond the shape, and the generator
   // fills a missing one with a placeholder rather than failing.
   test('describes every response, not only the failures', () => {
-    const generated = 'Default Response';
     const undescribed = responsesWhere(() => true)
-      .filter(({ response }) => response.description === generated)
+      .filter(({ response }) => response.description === placeholder)
       .map(({ where }) => where);
 
     assert.deepEqual(undescribed, []);

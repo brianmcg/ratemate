@@ -1,6 +1,6 @@
 import { Type } from 'typebox';
 
-export const dependencyStatusSchema = Type.Enum(['up', 'down']);
+const dependencyStatusSchema = Type.Enum(['up', 'down']);
 
 // 'degraded' serves with a non-essential dependency down; 'error' cannot serve.
 export const readyResponseSchema = Type.Object(

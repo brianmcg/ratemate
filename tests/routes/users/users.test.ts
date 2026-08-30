@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { createHotel, loginAs, loginAsAdmin, resetState, startTestApp } from '@tests/helpers.js';
-import type { AdminUserListResponse, ErrorResponse } from '@tests/types.js';
+import type { AccountListResponse, ErrorResponse } from '@tests/types.js';
 
 describe('account listing', () => {
   let app: AppInstance;
@@ -41,7 +41,7 @@ describe('account listing', () => {
     assert.ok(!response.payload.includes('password_hash'));
     assert.ok(!response.payload.includes('$argon2'));
 
-    const body = response.json<AdminUserListResponse>();
+    const body = response.json<AccountListResponse>();
     assert.equal(body.total, 2);
     assert.deepEqual(body.items.map((user) => user.role).toSorted(), ['admin', 'user']);
   });
@@ -55,7 +55,7 @@ describe('account listing', () => {
       url: '/v1/users?limit=1&includeTotal=true',
       headers: { cookie: admin.cookie },
     });
-    const body = response.json<AdminUserListResponse>();
+    const body = response.json<AccountListResponse>();
 
     assert.equal(body.items.length, 1);
     assert.equal(body.total, 3);
@@ -77,7 +77,7 @@ describe('account listing', () => {
         url: `/v1/users?limit=2${query}`,
         headers: { cookie: admin.cookie },
       });
-      const body = response.json<AdminUserListResponse>();
+      const body = response.json<AccountListResponse>();
       seen.push(...body.items.map((account) => account.email));
       cursor = body.nextCursor;
     }

@@ -4,6 +4,8 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { hotels, rooms } from '@api/db/schema/index.js';
 import {
+  authHeaders,
+  jsonHeaders,
   loginAs,
   loginAsAdmin,
   postHotel,
@@ -227,17 +229,13 @@ describe('own hotel routes', () => {
     const renamed = await app.inject({
       method: 'PATCH',
       url: `/v1/hotels/${theirHotel.id}`,
-      headers: {
-        cookie: mine.cookie,
-        'x-csrf-token': mine.csrfToken,
-        'content-type': 'application/json',
-      },
+      headers: jsonHeaders(mine),
       payload: { name: 'Stolen' },
     });
     const deleted = await app.inject({
       method: 'DELETE',
       url: `/v1/hotels/${theirHotel.id}`,
-      headers: { cookie: mine.cookie, 'x-csrf-token': mine.csrfToken },
+      headers: authHeaders(mine),
     });
 
     assert.deepEqual(
@@ -266,11 +264,7 @@ describe('own hotel routes', () => {
     app.inject({
       method: 'PATCH',
       url: '/v1/hotels/me',
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
+      headers: jsonHeaders(auth),
       payload: { name },
     });
 
@@ -278,7 +272,7 @@ describe('own hotel routes', () => {
     app.inject({
       method: 'DELETE',
       url: '/v1/hotels/me',
-      headers: { cookie: auth.cookie, 'x-csrf-token': auth.csrfToken },
+      headers: authHeaders(auth),
     });
 
   // Rooms are scoped to the caller's own hotel, so there is no hotel id to pass.
@@ -286,11 +280,7 @@ describe('own hotel routes', () => {
     const response = await app.inject({
       method: 'POST',
       url: '/v1/hotels/me/rooms',
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
+      headers: jsonHeaders(auth),
       payload: { number, beds: 2 },
     });
     assert.equal(response.statusCode, 201, response.payload);

@@ -4,11 +4,11 @@ import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
 import {
   afterCursor,
+  collectPage,
   decodeCursor,
   HotelAlreadyOwned,
   type Page,
   type PaginationQuery,
-  toPage,
 } from '@api/utils/index.js';
 
 // JSON Schema refuses an all-whitespace name but cannot rewrite one, so every
@@ -75,17 +75,14 @@ export const findAllHotels = async (
 ): Promise<Page<Hotel>> => {
   const seek = afterCursor(hotels.createdAt, hotels.id, decodeCursor('hotels', cursor));
 
-  const rowsPromise = database
+  const rowsQuery = database
     .select()
     .from(hotels)
     .where(seek)
     .orderBy(asc(hotels.createdAt), asc(hotels.id))
     .limit(limit + 1);
 
-  const totalPromise = includeTotal ? database.select({ value: count() }).from(hotels) : undefined;
+  const totalQuery = includeTotal ? database.select({ value: count() }).from(hotels) : undefined;
 
-  const [rows, totals] = await Promise.all([rowsPromise, totalPromise]);
-  const page = toPage('hotels', rows, limit);
-
-  return totals === undefined ? page : { ...page, total: totals[0]?.value ?? 0 };
+  return collectPage('hotels', rowsQuery, totalQuery, limit);
 };

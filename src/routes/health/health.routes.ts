@@ -1,4 +1,5 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
+import type { Static } from 'typebox';
 import { liveResponseSchema, readyResponseSchema } from './health.schema.js';
 import { checkPostgres, checkRedis } from './health.service.js';
 import { anonymous } from '@api/openapi.js';
@@ -6,6 +7,19 @@ import { anonymous } from '@api/openapi.js';
 // Probes MUST be exempt from rate limiting: a throttled probe returns 429,
 // which reads as unhealthy and removes a working instance.
 const routeConfig = { rateLimit: false };
+
+// Redis only degrades, since the limiter runs skipOnError. Postgres alone
+// decides whether this instance can serve.
+const readyStatus = (
+  isPostgresUp: boolean,
+  isRedisUp: boolean,
+): Static<typeof readyResponseSchema>['status'] => {
+  if (!isPostgresUp) {
+    return 'error';
+  }
+
+  return isRedisUp ? 'ok' : 'degraded';
+};
 
 export const healthRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   // Liveness MUST check nothing else: a failure restarts the container, which
@@ -24,8 +38,6 @@ export const healthRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async () => ({ status: 'ok' }) as const,
   );
 
-  // Redis only degrades, since the limiter runs skipOnError. Postgres alone sets
-  // the status code.
   fastify.get(
     '/ready',
     {
@@ -45,7 +57,7 @@ export const healthRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       ]);
 
       const body = {
-        status: postgresUp ? (redisUp ? 'ok' : 'degraded') : 'error',
+        status: readyStatus(postgresUp, redisUp),
         postgres: postgresUp ? 'up' : 'down',
         redis: redisUp ? 'up' : 'down',
       } as const;

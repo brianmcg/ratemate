@@ -39,6 +39,20 @@ export const toPage = <T extends { id: string; createdAt: Date }>(
   };
 };
 
+// The count is awaited beside the rows, so ?includeTotal=true costs no extra
+// round trip. An absent count means the caller did not ask, not a total of zero.
+export const collectPage = async <T extends { id: string; createdAt: Date }>(
+  collection: CursorCollection,
+  rowsQuery: PromiseLike<T[]>,
+  totalQuery: PromiseLike<Array<{ value: number }>> | undefined,
+  limit: number,
+): Promise<Page<T>> => {
+  const [rows, totals] = await Promise.all([rowsQuery, totalQuery]);
+  const page = toPage(collection, rows, limit);
+
+  return totals === undefined ? page : { ...page, total: totals[0]?.value ?? 0 };
+};
+
 export const mapPage = <T, U>(page: Page<T>, toResponse: (row: T) => U): Page<U> => ({
   ...page,
   items: page.items.map((row) => toResponse(row)),

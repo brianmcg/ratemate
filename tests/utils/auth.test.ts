@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { authenticate, requireAdmin, requireHotel, SESSION_COOKIE } from '@api/utils/auth.js';
+import { authenticate, requireAdmin, SESSION_COOKIE } from '@api/utils/auth.js';
 import { createSession } from '@api/utils/session.js';
 import type { AppInstance } from '@api/app.js';
-import { hotels, users } from '@api/db/schema/index.js';
+import { users } from '@api/db/schema/index.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
 
 describe('authentication preHandlers', () => {
@@ -15,9 +15,6 @@ describe('authentication preHandlers', () => {
 
     // Probe routes, so the preHandlers are exercised without a real route's schema.
     app.get('/probe/authenticate', { preHandler: authenticate }, async (request) => request.user);
-    app.get('/probe/hotel', { preHandler: [authenticate, requireHotel] }, async (request) => ({
-      hotelId: request.user.hotelId,
-    }));
     app.get('/probe/admin', { preHandler: [authenticate, requireAdmin] }, async () => ({
       ok: true,
     }));
@@ -99,31 +96,6 @@ describe('authentication preHandlers', () => {
     const response = await app.inject({ url: '/probe/authenticate', headers: { cookie } });
 
     assert.equal(response.statusCode, 401);
-  });
-
-  test('requireHotel refuses a caller with no hotel', async () => {
-    const user = await makeUser();
-
-    const response = await app.inject({
-      url: '/probe/hotel',
-      headers: { cookie: await cookieFor(user.id) },
-    });
-
-    assert.equal(response.statusCode, 403);
-  });
-
-  test('requireHotel passes a caller who has one', async () => {
-    const [hotel] = await app.db.insert(hotels).values({ name: 'Seaview' }).returning();
-    assert.ok(hotel);
-    const user = await makeUser({ hotelId: hotel.id });
-
-    const response = await app.inject({
-      url: '/probe/hotel',
-      headers: { cookie: await cookieFor(user.id) },
-    });
-
-    assert.equal(response.statusCode, 200);
-    assert.deepEqual(response.json(), { hotelId: hotel.id });
   });
 
   test('requireAdmin refuses an ordinary user', async () => {

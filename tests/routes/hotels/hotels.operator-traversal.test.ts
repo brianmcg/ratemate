@@ -4,13 +4,14 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { rooms, users } from '@api/db/schema/index.js';
 import {
+  authHeaders,
   createHotel,
+  jsonHeaders,
   loginAs,
   loginAsAdmin,
   readOwnHotel,
   resetState,
   startTestApp,
-  type TestAuth,
 } from '@tests/helpers.js';
 import type {
   ErrorResponse,
@@ -45,23 +46,13 @@ describe('the operator traversing the hotels tree', () => {
     const room = await app.inject({
       method: 'POST',
       url: '/v1/hotels/me/rooms',
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
+      headers: jsonHeaders(auth),
       payload: { number: 101, beds: 2 },
     });
     assert.equal(room.statusCode, 201);
 
     return { ...auth, hotelId: hotel.id };
   };
-
-  const asAdmin = (auth: TestAuth, extra: Record<string, string> = {}) => ({
-    cookie: auth.cookie,
-    'x-csrf-token': auth.csrfToken,
-    ...extra,
-  });
 
   test('lists every hotel, across owners', async () => {
     const first = await tenant('first@example.com', 'Seaview');
@@ -183,7 +174,7 @@ describe('the operator traversing the hotels tree', () => {
     const response = await app.inject({
       method: 'PATCH',
       url: `/v1/hotels/${owner.hotelId}`,
-      headers: asAdmin(admin, { 'content-type': 'application/json' }),
+      headers: jsonHeaders(admin),
       payload: { name: 'Renamed by the operator' },
     });
 
@@ -200,7 +191,7 @@ describe('the operator traversing the hotels tree', () => {
     const response = await app.inject({
       method: 'DELETE',
       url: `/v1/hotels/${owner.hotelId}`,
-      headers: asAdmin(admin),
+      headers: authHeaders(admin),
     });
 
     const remainingRooms = await app.db.select().from(rooms);
@@ -285,7 +276,7 @@ describe('the operator traversing the hotels tree', () => {
     const response = await app.inject({
       method: 'POST',
       url: roomsUrl(owner.hotelId),
-      headers: asAdmin(admin, { 'content-type': 'application/json' }),
+      headers: jsonHeaders(admin),
       payload: { number: 202, beds: 1 },
     });
 
@@ -318,13 +309,13 @@ describe('the operator traversing the hotels tree', () => {
     const patched = await app.inject({
       method: 'PATCH',
       url: `${roomsUrl(owner.hotelId)}/${roomId}`,
-      headers: asAdmin(admin, { 'content-type': 'application/json' }),
+      headers: jsonHeaders(admin),
       payload: { beds: 6 },
     });
     const deleted = await app.inject({
       method: 'DELETE',
       url: `${roomsUrl(owner.hotelId)}/${roomId}`,
-      headers: asAdmin(admin),
+      headers: authHeaders(admin),
     });
 
     assert.equal(read.statusCode, 200);

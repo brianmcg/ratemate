@@ -4,12 +4,12 @@ import type { Database } from '@api/db/index.js';
 import { type Room, rooms } from '@api/db/schema/index.js';
 import {
   afterCursor,
+  collectPage,
   decodeCursor,
   isConstraintViolation,
   type Page,
   type PaginationQuery,
   RoomNumberTaken,
-  toPage,
 } from '@api/utils/index.js';
 
 // Matched by name, so another constraint on rooms is not reported as a
@@ -44,7 +44,7 @@ export const findAllRooms = async (
   const seek = afterCursor(rooms.createdAt, rooms.id, decodeCursor('rooms', cursor));
 
   // One row more than the page: its arrival is what hasMore reports.
-  const rowsPromise = database
+  const rowsQuery = database
     .select()
     .from(rooms)
     .where(and(scope, seek))
@@ -52,14 +52,11 @@ export const findAllRooms = async (
     .limit(limit + 1);
 
   // Scoped like the rows: an unscoped count reports every other hotel's rooms.
-  const totalPromise = includeTotal
+  const totalQuery = includeTotal
     ? database.select({ value: count() }).from(rooms).where(scope)
     : undefined;
 
-  const [rows, totals] = await Promise.all([rowsPromise, totalPromise]);
-  const page = toPage('rooms', rows, limit);
-
-  return totals === undefined ? page : { ...page, total: totals[0]?.value ?? 0 };
+  return collectPage('rooms', rowsQuery, totalQuery, limit);
 };
 
 export const findRoomById = async (

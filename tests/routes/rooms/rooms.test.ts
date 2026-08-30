@@ -2,7 +2,15 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
-import { createHotel, loginAs, resetState, startTestApp, type TestAuth } from '@tests/helpers.js';
+import {
+  authHeaders,
+  createHotel,
+  jsonHeaders,
+  loginAs,
+  resetState,
+  startTestApp,
+  type TestAuth,
+} from '@tests/helpers.js';
 import type { ErrorResponse, RoomListResponse, RoomResponse } from '@tests/types.js';
 
 describe('rooms routes', () => {
@@ -32,11 +40,7 @@ describe('rooms routes', () => {
     app.inject({
       method: 'POST',
       url: '/v1/hotels/me/rooms',
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
+      headers: jsonHeaders(auth),
       payload,
     });
 
@@ -75,11 +79,7 @@ describe('rooms routes', () => {
     const patched = await app.inject({
       method: 'PATCH',
       url: `/v1/hotels/me/rooms/${room.id}`,
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
+      headers: jsonHeaders(auth),
       payload: { beds: tooBig },
     });
 
@@ -187,11 +187,7 @@ describe('rooms routes', () => {
     const response = await app.inject({
       method: 'PATCH',
       url: `/v1/hotels/me/rooms/${room.id}`,
-      headers: {
-        cookie: mine.cookie,
-        'x-csrf-token': mine.csrfToken,
-        'content-type': 'application/json',
-      },
+      headers: jsonHeaders(mine),
       payload: { beds: 9 },
     });
 
@@ -212,7 +208,7 @@ describe('rooms routes', () => {
     const response = await app.inject({
       method: 'DELETE',
       url: `/v1/hotels/me/rooms/${room.id}`,
-      headers: { cookie: mine.cookie, 'x-csrf-token': mine.csrfToken },
+      headers: authHeaders(mine),
     });
 
     const survivor = await app.inject({
@@ -254,11 +250,7 @@ describe('rooms routes', () => {
     const response = await app.inject({
       method: 'PATCH',
       url: `/v1/hotels/me/rooms/${created.id}`,
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
+      headers: jsonHeaders(auth),
       payload: { beds: 4 },
     });
 
@@ -278,11 +270,7 @@ describe('rooms routes', () => {
     const response = await app.inject({
       method: 'PATCH',
       url: `/v1/hotels/me/rooms/${created.id}`,
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
+      headers: jsonHeaders(auth),
       payload: { hotelId: other.hotelId },
     });
 
@@ -296,11 +284,7 @@ describe('rooms routes', () => {
     const response = await app.inject({
       method: 'PATCH',
       url: `/v1/hotels/me/rooms/${created.id}`,
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
+      headers: jsonHeaders(auth),
       payload: {},
     });
 
@@ -315,7 +299,7 @@ describe('rooms routes', () => {
       app.inject({
         method: 'DELETE',
         url: `/v1/hotels/me/rooms/${created.id}`,
-        headers: { cookie: auth.cookie, 'x-csrf-token': auth.csrfToken },
+        headers: authHeaders(auth),
       });
 
     const deleted = await remove();
@@ -518,11 +502,7 @@ describe('rooms routes', () => {
     const response = await app.inject({
       method: 'PATCH',
       url: `/v1/hotels/me/rooms/${second.id}`,
-      headers: {
-        cookie: auth.cookie,
-        'x-csrf-token': auth.csrfToken,
-        'content-type': 'application/json',
-      },
+      headers: jsonHeaders(auth),
       payload: { number: 201 },
     });
 

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { users } from '@api/db/schema/index.js';
-import { loginAs, registerUser, resetState, startTestApp } from '@tests/helpers.js';
+import { loginAs, registerUser, resetState, sessionCookie, startTestApp } from '@tests/helpers.js';
 import { env } from '@api/utils/index.js';
-import type { ErrorResponse, SessionResponse, UserResponse } from '@tests/types.js';
+import type { ErrorResponse, SessionResponse } from '@tests/types.js';
 
 describe('auth routes', () => {
   let app: AppInstance;
@@ -37,7 +37,7 @@ describe('auth routes', () => {
 
     assert.equal(response.statusCode, 201);
 
-    const body = response.json<UserResponse>();
+    const body = response.json<SessionResponse>();
     assert.equal(body.email, 'owner@example.com');
     assert.match(body.id, /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/v);
   });
@@ -45,7 +45,7 @@ describe('auth routes', () => {
   // Registration MUST NOT be a path to the admin role.
   test('a new account is an ordinary user with no hotel', async () => {
     const response = await register(valid);
-    const body = response.json<UserResponse>();
+    const body = response.json<SessionResponse>();
 
     assert.equal(body.role, 'user');
     assert.equal(body.hotelId, null);
@@ -151,16 +151,16 @@ describe('auth routes', () => {
     const response = await login(valid);
 
     assert.equal(response.statusCode, 200);
-    assert.equal(response.json<UserResponse>().email, 'owner@example.com');
+    assert.equal(response.json<SessionResponse>().email, 'owner@example.com');
   });
 
   test('login sets a session cookie that authenticates', async () => {
     await register(valid);
     const response = await login(valid);
-    const raw = response.headers['set-cookie'];
-    const cookie = String(Array.isArray(raw) ? raw[0] : raw).split(';', 1)[0] ?? '';
-
-    const me = await app.inject({ url: '/v1/auth/me', headers: { cookie } });
+    const me = await app.inject({
+      url: '/v1/auth/me',
+      headers: { cookie: sessionCookie(response) },
+    });
 
     assert.equal(me.statusCode, 200);
     assert.equal(me.json<SessionResponse>().email, 'owner@example.com');
