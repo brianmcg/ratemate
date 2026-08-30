@@ -15,7 +15,7 @@ const clientReturning = (replies: unknown) =>
       pExpire() {
         return this;
       },
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors node-redis' method name
+      // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors the redis client's method name
       pTTL() {
         return this;
       },

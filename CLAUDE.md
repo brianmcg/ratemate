@@ -187,7 +187,7 @@ The real risk is on the operator's screen: a tenant names their hotel, and the a
 
 ## When changing rate limiting
 
-- The counter lives in Redis so replicas share one allowance. The plugin's own Redis store is unusable here (it calls ioredis' `defineCommand`, which node-redis lacks), hence the small store in `src/utils/rate-limit.ts`.
+- The counter lives in Redis so replicas share one allowance. The plugin's own Redis store is unusable here — it calls `defineCommand`, which the `redis` client does not implement — hence the small store in `src/utils/rate-limit.ts`.
 - `child()` MUST return a **new** store keyed by method and URL, never `this`. Sharing one key is wrong both ways: unrelated traffic spends the stricter route's allowance, and because the window is anchored with `PEXPIRE ... NX`, whichever route incremented first fixes the deadline for all — silently collapsing a 15-minute login window to the global minute.
 - `skipOnError: true` means a Redis outage serves traffic unlimited, and a broken store fails **silently** — so tests MUST assert a real 429, not just that probes are exempt.
 - Set `config: { rateLimit: false }` on probe routes; a throttled probe returns 429, which reads as unhealthy.
@@ -226,3 +226,4 @@ The real risk is on the operator's screen: a tenant names their hotel, and the a
 - Commit subjects MUST be imperative. A body MUST carry only a fact the diff cannot show; otherwise omit it.
 - Comments MUST clarify code that is otherwise unclear. Comments MUST NOT narrate.
 - Comments MUST begin with a capital letter; XO's `capitalized-comments` rejects otherwise.
+- A package that is not a dependency MUST NOT be named in `src/`, `tests/`, `CLAUDE.md`, `README.md` or `docs/postman/`. Those describe the system as it is, to a reader who has never seen anything else. A rule states itself: what a schema accepts, what a setting guards. Naming what a thing replaced makes the reader carry a system that is not there, and the comment rots the day the next one lands. `docs/decisions/` and the numbered spec and plan are the exception — they are dated records of a decision already made, and a superseding ADR MUST name what it supersedes.

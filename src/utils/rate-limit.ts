@@ -23,8 +23,8 @@ type StoreParameters = FastifyRateLimitOptions & {
 const namespaceFor = ({ routeInfo }: StoreParameters) =>
   routeInfo ? `${routeInfo.method ?? ''}${routeInfo.url ?? ''}-` : '';
 
-// The plugin's own Redis store calls ioredis' defineCommand, which node-redis
-// lacks. The client is closed over because the plugin constructs the store.
+// The plugin's own Redis store calls defineCommand, which this client does not
+// implement. The client is closed over because the plugin constructs the store.
 const createRedisStore = (redisClient: RedisClient) =>
   class RedisRateLimitStore {
     private readonly namespace: string;
