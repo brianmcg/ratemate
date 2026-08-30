@@ -1,6 +1,7 @@
 # Spec 0005: OpenAPI documentation
 
-**Status:** draft, awaiting review. Nothing implemented.
+**Status:** implemented on `feat/openapi-documentation`, awaiting review. Ten of the twelve
+acceptance items are met. The two open ones are named below, and both are manual checks.
 **Depends on:** 0004, which landed. A TypeBox schema _is_ a JSON Schema object, so there is
 nothing to translate and nothing to patch. Spec 0004 named this as the work it cleared the way
 for.
@@ -31,6 +32,11 @@ server enforces.
 Out of scope: any change to a route's URL, its status codes, or its request and response
 bodies -- except the 204 body in R4. No new endpoints. No generated Postman collection is
 committed to this repository (R6).
+
+A path placeholder's name is not a route's URL. The same requests match either way, so renaming
+`{id}` to `{roomId}` is in scope and was done: a generated variable called `id` sitting beside
+`hotelId` is a trap for whoever fills it in. Normalising a collection's trailing slash is a URL
+change -- it stops serving `/v1/hotels/` -- so it is out, and a later spec MAY take it.
 
 ## Requirements
 
