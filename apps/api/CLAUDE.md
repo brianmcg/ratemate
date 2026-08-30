@@ -23,11 +23,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 - `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`, `auth`, `session`, `password`, `pagination`; barrelled at `@api/utils`.
 - `tests/` — every test, mirroring `src/`. `helpers.ts` (`startTestApp`, `resetState`, `registerUser`, `loginAs`, `loginAsAdmin`) and `types.ts` (response shapes) sit at its root, aliased to `@tests/*`.
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db`, `redis`, `user` and `hotelId`.
-- `docs/decisions/` — ADRs, `NNNN-name.md`. A decision that would be expensive to reverse MUST be recorded here rather than re-argued.
-- `docs/specs/` — one spec per phase of work. A new spec MUST be `NNNN-name.md`, numbered in order. It MUST open with a `**Status:**` line, and that line MUST be corrected when the work lands. A spec left reading `draft, awaiting review` after it shipped tells a reader the opposite of the truth.
-- A spec MUST be implemented on its own branch, `feat/<name>`, branched from the commit that added it. The spec and its plan land on `main`; the implementation stays on the branch until reviewed. Implementing a spec directly on `main` leaves no diff to review.
-- `tasks/plan.md` — the active plan, when there is one. Tooling expects that exact path, so it MUST NOT be renamed. On completion it MUST move to `docs/plans/NNNN-name.md`, numbered to match its spec.
-- `docs/plans/` — completed plans, numbered to match their spec.
+- Decisions, specs and plans for this package live in the root `docs/` — see the root `CLAUDE.md` for that workflow. They moved out of this package because a spec or plan MAY now span both `apps/api` and `apps/web`.
 
 ## Commands
 
@@ -58,7 +54,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 
 ## When adding a route or resource
 
-- Follow `src/routes/rooms/` as the template: `rooms.schema.ts` (JSON Schema, built with TypeBox — see `docs/decisions/0002`, which supersedes `0001`; a `Type.Object()` **is** a JSON Schema object, passed straight to each route's `schema` option, and params, body and query are typed from it with no manual generics), `rooms.service.ts` (Drizzle queries), `rooms.routes.ts` (HTTP wiring only), `index.ts` re-exporting the routes.
+- Follow `src/routes/rooms/` as the template: `rooms.schema.ts` (JSON Schema, built with TypeBox — see `../../docs/decisions/0002`, which supersedes `0001`; a `Type.Object()` **is** a JSON Schema object, passed straight to each route's `schema` option, and params, body and query are typed from it with no manual generics), `rooms.service.ts` (Drizzle queries), `rooms.routes.ts` (HTTP wiring only), `index.ts` re-exporting the routes.
 - Type a route module `FastifyPluginAsyncTypebox`, and derive types with `Static<typeof schema>`. Do NOT add a validation library: `ajv` and `fast-json-stringify` are Fastify's own compilers, and an adapter over them is what `0002` removed.
 - JSON Schema validates; it does not transform. Normalising a value — trimming a name, splitting a list — belongs in the service or, for config, in `parseEnv`. A schema MAY refuse a value it cannot fix: `hotels.name` carries `pattern: '\\S'` so a blank name is a 400, and `hotels.service.ts` trims what it accepts.
 - A flat file is fine for something with no schema or DB logic.
@@ -115,7 +111,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 
 - `src/app.ts` MUST NOT listen, install signal handlers, or run anything on import — that is what lets tests drive it through `inject()`. Side effects belong in `src/index.ts`.
 - `buildApp()` MUST keep `ajv: ajvOptions`, which sets `removeAdditional: false`. Fastify defaults it to `true`, under which `additionalProperties: false` **strips** an unknown key and answers 200 instead of rejecting. Every strict schema here depends on the rejection, and it fails **open**: the route keeps working and silently stops enforcing. `tests/app.test.ts` guards it, and the two strict-body tests in `tests/routes/auth/auth.test.ts` fail with it reverted.
-- `buildApp()` MUST keep `schemaController: createSchemaController()`. It builds two `ajv` instances and picks by `httpPart`, so a query string, path segment and header are coerced — they carry only text — and a **JSON body is not**. Without the split, `{"name": 42}` stores the hotel name `"42"` and `{"number": true}` stores room number 1, instead of answering 400. It is called per `buildApp()`, so apps built and closed independently do not share an `ajv` pool. See `src/schema-compilers.ts` and `docs/decisions/0002`.
+- `buildApp()` MUST keep `schemaController: createSchemaController()`. It builds two `ajv` instances and picks by `httpPart`, so a query string, path segment and header are coerced — they carry only text — and a **JSON body is not**. Without the split, `{"name": 42}` stores the hotel name `"42"` and `{"number": true}` stores room number 1, instead of answering 400. It is called per `buildApp()`, so apps built and closed independently do not share an `ajv` pool. See `src/schema-compilers.ts` and `../../docs/decisions/0002`.
 - `useDefaults` is load-bearing and MUST NOT be disabled: it is what applies a schema's `default`, which `paginationQuerySchema` relies on for `limit`.
 - A test that sends a well-formed body proves nothing about coercion. A guard MUST send a wrong **type** that would coerce into a _valid_ value — a numeric password of eight digits, not `{"email": 42}`, which fails the email format either way and so discriminates nothing.
 - Register `rateLimitPlugin` _after_ `redisPlugin`, whose client it reads, and _after_ `docsPlugin`. The limiter attaches to routes registered after it, and that ordering is the whole of the documentation's exemption.
