@@ -14,7 +14,7 @@ export type Cursor = {
 // cursor from one list rejected by another rather than silently returning a
 // plausible page, and it is where a version would go if the sort key changed.
 const cursorPayloadSchema = Type.Object({
-  c: Type.Union([Type.Literal('hotels'), Type.Literal('rooms'), Type.Literal('users')]),
+  c: Type.Enum(['hotels', 'rooms', 'users']),
   t: Type.String({ format: 'date-time' }),
   i: Type.String({ format: 'uuid' }),
 });

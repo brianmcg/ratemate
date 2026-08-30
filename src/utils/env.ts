@@ -35,10 +35,7 @@ const parseTrustProxy = (value: string): boolean | string[] => {
 };
 
 const envSchema = Type.Object({
-  NODE_ENV: Type.Union(
-    [Type.Literal('development'), Type.Literal('test'), Type.Literal('production')],
-    { default: 'development' },
-  ),
+  NODE_ENV: Type.Enum(['development', 'test', 'production'], { default: 'development' }),
   DATABASE_URL: connectionString('postgres://user:password@127.0.0.1:5432/postgres'),
   REDIS_URL: connectionString('redis://127.0.0.1:6379/'),
   PORT: Type.Integer({ default: 8080 }),
@@ -57,18 +54,9 @@ const envSchema = Type.Object({
   AUTH_RATE_LIMIT_MAX: Type.Integer({ exclusiveMinimum: 0, default: 10 }),
   AUTH_RATE_LIMIT_WINDOW: Type.String({ default: '15 minutes' }),
   // Pino's levels. 'info' carries the per-request lines.
-  LOG_LEVEL: Type.Union(
-    [
-      Type.Literal('fatal'),
-      Type.Literal('error'),
-      Type.Literal('warn'),
-      Type.Literal('info'),
-      Type.Literal('debug'),
-      Type.Literal('trace'),
-      Type.Literal('silent'),
-    ],
-    { default: 'info' },
-  ),
+  LOG_LEVEL: Type.Enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'], {
+    default: 'info',
+  }),
   // Signs the session cookie. Production MUST set its own; the development
   // default is public and signs nothing worth forging.
   COOKIE_SECRET: isProduction
@@ -110,8 +98,8 @@ export const parseEnv = (source: Record<string, string | undefined>) => {
     const errors = Value.Errors(envSchema, parsed);
     const failures = errors.map((error) => `${error.instancePath} ${error.message}`);
 
-    // Deduplicated: a union reports one failure per branch, so an unknown
-    // NODE_ENV would repeat one line three times.
+    // Deduplicated, so one mistake reports one line. A keyword that reports
+    // per branch -- a union -- would otherwise repeat the same path.
     throw new Error(`invalid configuration: ${[...new Set(failures)].join('; ')}`);
   }
 

@@ -34,8 +34,8 @@ describe('env parsing', () => {
         .filter((failure) => reason.test(failure))
         .map((failure) => failure.slice(0, failure.indexOf(' ')));
 
-      // Deduplicated: a union reports one failure per branch, so an unknown
-      // NODE_ENV yields three identical paths plus an anyOf summary.
+      // Deduplicated, so a keyword that reports per branch cannot inflate the
+      // count this asserts on.
       return [...new Set(paths)];
     }
 
@@ -114,10 +114,10 @@ describe('env parsing', () => {
   });
 
   test('refuses an unknown NODE_ENV or LOG_LEVEL', () => {
-    const constant = /must be equal to constant/v;
+    const notAllowed = /must be equal to one of the allowed values/v;
 
-    assert.deepEqual(refusedFor({ NODE_ENV: 'staging' }, constant), ['/NODE_ENV']);
-    assert.deepEqual(refusedFor({ LOG_LEVEL: 'chatty' }, constant), ['/LOG_LEVEL']);
+    assert.deepEqual(refusedFor({ NODE_ENV: 'staging' }, notAllowed), ['/NODE_ENV']);
+    assert.deepEqual(refusedFor({ LOG_LEVEL: 'chatty' }, notAllowed), ['/LOG_LEVEL']);
   });
 
   // Clean, Default and Convert each work in place, so parseEnv copies before it
