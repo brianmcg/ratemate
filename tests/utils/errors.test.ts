@@ -35,6 +35,12 @@ describe('error contract', () => {
       },
     );
 
+    // A dependency raising a 4xx outside the error registry, which is what the
+    // rate-limit plugin did before errorResponseBuilder was set.
+    app.get('/__codeless', async () => {
+      throw Object.assign(new Error('a plugin refused this'), { statusCode: 400 });
+    });
+
     // A 400 this suite can provoke without an application route. What the
     // compilers themselves do with a body is tests/app.test.ts.
     app.post(
@@ -180,10 +186,25 @@ describe('error contract', () => {
     assert.doesNotMatch(response.payload, /hunter2|postgres:\/\//v);
   });
 
+  // The message is pinned as well as the code: the handler builds this from the
+  // declared RouteNotFound, and nothing else would catch the two drifting apart.
   test('an unrouted url carries a code too', async () => {
     const response = await app.inject({ url: '/v1/nope' });
+    const body = response.json<ErrorResponse>();
 
-    assert.equal(response.json<ErrorResponse>().code, 'ERR_ROUTE_NOT_FOUND');
+    assert.equal(body.code, 'ERR_ROUTE_NOT_FOUND');
+    assert.equal(body.message, 'Route GET:/v1/nope not found');
+  });
+
+  // ERR_INTERNAL on a 4xx tells a client to retry a request only it can fix, and
+  // makes a plugin's sloppy 400 indistinguishable from a real failure in the logs.
+  test('a 4xx raised without a code is not reported as the 5xx one', async () => {
+    const response = await app.inject({ url: '/__codeless' });
+    const body = response.json<ErrorResponse>();
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(body.code, 'ERR_UNSPECIFIED');
+    assert.equal(body.message, 'a plugin refused this');
   });
 
   // A 5xx MUST NOT disclose the underlying failure, and a driver's own code is

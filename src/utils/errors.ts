@@ -116,6 +116,11 @@ export const RateLimitExceeded = createError(
 // The thrown error's own code is part of the failure, so it is withheld too.
 const INTERNAL_CODE = 'ERR_INTERNAL';
 
+// A 4xx raised outside this registry, which only a dependency does. Its own code
+// would be ERR_INTERNAL otherwise, which a client reads as "the server failed,
+// retry" on a status meaning the opposite.
+const UNSPECIFIED_CODE = 'ERR_UNSPECIFIED';
+
 const statusText = (statusCode: number) => STATUS_CODES[statusCode] ?? 'Error';
 
 export const errorHandler = (error: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
@@ -140,20 +145,15 @@ export const errorHandler = (error: FastifyError, request: FastifyRequest, reply
 
   return reply.code(statusCode).send({
     statusCode,
-    // Fastify sets its own code on validation failures. Anything without one is a
-    // programming error, not a vocabulary a client should learn.
-    code: error.code ?? INTERNAL_CODE,
+    // Fastify sets its own code on validation failures.
+    code: error.code ?? UNSPECIFIED_CODE,
     error: statusText(statusCode),
     message: error.message,
     requestId: request.id,
   });
 };
 
+// Routed through the handler above rather than sending its own body: an unrouted
+// url is the one 4xx that would otherwise be logged nowhere.
 export const notFoundHandler = (request: FastifyRequest, reply: FastifyReply) =>
-  reply.code(404).send({
-    statusCode: 404,
-    code: 'ERR_ROUTE_NOT_FOUND',
-    error: statusText(404),
-    message: `Route ${request.method}:${request.url} not found`,
-    requestId: request.id,
-  });
+  errorHandler(new RouteNotFound(request.method, request.url), request, reply);
