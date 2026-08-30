@@ -343,6 +343,21 @@ describe('own hotel routes', () => {
     assert.equal(stored?.name, 'The Grand', 'the database MUST hold the trimmed name');
   });
 
+  // `maxLength` measures what the caller sent, not what the service will store.
+  // A name over the limit is refused even where trimming would bring it under,
+  // so padding cannot buy characters and nothing is silently truncated to fit.
+  test('a name over the limit is refused, not trimmed to fit', async () => {
+    const auth = await loginAs(app);
+
+    const atTheLimit = await createHotel(auth, { name: 'a'.repeat(256) });
+    const overIt = await rename(auth, `  ${'a'.repeat(256)}`);
+    const [stored] = await app.db.select().from(hotels);
+
+    assert.equal(atTheLimit.statusCode, 201);
+    assert.equal(overIt.statusCode, 400, '258 characters MUST be refused, trimmable or not');
+    assert.equal(stored?.name, 'a'.repeat(256), 'a refused rename MUST leave the name alone');
+  });
+
   // Regression: with ajv coercing the body, this stored a hotel named "42".
   // Coercion belongs to the query string, not to JSON that already has types.
   test('a name that is not a string is refused, not coerced', async () => {
