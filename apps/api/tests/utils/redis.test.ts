@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
+/* oxlint-disable typescript/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { RedisClientType } from 'redis';
@@ -15,7 +15,7 @@ const clientReturning = (replies: unknown) =>
       pExpire() {
         return this;
       },
-      // eslint-disable-next-line @typescript-eslint/naming-convention -- mirrors the redis client's method name
+      // Mirrors the redis client's own method name.
       pTTL() {
         return this;
       },

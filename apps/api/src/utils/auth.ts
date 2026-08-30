@@ -13,7 +13,7 @@ export type AuthenticatedUser = {
   id: string;
   email: string;
   role: string;
-  // eslint-disable-next-line @typescript-eslint/no-restricted-types -- drizzle returns null for a nullable column; mapping it to undefined would only move the check
+  // oxlint-disable-next-line typescript/no-restricted-types -- drizzle returns null for a nullable column; mapping it to undefined would only move the check
   hotelId: string | null;
 };
 

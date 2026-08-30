@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
+/* oxlint-disable typescript/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
@@ -67,12 +67,12 @@ describe('account listing', () => {
     const admin = await loginAsAdmin(app);
 
     const seen: string[] = [];
-    // eslint-disable-next-line @typescript-eslint/no-restricted-types -- the wire carries JSON null on the last page
+    // oxlint-disable-next-line typescript/no-restricted-types -- the wire carries JSON null on the last page
     let cursor: string | null = '';
 
     for (let page = 0; page < 5 && cursor !== null; page++) {
       const query: string = cursor === '' ? '' : `&cursor=${encodeURIComponent(cursor)}`;
-      // eslint-disable-next-line no-await-in-loop -- paging is sequential by definition
+      // oxlint-disable-next-line no-await-in-loop -- paging is sequential by definition
       const response = await app.inject({
         url: `/v1/users?limit=2${query}`,
         headers: { cookie: admin.cookie },

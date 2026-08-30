@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
+/* oxlint-disable typescript/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { Type } from 'typebox';
@@ -158,7 +158,7 @@ describe('error contract', () => {
     let response = await login();
 
     for (let spent = 0; spent < env.AUTH_RATE_LIMIT_MAX; spent += 1) {
-      // eslint-disable-next-line no-await-in-loop -- sequential on purpose
+      // oxlint-disable-next-line no-await-in-loop -- sequential on purpose
       response = await login();
     }
 

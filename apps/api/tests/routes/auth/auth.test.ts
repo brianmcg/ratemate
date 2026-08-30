@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
+/* oxlint-disable typescript/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
@@ -251,7 +251,7 @@ describe('auth routes', () => {
     // The global allowance is 100 a minute, so 30 attempts would never reach it.
     // Every 429 here therefore comes from login's own, stricter budget.
     for (let attempt = 0; attempt < 30; attempt++) {
-      // eslint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
+      // oxlint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
       const response = await login({ ...valid, password: 'wrong' });
       codes.push(response.statusCode);
     }
@@ -267,7 +267,7 @@ describe('auth routes', () => {
     await register(valid);
 
     for (let attempt = 0; attempt < 20; attempt++) {
-      // eslint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
+      // oxlint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
       await login({ ...valid, password: 'wrong' });
     }
 
@@ -371,7 +371,7 @@ describe('auth routes', () => {
     const codes: number[] = [];
 
     for (let attempt = 0; attempt < 20; attempt++) {
-      // eslint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
+      // oxlint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
       const response = await register({ ...valid, email: `probe${attempt}@example.com` });
       codes.push(response.statusCode);
     }
@@ -383,7 +383,7 @@ describe('auth routes', () => {
 
   test('register and login are counted separately', async () => {
     for (let attempt = 0; attempt < env.AUTH_RATE_LIMIT_MAX; attempt++) {
-      // eslint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
+      // oxlint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
       await register({ ...valid, email: `probe${attempt}@example.com` });
     }
 

@@ -11,7 +11,7 @@ const start = async () => {
     // every onClose hook, so a stuck request hangs the process until SIGKILL.
     const forceExit = setTimeout(() => {
       server.log.error({ timeoutMs: env.SHUTDOWN_TIMEOUT_MS }, 'shutdown timed out, forcing exit');
-      // eslint-disable-next-line unicorn/no-process-exit -- the graceful path has already failed
+      // oxlint-disable-next-line unicorn/no-process-exit -- the graceful path has already failed
       process.exit(1);
     }, env.SHUTDOWN_TIMEOUT_MS);
     forceExit.unref();
@@ -19,7 +19,7 @@ const start = async () => {
     await server.close();
     clearTimeout(forceExit);
 
-    // eslint-disable-next-line unicorn/no-process-exit -- close() has resolved
+    // oxlint-disable-next-line unicorn/no-process-exit -- close() has resolved
     process.exit(0);
   };
 
@@ -44,7 +44,7 @@ try {
 
   // Flushed before exiting, because process.exit() drops the worker's buffer.
   logger.flush(() => {
-    // eslint-disable-next-line unicorn/no-process-exit -- boot failed; nothing left to drain
+    // oxlint-disable-next-line unicorn/no-process-exit -- boot failed; nothing left to drain
     process.exit(1);
   });
 }

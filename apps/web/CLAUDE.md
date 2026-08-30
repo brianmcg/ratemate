@@ -13,14 +13,19 @@ This package is `apps/web` in the pnpm/turbo workspace rooted two levels up — 
 
 ## Commands
 
-| Command            | What it does                   |
-| ------------------ | ------------------------------ |
-| `pnpm run dev`     | Start the Vite dev server      |
-| `pnpm run build`   | Typecheck (`tsc -b`) and build |
-| `pnpm run lint`    | Lint with oxlint               |
-| `pnpm run preview` | Serve the built output locally |
+| Command                 | What it does                     |
+| ----------------------- | -------------------------------- |
+| `pnpm run dev`          | Start the Vite dev server        |
+| `pnpm run build`        | Typecheck (`tsc -b`) and build   |
+| `pnpm run lint`         | Lint with oxlint, type-aware     |
+| `pnpm run prettier`     | Format the repo (writes)         |
+| `pnpm run format:check` | Check formatting without writing |
+| `pnpm run preview`      | Serve the built output locally   |
 
 ## When linting
 
-- oxlint is configured with the `react`, `typescript` and `oxc` plugins (`.oxlintrc.json`), not ESLint.
+- oxlint is configured with the `react`, `typescript`, `oxc`, `unicorn` and `import` plugins (`.oxlintrc.json`), not ESLint. `options.typeAware: true` enables rules needing real type information (e.g. `typescript/no-floating-promises`), backed by the `oxlint-tsgolint` devDependency rather than `tsc` — oxlint calls this mode experimental.
 - `react/only-export-components` allows a constant export alongside a component (`allowConstantExport: true`) — shadcn's own components (e.g. `buttonVariants` beside `Button`) rely on this; don't tighten it without checking those files still pass.
+- `react/react-in-jsx-scope` is off: this project uses the automatic JSX runtime (`"jsx": "react-jsx"` in `tsconfig.app.json`), so no `React` import is ever in scope, and the rule's premise doesn't hold here.
+- `import/no-unassigned-import` allows `**/*.css`: a side-effect CSS import (`import './index.css'`) has nothing to assign.
+- Formatting is entirely Prettier's job (`.prettierrc`, matching `apps/api`'s) — oxlint owns no stylistic rules.

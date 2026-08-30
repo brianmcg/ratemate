@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "oxc", "unicorn", "node", "promise", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "options": {
+    "typeAware": true
+  },
+  "rules": {
+    "new-cap": ["error", { "capIsNewExceptionPattern": "^(Type|Value)\\." }],
+    "oxc/no-async-endpoint-handlers": "off",
+    "capitalized-comments": ["error", "always", { "ignoreConsecutiveComments": true }]
+  },
+  "overrides": [
+    {
+      "files": ["src/utils/rate-limit.ts"],
+      "rules": {
+        "promise/no-callback-in-promise": "off",
+        "promise/always-return": "off"
+      }
+    }
+  ]
+}

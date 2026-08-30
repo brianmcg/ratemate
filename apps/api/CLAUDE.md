@@ -33,7 +33,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 | `cp .env.example .env`     | Optional in dev (everything defaults to the docker-compose services); `.env.example` is the list of what the app reads                                   |
 | `docker compose up -d`     | Start Postgres (5432) and Redis (6379). Required before `pnpm run test`                                                                                  |
 | `pnpm run dev`             | Apply migrations, then dev server with hot reload                                                                                                        |
-| `pnpm run lint`            | Lint with XO                                                                                                                                             |
+| `pnpm run lint`            | Lint with oxlint, type-aware (`.oxlintrc.json`)                                                                                                          |
 | `pnpm run prettier`        | Format the repo (writes)                                                                                                                                 |
 | `pnpm run format:check`    | Check formatting without writing — **this is the CI one**; `pnpm run prettier` rewrites and would always pass                                            |
 | `pnpm run typecheck`       | `tsc --noEmit`                                                                                                                                           |
@@ -48,9 +48,9 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 ## When writing imports
 
 - Every relative import needs an explicit `.js` extension; directory imports MUST name `/index.js` (`./utils/index.js`, not `./utils`). Same for `@api/*` — `@api/utils/index.js`. Omitting it fails to compile with TS2835.
-- Order: relative imports first, then `@api/...` (pinned to the internal group in `xo.config.js`).
+- Order: relative imports first, then `@api/...`. Not lint-enforced — oxlint's `import` plugin has no import-order rule. Follow it by convention.
 - Import shared utils from `@api/utils`, not deep paths.
-- `@tests/*` resolves to `tests/*`. Both aliases are pinned to the internal import group in `xo.config.js`.
+- `@tests/*` resolves to `tests/*`.
 
 ## When adding a route or resource
 
@@ -228,11 +228,14 @@ The real risk is on the operator's screen: a tenant names their hotel, and the a
 
 ## When editing lint or formatter config
 
-- Linting is XO, not ESLint directly; overrides live in `xo.config.js`. XO 4's stylistic rules are under `@stylistic/*`, not `@typescript-eslint/*`.
-- `@api/*` is pinned to the internal import group via `settings["import-x/internal-regex"]`. Without it the group depends on whether the alias resolved, so the CLI and the editor disagree about ordering on the same file.
-- `.prettierrc` matches XO's formatting rules. Prettier is the explicit `editor.defaultFormatter` because the XO extension also formats, and two formatters fight.
-- `typescript` MUST stay on 6.x. XO depends on `typescript@^6`, so a root 7.x installs a second copy under `node_modules/xo/` and the linter silently uses that one instead of the pinned version. TypeScript 7 also ships no `tsserver.js`, which leaves `typescript.tsdk` pointing at nothing and the editor falling back to its own bundled compiler.
-- A squiggle the CLI does not report is usually a stale XO language server, not a real error — typically after a file is created outside the editor. Run `xo: Restart XO linter` before believing it.
+- Linting is oxlint, not ESLint; config lives in `.oxlintrc.json`. Formatting is entirely Prettier's job — oxlint owns no stylistic rules, so there is no separate style ruleset to keep in sync with `.prettierrc`.
+- `options.typeAware: true` enables rules needing real type information (`typescript/no-floating-promises`, `no-unsafe-*`, etc.), backed by the `oxlint-tsgolint` devDependency (a Go-based type checker, not `tsc`). oxlint itself calls this experimental — if it misbehaves, the fallback is dropping `typeAware` rather than the whole rule set.
+- `new-cap`'s `capIsNewExceptionPattern` covers TypeBox's `Type.*`/`Value.*` calls — they are factories and functions, not constructors, and PascalCase is the library's own API.
+- `oxc/no-async-endpoint-handlers` is disabled globally. It assumes an Express `(req, res, next)` handler shape and fires on every Fastify route handler, which is a false positive — Fastify async handlers are the correct, encouraged pattern.
+- `promise/no-callback-in-promise` and `promise/always-return` are disabled for `src/utils/rate-limit.ts` only: bridging the promise-based redis client into `@fastify/rate-limit`'s callback-shaped store interface requires exactly the pattern these rules forbid.
+- `capitalized-comments` needs `ignoreConsecutiveComments: true` explicitly — without it, oxlint checks every `//` line in a multi-line comment block individually rather than only the first, which this codebase's paragraph-style comments would fail on line two onward.
+- A disable directive MUST use oxlint's own syntax and rule names (`// oxlint-disable-next-line typescript/no-floating-promises`), not ESLint's (`@typescript-eslint/no-floating-promises`). oxlint's `respectEslintDisableDirectives` (on by default) means the old ESLint-style form still works today, but it names a plugin this codebase no longer runs — see "When writing commits, comments, or docs" below.
+- The editor extension is `oxc.oxc-vscode` — `.vscode/extensions.json` recommends it.
 
 ## When writing commits, comments, or docs
 
@@ -266,4 +269,4 @@ Delete these, and never write them:
 
 A regression note MUST be written as the rule the regression broke, in the present tense — not as an account of the behaviour that used to happen.
 
-Comments MUST begin with a capital letter; XO's `capitalized-comments` rejects otherwise. That also refuses a comment opening on a lowercase identifier, so lead with a word rather than with `ajv` or `parseEnv`.
+Comments MUST begin with a capital letter; oxlint's `capitalized-comments` rejects otherwise. That also refuses a comment opening on a lowercase identifier, so lead with a word rather than with `ajv` or `parseEnv`.

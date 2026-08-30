@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
+/* oxlint-disable typescript/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
@@ -49,7 +49,7 @@ describe('health routes', () => {
     const statuses: number[] = [];
 
     for (let index = 0; index < 120; index += 1) {
-      // eslint-disable-next-line no-await-in-loop -- the limiter counts requests, not concurrency
+      // oxlint-disable-next-line no-await-in-loop -- the limiter counts requests, not concurrency
       const response = await app.inject({ url: '/health/live' });
       statuses.push(response.statusCode);
     }

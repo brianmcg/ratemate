@@ -1,7 +1,6 @@
-/* eslint-disable @typescript-eslint/naming-convention -- env var keys are uppercase by convention */
 import { Type } from 'typebox';
 import { Value } from 'typebox/value';
-// eslint-disable-next-line import-x/no-unassigned-import -- loads dotenv's side effect of populating process.env
+// oxlint-disable-next-line import/no-unassigned-import -- loads dotenv's side effect of populating process.env
 import 'dotenv/config';
 
 const parseList = (value: string) =>

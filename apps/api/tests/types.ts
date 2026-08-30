@@ -1,7 +1,7 @@
 // `total` is present only when the caller asked for it with ?includeTotal=true.
 type Page<T> = {
   items: T[];
-  // eslint-disable-next-line @typescript-eslint/no-restricted-types -- the wire carries JSON null on the last page
+  // oxlint-disable-next-line typescript/no-restricted-types -- the wire carries JSON null on the last page
   nextCursor: string | null;
   hasMore: boolean;
   total?: number;
@@ -33,7 +33,7 @@ export type SessionResponse = {
   id: string;
   email: string;
   role: string;
-  // eslint-disable-next-line @typescript-eslint/no-restricted-types -- the column is nullable and the wire carries JSON null
+  // oxlint-disable-next-line typescript/no-restricted-types -- the column is nullable and the wire carries JSON null
   hotelId: string | null;
   csrfToken: string;
 };
@@ -42,7 +42,7 @@ export type AccountResponse = {
   id: string;
   email: string;
   role: string;
-  // eslint-disable-next-line @typescript-eslint/no-restricted-types -- the column is nullable and the wire carries JSON null
+  // oxlint-disable-next-line typescript/no-restricted-types -- the column is nullable and the wire carries JSON null
   hotelId: string | null;
   createdAt: string;
   updatedAt: string;

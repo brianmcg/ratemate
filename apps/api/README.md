@@ -1,6 +1,6 @@
 # api
 
-Quick start for Fastify, TypeScript, XO, Prettier and DrizzleORM.
+Quick start for Fastify, TypeScript, oxlint, Prettier and DrizzleORM.
 
 This package lives in a pnpm/turbo workspace — see the repo root `README.md` for
 installing dependencies and the shared prerequisites. The steps below assume
@@ -10,7 +10,7 @@ you've already run `pnpm install` from the repo root.
 
 - Dockerfile including postgres and redis
 - TypeScript
-- XO
+- oxlint
 - Prettier
 - DrizzleORM
 - Fastify

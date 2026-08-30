@@ -4,7 +4,7 @@ import { type Cursor, type CursorCollection, encodeCursor } from './pagination.j
 
 export type Page<T> = {
   items: T[];
-  // eslint-disable-next-line @typescript-eslint/no-restricted-types -- the wire carries JSON null on the last page, not an absent field
+  // oxlint-disable-next-line typescript/no-restricted-types -- the wire carries JSON null on the last page, not an absent field
   nextCursor: string | null;
   hasMore: boolean;
   total?: number;

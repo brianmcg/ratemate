@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-floating-promises -- node:test owns the promises describe() and test() return */
+/* oxlint-disable typescript/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { checkPostgres, checkRedis } from '@api/routes/health/health.service.js';
@@ -16,7 +16,7 @@ const neverSettles = async () =>
 // synchronously, because the caller reads cancel() before awaiting.
 const stubDatabase = (onCancel: () => void) =>
   ({
-    // eslint-disable-next-line @typescript-eslint/promise-function-async -- the query object must be returned synchronously, not wrapped in another promise
+    // oxlint-disable-next-line typescript/promise-function-async -- the query object must be returned synchronously, not wrapped in another promise
     $client: () => Object.assign(neverSettles(), { cancel: onCancel }),
   }) as unknown as Database;
 

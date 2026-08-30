@@ -3,13 +3,13 @@ import type { Hotel } from './db/schema/index.js';
 import type { AuthenticatedUser, RedisClient, RequestSession } from './utils/index.js';
 
 declare module 'fastify' {
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+  // oxlint-disable-next-line typescript/consistent-type-definitions
   interface FastifyInstance {
     db: Database;
     redis: RedisClient;
   }
 
-  // eslint-disable-next-line @typescript-eslint/consistent-type-definitions
+  // oxlint-disable-next-line typescript/consistent-type-definitions
   interface FastifyRequest {
     db: Database;
     redis: RedisClient;

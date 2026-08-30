@@ -20,7 +20,7 @@ export type AccountSummary = {
   id: string;
   email: string;
   role: string;
-  // eslint-disable-next-line @typescript-eslint/no-restricted-types -- drizzle returns null for a nullable column
+  // oxlint-disable-next-line typescript/no-restricted-types -- drizzle returns null for a nullable column
   hotelId: string | null;
   createdAt: Date;
   updatedAt: Date;
