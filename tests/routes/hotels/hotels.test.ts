@@ -425,6 +425,7 @@ describe('own hotel routes', () => {
     const stored = await app.db.select().from(hotels);
 
     assert.equal(response.statusCode, 204);
+    assert.equal(response.payload, '', 'a 204 MUST carry no body');
     assert.equal(stored.length, 0);
   });
 

@@ -97,11 +97,13 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         params: hotelScopeParametersSchema,
         response: {
-          // Fastify sends no body for a 204 whatever this says -- verified --
-          // but the type provider derives the codes reply.code() accepts from
-          // this map, so omitting 204 makes reply.code(204) a type error.
-          // Type.Null() is the cost of keeping that check. Spec 0005 MUST emit
-          // this as an empty response rather than a null body.
+          // Fastify sends no body for a 204 whatever this says. The strip is
+          // upstream behaviour, not this code's, so
+          // tests/routes/hotels/hotels.test.ts guards it. The type provider
+          // derives the codes reply.code() accepts from this map, so omitting
+          // 204 makes reply.code(204) a type error. Type.Null() is the cost of
+          // keeping that check. Spec 0005 MUST emit this as an empty response
+          // rather than a null body.
           204: Type.Null(),
           401: errorResponseSchema,
           403: errorResponseSchema,

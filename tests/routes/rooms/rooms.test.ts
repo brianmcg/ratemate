@@ -329,6 +329,7 @@ describe('rooms routes', () => {
     const deletedAgain = await remove();
 
     assert.equal(deleted.statusCode, 204);
+    assert.equal(deleted.payload, '', 'a 204 MUST carry no body');
     assert.equal(readBack.statusCode, 404);
     assert.equal(deletedAgain.statusCode, 404);
   });

@@ -105,7 +105,8 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         response: {
           // Type.Null() rather than omitted: the type provider derives the
           // codes reply.code() accepts from this map. No body is sent either
-          // way. See docs/decisions/0002.
+          // way. The strip is upstream behaviour, not this code's, so
+          // tests/routes/auth/auth.test.ts guards it. See docs/decisions/0002.
           204: Type.Null(),
           401: errorResponseSchema,
           403: errorResponseSchema,

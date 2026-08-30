@@ -236,6 +236,7 @@ describe('auth routes', () => {
     const after_ = await app.inject({ url: '/v1/auth/me', headers: { cookie } });
 
     assert.equal(loggedOut.statusCode, 204);
+    assert.equal(loggedOut.payload, '', 'a 204 MUST carry no body');
     assert.equal(after_.statusCode, 401, 'the cookie MUST stop working at once');
   });
 
