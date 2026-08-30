@@ -179,15 +179,15 @@ empty. This task adds the description and the test that pins it.
 
 **Acceptance criteria:**
 
-- [ ] `components.securitySchemes` declares `sid` as a cookie and `X-CSRF-Token` as a header.
-- [ ] Every route except the two health probes, `auth/register` and `auth/login` requires the
+- [x] `components.securitySchemes` declares `sid` as a cookie and `X-CSRF-Token` as a header.
+- [x] Every route except the two health probes, `auth/register` and `auth/login` requires the
       cookie. Every mutating route except those two also requires the token.
-- [ ] The three 204 operations carry a description and no `content` (spec R4).
+- [x] The three 204 operations carry a description and no `content` (spec R4).
 
 **Verification:**
 
-- [ ] All five gates.
-- [ ] A test asserts the three 204 operations have no `content` key.
+- [x] All five gates.
+- [x] A test asserts the three 204 operations have no `content` key.
 
 **Dependencies:** T3.
 **Files likely touched:** `src/app.ts`, `src/routes/auth/auth.routes.ts`,
@@ -198,9 +198,9 @@ empty. This task adds the description and the test that pins it.
 
 ### Checkpoint A: after Tasks 1-4
 
-- [ ] All five gates pass, and every suite passes when run alone.
-- [ ] The document is complete, grouped, and every response is described.
-- [ ] The error contract is unchanged on the wire.
+- [x] All five gates pass, and every suite passes when run alone.
+- [x] The document is complete, grouped, and every response is described.
+- [x] The error contract is unchanged on the wire.
 - [ ] Review with Brian before Phase 3. Task 2 is the one worth a second pair of eyes.
 
 ---
@@ -428,3 +428,17 @@ anyway.
 `POST /v1/auth/logout` carry a `preHandler` above `schema`, so the edit anchored on `schema: {`
 following a response map did not match them. `titles and groups every operation` failed with
 both paths listed. The test earned its place before the task it belongs to was finished.
+
+### Task 4
+
+**A document-level default with two overrides, rather than `security` on all 17 routes.** The
+default is the session cookie, because that is the rule for every route but four. Only the
+exceptions are written down, so a route added later is documented as requiring a session rather
+than as open. The failure direction matters more than the line count.
+
+**`anonymous` needs an explicit type.** An empty array literal infers `never[]`, which does not
+satisfy the security field. It is declared `Array<Record<string, string[]>>`.
+
+**The new import belongs in the internal group.** `@api/openapi.js` sorts before
+`@api/routes/...` and `@api/utils`, and XO refuses it above the relative imports. Four files
+needed the import moved after they were edited.

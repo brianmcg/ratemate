@@ -1,6 +1,7 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { liveResponseSchema, readyResponseSchema } from './health.schema.js';
 import { checkPostgres, checkRedis } from './health.service.js';
+import { anonymous } from '@api/openapi.js';
 
 // Probes MUST be exempt from rate limiting: a throttled probe returns 429,
 // which reads as unhealthy and removes a working instance.
@@ -16,6 +17,7 @@ export const healthRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Health'],
         summary: 'Report that the process is running',
+        security: anonymous,
         response: { 200: liveResponseSchema },
       },
     },
@@ -32,6 +34,7 @@ export const healthRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Health'],
         summary: 'Report whether each dependency is reachable',
+        security: anonymous,
         response: { 200: readyResponseSchema, 503: readyResponseSchema },
       },
     },

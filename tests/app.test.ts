@@ -247,6 +247,65 @@ describe('openapi document', () => {
     assert.deepEqual([...used].toSorted(), declared.toSorted());
   });
 
+  test('declares both halves of the session', () => {
+    const declared = Object.keys(document.components.securitySchemes);
+
+    assert.deepEqual(declared.toSorted(), ['csrfToken', 'sessionCookie']);
+  });
+
+  // An operation declaring nothing inherits the document default, which is the
+  // session cookie. Only the two exceptions are stated per route.
+  test('opens exactly the routes with no session to protect', () => {
+    const open: string[] = [];
+    const guarded: string[] = [];
+
+    for (const [path, operations] of Object.entries(document.paths)) {
+      for (const [method, operation] of Object.entries(operations)) {
+        const schemes = operation.security?.flatMap((entry) => Object.keys(entry)) ?? [];
+
+        if (operation.security?.length === 0) {
+          open.push(`${method} ${path}`);
+        }
+
+        if (schemes.includes('csrfToken')) {
+          guarded.push(`${method} ${path}`);
+        }
+      }
+    }
+
+    assert.deepEqual(open.toSorted(), [
+      'get /health/live',
+      'get /health/ready',
+      'post /v1/auth/login',
+      'post /v1/auth/register',
+    ]);
+    assert.equal(guarded.length, 7);
+  });
+
+  // Fastify sends no body for a 204 whatever the schema says, so the document
+  // MUST NOT promise one.
+  test('answers 204 with no body, and describes it', () => {
+    const undocumented: string[] = [];
+    let declared = 0;
+
+    for (const operations of Object.values(document.paths)) {
+      for (const [method, operation] of Object.entries(operations)) {
+        const response = operation.responses['204'];
+
+        if (response !== undefined) {
+          declared += 1;
+
+          if (response.content !== undefined || response.description === 'Default Response') {
+            undocumented.push(method);
+          }
+        }
+      }
+    }
+
+    assert.equal(declared, 3);
+    assert.deepEqual(undocumented, []);
+  });
+
   test('references one Error definition rather than inlining it', () => {
     const inlined = errorResponses()
       .filter(({ response }) => {

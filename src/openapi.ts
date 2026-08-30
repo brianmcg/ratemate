@@ -15,6 +15,17 @@ export const openapiOptions: SwaggerOptions = {
       description: 'Sessions, hotels and the rooms beneath them.',
       version: '1.0.0',
     },
+    components: {
+      securitySchemes: {
+        // Neither is readable by script, and neither can be set cross-site
+        // without a preflight the allowlist refuses.
+        sessionCookie: { type: 'apiKey', in: 'cookie', name: 'sid' },
+        csrfToken: { type: 'apiKey', in: 'header', name: 'X-CSRF-Token' },
+      },
+    },
+    // The default every route inherits. A route that needs less says so with
+    // `anonymous`, and a mutating one with `sessionAndCsrf`.
+    security: [{ sessionCookie: [] }],
     // Named here so each group carries a blurb. A route's own `tags` entry that
     // matches none of these still documents, in a group with no description.
     tags: [
@@ -26,3 +37,9 @@ export const openapiOptions: SwaggerOptions = {
     ],
   },
 };
+
+// The two health probes, register and login. There is no session to protect yet.
+export const anonymous: Array<Record<string, string[]>> = [];
+
+// A mutating route reads the token the session carries.
+export const sessionAndCsrf = [{ sessionCookie: [], csrfToken: [] }];

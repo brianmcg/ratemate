@@ -13,6 +13,7 @@ import {
   findHotelById,
   renameOwnHotel,
 } from './hotels.service.js';
+import { sessionAndCsrf } from '@api/openapi.js';
 import { roomRoutes } from '@api/routes/rooms/rooms.routes.js';
 import { hotelScopeParametersSchema, resolveHotelScope } from '@api/routes/scope.js';
 import {
@@ -67,6 +68,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Hotels'],
         summary: 'Rename a hotel',
+        security: sessionAndCsrf,
         params: hotelScopeParametersSchema,
         body: hotelBodySchema,
         response: {
@@ -97,6 +99,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Hotels'],
         summary: 'Delete a hotel and its rooms',
+        security: sessionAndCsrf,
         params: hotelScopeParametersSchema,
         response: {
           // Fastify sends no body for a 204 whatever this says. The strip is
@@ -106,7 +109,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           // 204 makes reply.code(204) a type error. Type.Null() is the cost of
           // keeping that check. Spec 0005 MUST emit this as an empty response
           // rather than a null body.
-          204: Type.Null(),
+          204: Type.Null({ description: 'The hotel is gone, and its rooms with it.' }),
           ...errorResponses(400, 401, 403, 404, 429),
         },
       },
@@ -156,6 +159,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Hotels'],
         summary: 'Create a hotel for the caller',
+        security: sessionAndCsrf,
         description: 'An administrator owns no hotel, and `me` depends on that staying true.',
         body: hotelBodySchema,
         response: {

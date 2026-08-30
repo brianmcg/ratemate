@@ -9,6 +9,7 @@ import {
   toRoomResponse,
 } from './rooms.schema.js';
 import { createRoom, deleteRoom, findAllRooms, findRoomById, updateRoom } from './rooms.service.js';
+import { sessionAndCsrf } from '@api/openapi.js';
 import { hotelScopeParametersSchema } from '@api/routes/scope.js';
 import { errorResponses, mapPage, paginationQuerySchema, RoomNotFound } from '@api/utils/index.js';
 
@@ -43,6 +44,7 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Rooms'],
         summary: 'Add a room',
+        security: sessionAndCsrf,
         params: hotelScopeParametersSchema,
         body: roomBodySchema,
         response: {
@@ -90,6 +92,7 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Rooms'],
         summary: 'Update a room',
+        security: sessionAndCsrf,
         params: roomParametersSchema,
         body: roomUpdateBodySchema,
         response: {
@@ -120,6 +123,7 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Rooms'],
         summary: 'Delete a room',
+        security: sessionAndCsrf,
         params: roomParametersSchema,
         response: {
           // Fastify sends no body for a 204 whatever this says. The strip is
@@ -129,7 +133,7 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           // 204 makes reply.code(204) a type error. Type.Null() is the cost of
           // keeping that check. Spec 0005 MUST emit this as an empty response
           // rather than a null body.
-          204: Type.Null(),
+          204: Type.Null({ description: 'The room is gone.' }),
           ...errorResponses(400, 401, 403, 404, 429),
         },
       },

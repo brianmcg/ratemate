@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { type Static, Type } from 'typebox';
 import { loginBodySchema, sessionResponseSchema, registerBodySchema } from './auth.schema.js';
 import { authenticateUser, registerUser } from './auth.service.js';
+import { anonymous, sessionAndCsrf } from '@api/openapi.js';
 import type { User } from '@api/db/schema/index.js';
 import {
   authenticate,
@@ -43,6 +44,7 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Auth'],
         summary: 'Create an account and start a session',
+        security: anonymous,
         body: registerBodySchema,
         response: {
           201: sessionResponseSchema,
@@ -75,6 +77,7 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Auth'],
         summary: 'Start a session',
+        security: anonymous,
         body: loginBodySchema,
         response: {
           200: sessionResponseSchema,
@@ -119,12 +122,13 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Auth'],
         summary: 'End the session',
+        security: sessionAndCsrf,
         response: {
           // Type.Null() rather than omitted: the type provider derives the
           // codes reply.code() accepts from this map. No body is sent either
           // way. The strip is upstream behaviour, not this code's, so
           // tests/routes/auth/auth.test.ts guards it. See docs/decisions/0002.
-          204: Type.Null(),
+          204: Type.Null({ description: 'The session is destroyed and the cookie cleared.' }),
           ...errorResponses(401, 403, 429),
         },
       },
