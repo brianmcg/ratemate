@@ -27,7 +27,11 @@ export type HotelBody = Static<typeof hotelBodySchema>;
 // Lives with the schema it produces, so the mapper and the contract it must
 // satisfy cannot drift apart. Shared with the admin surface: the shape of a
 // hotel MUST NOT differ by who is asking for it.
-export const toHotelResponse = (hotel: Hotel) => ({
+//
+// The return type is the schema's own. Serialization coerces rather than
+// checks, so a null would be written as 0 or an empty string. This annotation
+// is what refuses one.
+export const toHotelResponse = (hotel: Hotel): Static<typeof hotelResponseSchema> => ({
   ...hotel,
   createdAt: hotel.createdAt.toISOString(),
   updatedAt: hotel.updatedAt.toISOString(),

@@ -1,4 +1,4 @@
-import { Type } from 'typebox';
+import { type Static, Type } from 'typebox';
 import { pageResponseSchema } from '@api/utils/index.js';
 
 // Never the password hash. Stated here so the shape an operator sees is
@@ -25,7 +25,11 @@ export type AccountSummary = {
 };
 
 // Beside the schema it satisfies, so the two cannot drift.
-export const toAccountResponse = (account: AccountSummary) => ({
+//
+// The return type is the schema's own. Serialization coerces rather than
+// checks, so a null would be written as 0 or an empty string. This annotation
+// is what refuses one.
+export const toAccountResponse = (account: AccountSummary): Static<typeof accountSchema> => ({
   ...account,
   createdAt: account.createdAt.toISOString(),
   updatedAt: account.updatedAt.toISOString(),

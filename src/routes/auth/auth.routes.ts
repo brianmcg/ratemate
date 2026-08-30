@@ -1,5 +1,5 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
-import { Type } from 'typebox';
+import { type Static, Type } from 'typebox';
 import { loginBodySchema, sessionResponseSchema, registerBodySchema } from './auth.schema.js';
 import { authenticateUser, registerUser } from './auth.service.js';
 import type { User } from '@api/db/schema/index.js';
@@ -16,7 +16,10 @@ import {
 
 // Built field by field rather than by deleting the hash, so a column added to
 // users later cannot leak by being forgotten.
-const toSessionResponse = (user: User, csrfToken: string) => ({
+const toSessionResponse = (
+  user: User,
+  csrfToken: string,
+): Static<typeof sessionResponseSchema> => ({
   id: user.id,
   email: user.email,
   role: user.role,

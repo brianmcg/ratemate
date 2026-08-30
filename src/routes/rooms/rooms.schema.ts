@@ -52,7 +52,11 @@ export type RoomBody = Static<typeof roomBodySchema>;
 export type RoomUpdateBody = Static<typeof roomUpdateBodySchema>;
 
 // Shared with the admin surface, alongside the schema it satisfies.
-export const toRoomResponse = (room: Room) => ({
+//
+// The return type is the schema's own. Serialization coerces rather than
+// checks, so a null would be written as 0 or an empty string. This annotation
+// is what refuses one.
+export const toRoomResponse = (room: Room): Static<typeof roomResponseSchema> => ({
   ...room,
   createdAt: room.createdAt.toISOString(),
   updatedAt: room.updatedAt.toISOString(),
