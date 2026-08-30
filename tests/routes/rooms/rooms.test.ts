@@ -504,6 +504,40 @@ describe('rooms routes', () => {
     assert.equal(response.statusCode, 409);
   });
 
+  // `includeTotal` takes the two spellings JSON has for a boolean and no
+  // others: a query string carries only text, and ajv coerces `true` and
+  // `false` from it. `1`, `yes` and `on` are conventions no schema states, so
+  // they are a 400 rather than a guess. Pinned because the accepted set is a
+  // contract, and one that widens or narrows unnoticed is how a caller's
+  // request quietly changes answer.
+  test('includeTotal takes true and false, and no other spelling', async () => {
+    const auth = await owner();
+
+    const asked = async (value: string) =>
+      app.inject({
+        url: `/v1/hotels/me/rooms?includeTotal=${value}`,
+        headers: { cookie: auth.cookie },
+      });
+
+    const enabled = await asked('true');
+    const disabled = await asked('false');
+
+    assert.equal(enabled.statusCode, 200);
+    assert.equal(enabled.json<RoomListResponse>().total, 0, 'true MUST pay for the count');
+    assert.equal(disabled.statusCode, 200);
+    assert.equal(disabled.json<RoomListResponse>().total, undefined);
+
+    const others = ['1', '0', 'yes', 'no', 'on', 'off', 'TRUE'];
+    const responses = await Promise.all(others.map(async (value) => asked(value)));
+    const refused = responses.map((response, index) => `${others[index]}: ${response.statusCode}`);
+
+    assert.deepEqual(
+      refused,
+      others.map((value) => `${value}: 400`),
+      'only true and false are accepted spellings',
+    );
+  });
+
   test('rejects a limit outside the allowed range', async () => {
     const auth = await owner();
 

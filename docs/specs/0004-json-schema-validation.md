@@ -153,5 +153,10 @@ Three behaviours change. Each MUST be asserted, so it is a recorded decision rat
 - **Silent strictness loss.** R2 is the whole risk of this migration: it fails open, not
   closed, and looks fine. Its test is not optional.
 - **Coercion differences on the query string.** ajv coerces `'true'`/`'false'` to boolean and
-  numeric strings to numbers, which covers `z.stringbool()` and `z.coerce.number()`. Anything
-  outside that is a 400 rather than a silent pass, and the existing pagination tests cover it.
+  numeric strings to numbers. Anything outside that is a 400 rather than a silent pass.
+
+  This was first written as "covers `z.stringbool()` and `z.coerce.number()`", and that the
+  existing pagination tests covered the difference. Both were wrong. `z.stringbool()` also
+  accepted `1`, `yes`, `on` and their negatives, so `?includeTotal=1` became a 400; no test
+  asserted any of those spellings, so nothing failed. See `docs/decisions/0002`, which records
+  the narrowing, and `rooms.test.ts`, which now pins it.

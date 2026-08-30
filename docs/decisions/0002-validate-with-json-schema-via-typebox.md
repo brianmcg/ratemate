@@ -191,6 +191,27 @@ One deliberate behaviour change: `maxLength` now applies before trimming, so a 2
 name with two leading spaces is refused rather than silently truncated to fit. Refusing is the
 better answer.
 
+### `includeTotal` takes two spellings where it took twelve
+
+`z.stringbool()` accepted `1`, `yes`, `on`, `y`, `enabled` and their negatives, case
+insensitively. ajv coerces a query string to a boolean from `'true'` and `'false'` and nothing
+else, so the rest are now a 400:
+
+| `?includeTotal=`                           | zod | ajv     |
+| ------------------------------------------ | --- | ------- |
+| `true`, `false`                            | 200 | 200     |
+| `1`, `0`, `yes`, `no`, `on`, `off`, `TRUE` | 200 | **400** |
+
+This is a contract change on the three list endpoints, and it is deliberate: JSON has two
+spellings for a boolean, and a query parameter that guesses at eight more is inventing a
+convention no schema documents. `docs/postman/` sends `true`, which is the only spelling the
+API ever documented.
+
+Spec 0004 predicted this wrongly -- it said ajv's coercion "covers `z.stringbool()`", and that
+existing tests covered the difference. Neither was true, and nothing failed when they were
+not: a narrowing that no test pins is indistinguishable from a bug. `rooms.test.ts` now pins
+both the accepted pair and the refused set.
+
 ### Accepted costs
 
 - **No value transforms in schemas.** JSON Schema validates; it does not rewrite. Normalisation
