@@ -1,0 +1,61 @@
+// Defaults to apps/api's own default PORT, so this runs with no .env at all —
+// matching apps/api's own "everything has a development default" convention.
+const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080';
+
+// A client branches on `code`, never on `message` — matching apps/api's own rule
+// for its error schema. `message` is prose meant for a log line, not the UI.
+export class ApiError extends Error {
+  status: number;
+  code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+type RequestOptions = {
+  method?: 'GET' | 'POST';
+  body?: unknown;
+  csrfToken?: string;
+};
+
+async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  const headers: Record<string, string> = {};
+  if (options.body !== undefined) headers['Content-Type'] = 'application/json';
+  if (options.csrfToken !== undefined) headers['X-CSRF-Token'] = options.csrfToken;
+
+  const response = await fetch(`${baseUrl}/v1${path}`, {
+    method: options.method ?? 'GET',
+    // The session cookie is httpOnly and cross-port in dev (3000 -> 8080), so it
+    // is sent only when this is set explicitly.
+    credentials: 'include',
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+
+  if (response.status === 204) {
+    return undefined as T;
+  }
+
+  const data: unknown = await response.json();
+
+  if (!response.ok) {
+    const error = data as { code?: string; message?: string };
+    throw new ApiError(
+      response.status,
+      error.code ?? 'ERR_UNKNOWN',
+      error.message ?? 'Request failed',
+    );
+  }
+
+  return data as T;
+}
+
+export const api = {
+  get: <T>(path: string): Promise<T> => request<T>(path),
+  post: <T>(path: string, body?: unknown, csrfToken?: string): Promise<T> =>
+    request<T>(path, { method: 'POST', body, csrfToken }),
+};

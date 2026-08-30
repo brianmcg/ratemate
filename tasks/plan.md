@@ -92,7 +92,12 @@ yet. `App.tsx` still renders the placeholder `<Button>`.
 
 ## Phase 2: Session plumbing
 
-### Task 2: API client and AuthProvider
+### Task 2: API client and AuthProvider — DONE
+
+**Deviation:** `api.ts`'s base URL had no runtime fallback for a missing `VITE_API_URL`,
+contradicting its own `.env.example` comment ("runs with no `.env` at all"). Found while
+manually verifying (no `apps/web/.env` existed yet) and fixed with `|| 'http://localhost:8080'`,
+matching `apps/api`'s "everything has a development default" convention.
 
 **Description:** `src/lib/api.ts` (fetch wrapper, `ApiError`) and `src/lib/auth-context.tsx`
 (`AuthProvider`, `useAuth`) per the spec's Session state and API client sections. Temporarily
@@ -102,27 +107,29 @@ until Task 3, which removes this placeholder.
 
 **Acceptance criteria:**
 
-- [ ] `api.ts`: every request sets `credentials: 'include'`; `ApiError` carries `{ status,
-      code }` parsed from the response body; base URL from `VITE_API_URL`.
-- [ ] `auth-context.tsx`: `AuthState` is `'loading' | 'authenticated' | 'unauthenticated'` as
+- [x] `api.ts`: every request sets `credentials: 'include'`; `ApiError` carries `{ status,
+      code }` parsed from the response body; base URL from `VITE_API_URL`, with a
+      `localhost:8080` fallback (see Deviation).
+- [x] `auth-context.tsx`: `AuthState` is `'loading' | 'authenticated' | 'unauthenticated'` as
       specced; `GET /me` runs once on mount; `login()` and `logout()` exist and match the
       spec's behavior (logout clears state even if the request fails).
-- [ ] Session state, including `csrfToken`, lives only in React state — nothing is written to
+- [x] Session state, including `csrfToken`, lives only in React state — nothing is written to
       `localStorage` or `sessionStorage`.
 
 **Verification:**
 
-- [ ] `pnpm --filter web run typecheck` passes.
-- [ ] Manual: `pnpm --filter web run dev` (with `apps/api` running), open the browser, confirm
-      in DevTools Network that `GET /me` fires on load and the page text reflects `loading` →
-      `unauthenticated` (no session cookie yet).
-- [ ] Manual: log in once via `curl` or the API's OpenAPI UI to set a cookie in the same
-      browser, reload, confirm the page text flips to `authenticated` with the right email.
+- [x] `pnpm --filter web run build` (this app has no separate `typecheck` script — `tsc -b` runs
+      as part of `build`) passes.
+- [x] Manual, real browser (headless Chrome, not just curl): loaded `http://localhost:3000/`
+      logged out — rendered `<p>unauthenticated</p>`, confirming `GET /me` ran and 401'd.
+- [x] Manual: logged in as the seeded admin via a fetch from the same origin (`credentials:
+      'include'`), then reloaded `/` in the same browser profile — rendered
+      `<p>authenticated as admin@example.com (admin)</p>`.
 
 **Dependencies:** T1.
 
 **Files:** `apps/web/src/lib/api.ts`, `apps/web/src/lib/auth-context.tsx`,
-`apps/web/src/App.tsx` (temporary), `apps/web/src/main.tsx`
+`apps/web/src/App.tsx` (temporary)
 
 **Scope:** M
 
