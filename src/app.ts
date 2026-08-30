@@ -52,19 +52,26 @@ const createCompiler = createAjvCompiler as unknown as AjvFactory;
 // Built through the schema controller rather than setValidatorCompiler, because
 // this form receives the schemas registered with addSchema. There are none
 // today; a $ref added later would silently fail to resolve otherwise.
-const buildValidator = ((
-  externalSchemas: ExternalSchemas,
-  serverOptions: CompilerOptions,
-): RouteValidator => {
+// Fastify calls this once per encapsulation context that sets up a validator,
+// five times for this app. The factory holds the pool that makes those five
+// share two ajv instances rather than build ten: it keys on the external
+// schemas and the options, which differ only by `coerceTypes`. Built inside a
+// closure per call to buildApp, so instances that are built and closed
+// independently -- which the test suite does for every file -- do not share
+// one, for the same reason `db` and `redis` are per-instance factories.
+const createBuildValidator = () => {
   const factory = createCompiler();
-  const coercing = factory(externalSchemas, serverOptions);
-  const forBody = factory(externalSchemas, {
-    ...serverOptions,
-    customOptions: { ...serverOptions.customOptions, coerceTypes: false },
-  });
 
-  return (route) => (route.httpPart === 'body' ? forBody(route) : coercing(route));
-}) as BuildCompilerFromPool;
+  return ((externalSchemas: ExternalSchemas, serverOptions: CompilerOptions): RouteValidator => {
+    const coercing = factory(externalSchemas, serverOptions);
+    const forBody = factory(externalSchemas, {
+      ...serverOptions,
+      customOptions: { ...serverOptions.customOptions, coerceTypes: false },
+    });
+
+    return (route) => (route.httpPart === 'body' ? forBody(route) : coercing(route));
+  }) as BuildCompilerFromPool;
+};
 
 // This builder MUST NOT listen, install signal handlers, or run anything on
 // import; src/index.ts owns that. Tests depend on it to build and close an
@@ -88,8 +95,8 @@ export const buildApp = async () => {
       },
     },
     // Coercion is right for the query string and wrong for a JSON body. See
-    // buildValidator above.
-    schemaController: { compilersFactory: { buildValidator } },
+    // createBuildValidator above.
+    schemaController: { compilersFactory: { buildValidator: createBuildValidator() } },
   });
 
   // Set on the root instance, so route plugins inherit both.
