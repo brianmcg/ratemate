@@ -13,18 +13,14 @@ declare module 'fastify' {
   interface FastifyRequest {
     db: Database;
     redis: RedisClient;
-    // Set by the `authenticate` preHandler. Declared non-optional for
-    // ergonomics: reading it on a route without that preHandler is a wiring
-    // mistake, and throws rather than scoping silently to nothing.
+    // Non-optional on purpose: reading it on a route without `authenticate` is a
+    // wiring mistake, and throws rather than scoping silently to nothing.
     user: AuthenticatedUser;
-    // Set alongside `user`. Carries the csrf token and the id logout destroys.
+    // Carries the csrf token and the id logout destroys.
     session: RequestSession;
-    // Derived from `user` or from an authorized path segment, never from an
-    // unchecked one. Set by the hotel subtree's scope hook.
+    // Set by the hotel subtree's scope hook, never from an unchecked segment.
     hotelId: string;
-    // The row that hook already read, where it read one. Present only when
-    // scope came from a path segment; a caller's own hotel is not fetched to
-    // resolve it.
+    // Present only when scope came from a path segment; resolving `me` reads no row.
     resolvedHotel?: Hotel;
   }
 }

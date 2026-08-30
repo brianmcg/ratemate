@@ -17,9 +17,8 @@ import {
   RoomNotFound,
 } from '@api/utils/index.js';
 
-// Mounted once, beneath the hotel subtree. `request.hotelId` is whichever hotel
-// that subtree's scope hook resolved and authorized, so these handlers serve a
-// tenant and the operator without knowing which is calling.
+// `request.hotelId` is whatever the subtree's scope hook authorized, so these
+// handlers serve a tenant and the operator without knowing which is calling.
 export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.get(
     '/',
@@ -130,13 +129,8 @@ export const roomRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         params: roomParametersSchema,
         response: {
-          // Fastify sends no body for a 204 whatever this says. The strip is
-          // upstream behaviour, not this code's, so
-          // tests/routes/rooms/rooms.test.ts guards it. The type provider
-          // derives the codes reply.code() accepts from this map, so omitting
-          // 204 makes reply.code(204) a type error. Type.Null() is the cost of
-          // keeping that check. Spec 0005 MUST emit this as an empty response
-          // rather than a null body.
+          // Fastify sends no body for a 204 whatever this says. The type provider
+          // derives the codes reply.code() accepts here, so omitting it is an error.
           204: Type.Null(),
           400: errorResponseSchema,
           401: errorResponseSchema,

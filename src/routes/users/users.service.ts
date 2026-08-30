@@ -10,9 +10,8 @@ import {
   toPage,
 } from '@api/utils/index.js';
 
-// Selected field by field, never `select()`. A column added to users later
-// cannot reach this response by being forgotten -- the password hash least of
-// all.
+// Selected field by field, never `select()`, so a column added later cannot reach
+// this response by being forgotten.
 export const findAllUsers = async (
   database: Database,
   { limit, cursor, includeTotal }: PaginationQuery,

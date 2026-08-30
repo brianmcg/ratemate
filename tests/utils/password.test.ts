@@ -49,10 +49,8 @@ describe('password hashing', () => {
     assert.equal(await verifyPassword('not a hash at all', 'a password'), false);
   });
 
-  // Cost is the whole point: an unknown email MUST NOT answer faster than a
-  // wrong password. Argon2 at these parameters takes about 10ms, so a 1ms floor
-  // is a wide margin that still catches this being replaced by a no-op. Load
-  // only makes it slower, so the flaky direction is safe.
+  // An unknown email MUST NOT answer faster than a wrong password. Argon2 takes
+  // about 10ms here, so a 1ms floor still catches this becoming a no-op.
   test('verifyDummy spends real work, so an unknown email is not the faster path', async () => {
     const start = performance.now();
 

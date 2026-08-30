@@ -5,8 +5,8 @@ import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels } from '@api/db/schema/index.js';
 import { HotelNotFound, NoHotel } from '@api/utils/index.js';
 
-// `me` means the caller's own, which the server already knows. Asking a client
-// to restate its own id invites it sending the wrong one.
+// `me` means the caller's own hotel: restating an id the server already holds is
+// an opportunity to send the wrong one.
 export const hotelScopeParametersSchema = Type.Object({
   hotelId: Type.Union([Type.Literal('me'), Type.String({ format: 'uuid' })]),
 });
@@ -17,11 +17,8 @@ const findHotel = async (database: Database, id: string): Promise<Hotel | undefi
   return hotel;
 };
 
-// The single place that decides which hotel a request may touch.
-//
-// Explicit allows and a terminal deny. A role added later that forgets to add
-// its branch is refused rather than admitted, which is the direction a mistake
-// here MUST fail in.
+// Explicit allows and a terminal deny, so a role added later that forgets its
+// branch is refused rather than admitted.
 export const resolveHotelScope = async (request: FastifyRequest): Promise<string> => {
   const { hotelId } = request.params as { hotelId?: string };
 
@@ -39,10 +36,8 @@ export const resolveHotelScope = async (request: FastifyRequest): Promise<string
   }
 
   if (request.user.role === 'admin') {
-    // Fetched, not merely counted, so an unknown hotel answers 404 rather than
-    // scoping to nothing -- which would read as "no rooms" instead of "no
-    // hotel". The row is handed on rather than discarded, so a handler that
-    // needs it does not read the same row twice.
+    // Fetched, not counted, so an unknown hotel answers 404 rather than scoping to
+    // nothing and reading as "no rooms". Handed on, so a handler need not re-read it.
     const hotel = await findHotel(request.db, hotelId);
 
     if (!hotel) {

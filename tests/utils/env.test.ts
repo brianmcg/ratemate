@@ -5,24 +5,13 @@ import { describe, test } from 'node:test';
 import { inspect } from 'node:util';
 import { parseEnv } from '@api/utils/index.js';
 
-// Configuration is read once, at boot, so a mistake here fails the process
-// rather than a request. Nothing covered this before the JSON Schema migration.
-//
-// parseEnv is driven with an explicit source, and builds its schema from that
-// source's NODE_ENV. So the production shape is reachable here, rather than
-// only on a real production boot.
+// Driven with an explicit source, whose NODE_ENV builds the schema, so the
+// production shape is reachable without a real production boot.
 describe('env parsing', () => {
   const secret = 'a-cookie-secret-of-at-least-32-chars';
 
-  // The variables refused for the given reason. Each test then asserts both
-  // which variable failed and why: a bare throws() also passes when parsing
-  // fails for an unrelated reason, which is how a config test quietly stops
-  // testing what it names. Parsing that succeeds returns nothing, so a rule
-  // that stops being enforced fails the assertion too.
-  //
-  // Read from the message, which is `/PORT must be integer; ...`. That message
-  // is the whole diagnosis a failed boot prints, so asserting it is asserting
-  // what an operator actually sees.
+  // Each test asserts which variable failed and why: a bare throws() also passes
+  // when parsing fails for an unrelated reason.
   const refusedFor = (source: Record<string, string>, reason: RegExp): string[] => {
     try {
       parseEnv(source);
@@ -33,8 +22,7 @@ describe('env parsing', () => {
         .filter((failure) => reason.test(failure))
         .map((failure) => failure.slice(0, failure.indexOf(' ')));
 
-      // Deduplicated, so a keyword that reports per branch cannot inflate the
-      // count this asserts on.
+      // Deduplicated, so a keyword reporting per branch cannot inflate this count.
       return [...new Set(paths)];
     }
 
@@ -72,8 +60,7 @@ describe('env parsing', () => {
     assert.deepEqual(refusedFor({ SESSION_TTL_S: '-1' }, /must be > 0/v), ['/SESSION_TTL_S']);
   });
 
-  // The transform JSON Schema cannot do. Both are validated as strings and
-  // parsed after.
+  // The transform JSON Schema cannot do: both are validated as strings first.
   test('splits CORS_ORIGINS into a list, trimming and dropping blanks', () => {
     const env = parseEnv({ CORS_ORIGINS: 'https://a.example.com, https://b.example.com,, ' });
 
@@ -119,9 +106,8 @@ describe('env parsing', () => {
     assert.deepEqual(refusedFor({ LOG_LEVEL: 'chatty' }, notAllowed), ['/LOG_LEVEL']);
   });
 
-  // Clean, Default and Convert each work in place, so parseEnv copies before it
-  // parses. Without that copy, reading the config would strip every undeclared
-  // variable out of the live process.env and rewrite the rest.
+  // Clean, Default and Convert each work in place, so parseEnv copies first.
+  // Without the copy, reading config strips undeclared variables from process.env.
   test('leaves its source untouched', () => {
     const source = { NODE_ENV: 'test', PORT: '42', SECRET: 'shh' };
     const before = structuredClone(source);
@@ -131,11 +117,8 @@ describe('env parsing', () => {
     assert.deepEqual(source, before, 'parseEnv MUST NOT strip or rewrite what it is given');
   });
 
-  // Value.Assert throws carrying the entire parsed configuration, and parseEnv
-  // runs at import: the error escapes uncaught and Node prints a cause in full.
-  // One bad variable would put the cookie secret, the admin password and the
-  // database password into the crash log. This is the boot-time counterpart of
-  // the rule that a 5xx never returns a driver error's message.
+  // Value.Assert throws carrying the entire parsed configuration, and parseEnv runs
+  // at import, so one bad variable would put every secret in the crash log.
   test('names the variable that failed without printing any value', () => {
     const password = 'a-password-that-must-never-be-logged';
     let thrown: unknown;
@@ -171,9 +154,8 @@ describe('env parsing', () => {
     assert.equal(parseEnv({ ADMIN_EMAIL: 'a@b.com' }).ADMIN_EMAIL, 'a@b.com');
   });
 
-  // Production drops every development default. A missing variable MUST fail
-  // the boot rather than connect to localhost and look healthy, which is the
-  // failure nobody would see until the wrong database answered.
+  // Production drops every development default: a missing variable MUST fail the
+  // boot rather than connect to localhost and look healthy.
   describe('under NODE_ENV=production', () => {
     const complete = {
       NODE_ENV: 'production',

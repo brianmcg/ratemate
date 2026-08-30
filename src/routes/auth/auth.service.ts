@@ -15,8 +15,7 @@ import {
 // duplicate address.
 const EMAIL_CONSTRAINT = 'users_email_lower_unique';
 
-// Role is not a parameter. There is no code path from HTTP to 'admin'; the
-// column's default and the seed script are the only two writers.
+// Role is not a parameter: there is no code path from HTTP to 'admin'.
 export const registerUser = async (database: Database, body: RegisterBody): Promise<User> => {
   const passwordHash = await hashPassword(body.password);
 
@@ -32,8 +31,7 @@ export const registerUser = async (database: Database, body: RegisterBody): Prom
 
     return user;
   } catch (error: unknown) {
-    // Enforced by the index rather than a prior select: a check-then-insert
-    // races another registration between the two statements.
+    // Enforced by the index, because a check-then-insert races another registration.
     if (isConstraintViolation(error, 'uniqueViolation', EMAIL_CONSTRAINT)) {
       throw new EmailAlreadyRegistered();
     }
@@ -43,8 +41,7 @@ export const registerUser = async (database: Database, body: RegisterBody): Prom
 };
 
 export const authenticateUser = async (database: Database, body: LoginBody): Promise<User> => {
-  // Compared on lower(email), so the functional index is used and casing does
-  // not change who logs in.
+  // Compared on lower(email), so casing does not change who logs in.
   const [user] = await database
     .select()
     .from(users)

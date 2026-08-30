@@ -59,8 +59,7 @@ describe('auth routes', () => {
     assert.ok(!response.payload.includes('a good password'));
   });
 
-  // Script cannot read an httpOnly cookie. That is the reason sessions were
-  // chosen over a token in localStorage. No Domain keeps it host-only.
+  // Script cannot read an httpOnly cookie, and no Domain keeps it host-only.
   test('sets a host-only, script-unreadable session cookie', async () => {
     const response = await register(valid);
     const raw = response.headers['set-cookie'];
@@ -122,11 +121,8 @@ describe('auth routes', () => {
     assert.equal(stored.length, 0);
   });
 
-  // Regression: with ajv coercing the body, a numeric password was validated as
-  // its string form and then hashed. 12345678 is the discriminating case -- it
-  // coerces to eight characters, so it satisfies the length rule and the account
-  // is created. A value that coerces to something the schema still rejects, like
-  // `email: 42`, proves nothing here.
+  // 12345678 is the discriminating case: it coerces to eight characters, so a
+  // coercing body schema would satisfy the length rule and create the account.
   test('a password that is not a string is refused, not coerced', async () => {
     const response = await register({ ...valid, password: 12_345_678 });
     const stored = await app.db.select().from(users);
@@ -223,8 +219,7 @@ describe('auth routes', () => {
     assert.equal(response.statusCode, 401);
   });
 
-  // This is the property a signed token cannot offer, and the reason sessions
-  // were chosen over JWT.
+  // Logout MUST end access at once, which a signed token cannot offer.
   test('logout ends the session immediately', async () => {
     const { cookie, csrfToken } = await loginAs(app);
 
@@ -276,9 +271,8 @@ describe('auth routes', () => {
       await login({ ...valid, password: 'wrong' });
     }
 
-    // Not /health, which is exempt from rate limiting altogether and so would
-    // pass whether the counters were shared or not. This answers 401 without a
-    // session; what matters is that it is not 429.
+    // Not /health, which is exempt and would pass whether counters were shared.
+    // This answers 401 without a session; what matters is that it is not 429.
     const elsewhere = await app.inject({ url: '/v1/hotels/me/rooms' });
 
     assert.notEqual(elsewhere.statusCode, 429, 'login MUST NOT spend another route allowance');
@@ -371,9 +365,8 @@ describe('auth routes', () => {
     assert.ok(response.json<SessionResponse>().csrfToken.length > 0);
   });
 
-  // Login is built so an unknown address and a wrong password are
-  // indistinguishable. Register has to say the address is taken, so the
-  // disclosure is bounded by its own allowance instead.
+  // Register has to say an address is taken, so the disclosure is bounded by its
+  // own allowance rather than avoided.
   test('repeated registrations are throttled, so it is not an enumeration oracle', async () => {
     const codes: number[] = [];
 
@@ -400,9 +393,8 @@ describe('auth routes', () => {
     assert.equal(response.statusCode, 200);
   });
 
-  // The cookie's Max-Age is absolute. Without re-issuing it, a user active every
-  // day is logged out exactly SESSION_TTL_S after login, while the session in
-  // redis is still alive.
+  // Max-Age is absolute: without re-issuing it, an active user is logged out
+  // SESSION_TTL_S after login while the session in redis is still alive.
   test('an authenticated request slides the cookie expiry forward', async () => {
     const { cookie } = await loginAs(app);
 

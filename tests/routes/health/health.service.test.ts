@@ -23,8 +23,8 @@ const stubDatabase = (onCancel: () => void) =>
 const stubRedis = (ping: () => Promise<void>) => ({ ping }) as unknown as RedisClient;
 
 describe('health service', () => {
-  // Regression: racing alone left the query running; awaiting alone waited on
-  // a cancellation crossing the same broken connection.
+  // Racing alone leaves the query running; awaiting alone waits on a cancellation
+  // crossing the same broken connection.
   test('a postgres check that never answers is cancelled and reports down', async () => {
     let wasCancelled = false;
     const database = stubDatabase(() => {
