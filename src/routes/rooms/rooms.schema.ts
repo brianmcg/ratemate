@@ -32,14 +32,17 @@ export const roomUpdateBodySchema = Type.Partial(roomBodySchema, {
 });
 
 // The hotel id is reported, not accepted. It is always the caller's own.
-export const roomResponseSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  hotelId: Type.String({ format: 'uuid' }),
-  number: Type.Integer(),
-  beds: Type.Integer(),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-});
+export const roomResponseSchema = Type.Object(
+  {
+    id: Type.String({ format: 'uuid' }),
+    hotelId: Type.String({ format: 'uuid' }),
+    number: Type.Integer(),
+    beds: Type.Integer(),
+    createdAt: Type.String({ format: 'date-time' }),
+    updatedAt: Type.String({ format: 'date-time' }),
+  },
+  { description: 'A room. `number` is unique within its hotel, not across hotels.' },
+);
 
 // A bare array cannot say whether more rows exist.
 export const roomListResponseSchema = pageResponseSchema(roomResponseSchema);

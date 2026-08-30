@@ -8,7 +8,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 
 - `src/app.ts` — `buildApp()`: registers plugins, mounts routes under `/v1`. No side effects on import.
 - `src/schema-compilers.ts` — how this app compiles schemas: the `ajv` options and the schema controller `buildApp()` passes to `fastify()`. Both fail open, so both are guarded by `tests/app.test.ts`.
-- `src/openapi.ts` — what the generated document says about itself: info, `servers`, the security schemes, and the tag list. It restates no route schema.
+- `src/openapi.ts` — what the generated document says about itself: info, `servers`, the security schemes, the tag list, and the `transform` that trims a collection path's trailing slash. It restates no route schema.
 - `src/index.ts` — entry point: signal handlers and `listen()`. The only module with import-time side effects.
 - `src/db/schema/` — Drizzle tables, one per file; `columns.ts` has shared `id()`/`timestamps`; `index.ts` barrels.
 - `src/db/client.ts` — `createDbClient()` factory.
@@ -64,6 +64,7 @@ Node `24.19.0` and Yarn `1.22.22` are pinned (`.nvmrc`, `packageManager`). Run `
 - A flat file is fine for something with no schema or DB logic.
 - Re-export from `routes/index.ts` and register in `src/app.ts` with its own prefix.
 - Every route MUST declare `tags` and `summary`. They are what group and name it in the generated document; without them it lists as an untitled entry. `tests/app.test.ts` fails on a route missing either. Add `description` where behaviour is not evident from the path.
+- Every response MUST be described. The prose belongs on the response schema, not the route, so one description serves every route answering with that shape. `tests/app.test.ts` fails on a response left with the generator's `Default Response` placeholder.
 - A route declares nothing for documentation beyond that. The document is generated from the schemas the route already carries, so a wrong document means a wrong schema.
 - Every `/v1` route except `auth/register` and `auth/login` MUST carry `authenticate`. A route reachable without it is anonymous, and nothing else will catch that. A resource mounted inside the hotels tree inherits it.
 - Services take the db instance as a parameter — never import a module-level one.

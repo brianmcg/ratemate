@@ -76,9 +76,15 @@ export const paginationQuerySchema = Type.Object(
 export type PaginationQuery = Static<typeof paginationQuerySchema>;
 
 export const pageResponseSchema = <T extends TSchema>(item: T) =>
-  Type.Object({
-    items: Type.Array(item),
-    nextCursor: Type.Union([Type.String(), Type.Null()]),
-    hasMore: Type.Boolean(),
-    total: Type.Optional(Type.Integer({ minimum: 0 })),
-  });
+  Type.Object(
+    {
+      items: Type.Array(item),
+      nextCursor: Type.Union([Type.String(), Type.Null()]),
+      hasMore: Type.Boolean(),
+      total: Type.Optional(Type.Integer({ minimum: 0 })),
+    },
+    {
+      description:
+        'One page, oldest first. `nextCursor` is null on the last page, and MUST be sent back unread: its contents are not part of the API.',
+    },
+  );

@@ -23,13 +23,19 @@ export const loginBodySchema = Type.Object(
 
 // Its own shape, not the stored row plus a field: authenticate loads only what
 // authorisation needs, and fabricating the rest would put invented data on the wire.
-export const sessionResponseSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  email: Type.String(),
-  role: Type.String(),
-  hotelId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-  csrfToken: Type.String(),
-});
+export const sessionResponseSchema = Type.Object(
+  {
+    id: Type.String({ format: 'uuid' }),
+    email: Type.String(),
+    role: Type.String(),
+    hotelId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
+    csrfToken: Type.String(),
+  },
+  {
+    description:
+      'The session. Every mutating request MUST echo `csrfToken` in `X-CSRF-Token`. The cookie is set separately and is not readable by script.',
+  },
+);
 
 export type RegisterBody = Static<typeof registerBodySchema>;
 export type LoginBody = Static<typeof loginBodySchema>;

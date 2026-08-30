@@ -2,14 +2,17 @@ import { type Static, Type } from 'typebox';
 import { pageResponseSchema } from '@api/utils/index.js';
 
 // Never the password hash.
-export const accountSchema = Type.Object({
-  id: Type.String({ format: 'uuid' }),
-  email: Type.String(),
-  role: Type.String(),
-  hotelId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-  createdAt: Type.String({ format: 'date-time' }),
-  updatedAt: Type.String({ format: 'date-time' }),
-});
+export const accountSchema = Type.Object(
+  {
+    id: Type.String({ format: 'uuid' }),
+    email: Type.String(),
+    role: Type.String(),
+    hotelId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
+    createdAt: Type.String({ format: 'date-time' }),
+    updatedAt: Type.String({ format: 'date-time' }),
+  },
+  { description: 'An account. The password hash is never on the wire.' },
+);
 
 export const accountListResponseSchema = pageResponseSchema(accountSchema);
 

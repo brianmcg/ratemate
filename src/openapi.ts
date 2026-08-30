@@ -10,6 +10,12 @@ export const openapiOptions: SwaggerOptions = {
     buildLocalReference: (schema, _baseUri, _fragment, index) =>
       (schema.$id as string | undefined) ?? `def-${index}`,
   },
+  // Fastify records a collection mounted at `/` under `prefix + '/'`. It serves
+  // both spellings, and the document names the one every other path uses.
+  transform: ({ schema, url }) => ({
+    schema,
+    url: url.length > 1 && url.endsWith('/') ? url.slice(0, -1) : url,
+  }),
   openapi: {
     info: {
       title: 'Hotel API',

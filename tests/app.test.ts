@@ -156,14 +156,13 @@ describe('openapi document', () => {
     await app.close();
   });
 
-  // Every response a route declares for a status a client reads as a failure.
-  const errorResponses = () => {
+  const responsesWhere = (isWanted: (status: number) => boolean) => {
     const found: Array<{ where: string; response: OpenApiResponse }> = [];
 
     for (const [path, operations] of Object.entries(document.paths)) {
       for (const [method, operation] of Object.entries(operations)) {
         for (const [status, response] of Object.entries(operation.responses)) {
-          if (Number(status) >= 400) {
+          if (isWanted(Number(status))) {
             found.push({ where: `${method} ${path} ${status}`, response });
           }
         }
@@ -172,6 +171,9 @@ describe('openapi document', () => {
 
     return found;
   };
+
+  // A status a client reads as a failure.
+  const errorResponses = () => responsesWhere((status) => status >= 400);
 
   test('is a version of OpenAPI that client generators read', () => {
     assert.match(document.openapi, /^3\./v);
@@ -340,6 +342,8 @@ describe('openapi document', () => {
     assert.deepEqual(undocumented, []);
   });
 
+  // `requestId` is the envelope's own field. A response carrying it inline is a
+  // copy of the definition rather than a reference to it.
   test('references one Error definition rather than inlining it', () => {
     const inlined = errorResponses()
       .filter(({ response }) => {
@@ -353,15 +357,22 @@ describe('openapi document', () => {
     assert.deepEqual(inlined, []);
   });
 
-  // The envelope's own field. A response carrying it inline is a copy of the
-  // definition rather than a reference to it.
-  test('describes every error response', () => {
-    // What the generator emits for a response that declares none.
+  // Prose is the whole of what a reader gets beyond the shape, and the generator
+  // fills a missing one with a placeholder rather than failing.
+  test('describes every response, not only the failures', () => {
     const generated = 'Default Response';
-    const undescribed = errorResponses()
+    const undescribed = responsesWhere(() => true)
       .filter(({ response }) => response.description === generated)
       .map(({ where }) => where);
 
     assert.deepEqual(undescribed, []);
+  });
+
+  // Fastify serves a collection mounted at `/` under both spellings, and a
+  // document naming the slashed one reads as a different resource.
+  test('names every path without a trailing slash', () => {
+    const slashed = Object.keys(document.paths).filter((path) => path.endsWith('/'));
+
+    assert.deepEqual(slashed, []);
   });
 });

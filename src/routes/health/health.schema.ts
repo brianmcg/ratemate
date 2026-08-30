@@ -12,6 +12,9 @@ export const readyResponseSchema = Type.Object(
   { description: 'The state of each dependency. Postgres alone sets the status code.' },
 );
 
-export const liveResponseSchema = Type.Object({
-  status: Type.Literal('ok'),
-});
+export const liveResponseSchema = Type.Object(
+  {
+    status: Type.Literal('ok'),
+  },
+  { description: 'The process is running. No dependency is consulted.' },
+);
