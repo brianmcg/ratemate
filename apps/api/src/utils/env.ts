@@ -59,7 +59,7 @@ const buildEnvSchema = (isProduction: boolean) =>
     COOKIE_SECRET: isProduction
       ? Type.String({ minLength: 32 })
       : Type.String({ minLength: 32, default: 'development-cookie-secret-not-for-production' }),
-    // Read only by `yarn db:seed`. Optional, so the app boots without them.
+    // Read only by `pnpm run db:seed`. Optional, so the app boots without them.
     ADMIN_EMAIL: Type.Optional(Type.String()),
     ADMIN_PASSWORD: Type.Optional(Type.String()),
     // Refreshed on every read, so this bounds idle time, not total session age.

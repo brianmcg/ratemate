@@ -1,6 +1,6 @@
 {
   // The build's view of the project: src only. tsconfig.json stays inclusive so
-  // the editor and `yarn typecheck` still check the tests, which live outside
+  // the editor and `pnpm run typecheck` still check the tests, which live outside
   // src and so carry no rootDir constraint there.
   "extends": "./tsconfig.json",
   "compilerOptions": {

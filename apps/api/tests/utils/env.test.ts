@@ -148,7 +148,7 @@ describe('env parsing', () => {
     );
   });
 
-  // Optional, so the app boots without them; only `yarn db:seed` reads them.
+  // Optional, so the app boots without them; only `pnpm run db:seed` reads them.
   test('admin credentials stay optional', () => {
     assert.equal(parseEnv({}).ADMIN_EMAIL, undefined);
     assert.equal(parseEnv({ ADMIN_EMAIL: 'a@b.com' }).ADMIN_EMAIL, 'a@b.com');
