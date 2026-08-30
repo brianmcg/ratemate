@@ -1,6 +1,6 @@
 # fastify-drizzle-quick-start
 
-Quick start for Fastify, TypeScript, ESlint, Prettier and DrizzleORM
+Quick start for Fastify, TypeScript, XO, Prettier and DrizzleORM
 
 ## Quick Start
 
