@@ -148,7 +148,7 @@ Set under the repo's Settings → Secrets and variables → Actions, consumed on
 
 ## Repo changes
 
-### `apps/api/Dockerfile`
+### `apps/api/Dockerfile` and the root `.dockerignore`
 
 Multi-stage, root-context build (the workspace's `schemas` dependency means the build context MUST
 be the repo root, not `apps/api` alone). Uses `pnpm deploy` to produce a self-contained, pruned
@@ -266,12 +266,16 @@ jobs:
             NODE_ENV=production
             HOST=0.0.0.0
             TRUST_PROXY=true
-            DATABASE_URL=${{ secrets.DATABASE_URL }}
-            REDIS_URL=${{ secrets.REDIS_URL }}
-            COOKIE_SECRET=${{ secrets.COOKIE_SECRET }}
-            CORS_ORIGINS=${{ secrets.CORS_ORIGINS }}
-            API_PUBLIC_URL=${{ secrets.API_PUBLIC_URL }}
+            DATABASE_URL="${{ secrets.DATABASE_URL }}"
+            REDIS_URL="${{ secrets.REDIS_URL }}"
+            COOKIE_SECRET="${{ secrets.COOKIE_SECRET }}"
+            CORS_ORIGINS="${{ secrets.CORS_ORIGINS }}"
+            API_PUBLIC_URL="${{ secrets.API_PUBLIC_URL }}"
 ```
+
+Secret values are quoted: `deploy-cloudrun`'s `env_vars` treats a bare comma as a `KEY=VALUE`
+separator even inside this newline-delimited block, so an unquoted secret containing one would
+silently split into the wrong number of env vars.
 
 Two production env vars that have no equivalent in `.env.example` because they only matter outside
 a developer's machine:

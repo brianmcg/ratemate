@@ -70,12 +70,16 @@ jobs:
           # traffic on Cloud Run. TRUST_PROXY=true: Cloud Run's own front end
           # is the only path to the container, so trusting it is safe -- see
           # docs/specs/0012-deployment.md.
+          # Secret values are quoted: the action treats a bare comma as a
+          # KEY=VALUE separator even inside this newline-delimited block, so
+          # an unquoted secret containing one would silently split into the
+          # wrong number of env vars.
           env_vars: |
             NODE_ENV=production
             HOST=0.0.0.0
             TRUST_PROXY=true
-            DATABASE_URL=${{ secrets.DATABASE_URL }}
-            REDIS_URL=${{ secrets.REDIS_URL }}
-            COOKIE_SECRET=${{ secrets.COOKIE_SECRET }}
-            CORS_ORIGINS=${{ secrets.CORS_ORIGINS }}
-            API_PUBLIC_URL=${{ secrets.API_PUBLIC_URL }}
+            DATABASE_URL="${{ secrets.DATABASE_URL }}"
+            REDIS_URL="${{ secrets.REDIS_URL }}"
+            COOKIE_SECRET="${{ secrets.COOKIE_SECRET }}"
+            CORS_ORIGINS="${{ secrets.CORS_ORIGINS }}"
+            API_PUBLIC_URL="${{ secrets.API_PUBLIC_URL }}"
