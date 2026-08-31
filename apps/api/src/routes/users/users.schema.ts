@@ -7,6 +7,7 @@ export const accountSchema = Type.Object(
   {
     id: Type.String({ format: 'uuid' }),
     email: Type.String(),
+    name: Type.String(),
     role: roleSchema,
     hotelId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
     createdAt: Type.String({ format: 'date-time' }),
@@ -20,6 +21,7 @@ export const accountListResponseSchema = pageResponseSchema(accountSchema);
 export type AccountSummary = {
   id: string;
   email: string;
+  name: string;
   role: string;
   // oxlint-disable-next-line typescript/no-restricted-types -- drizzle returns null for a nullable column
   hotelId: string | null;

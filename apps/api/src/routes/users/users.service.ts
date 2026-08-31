@@ -22,6 +22,7 @@ export const findAllUsers = async (
     .select({
       id: users.id,
       email: users.email,
+      name: users.name,
       role: users.role,
       hotelId: users.hotelId,
       createdAt: users.createdAt,

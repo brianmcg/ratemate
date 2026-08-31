@@ -46,6 +46,19 @@ describe('account listing', () => {
     assert.deepEqual(body.items.map((user) => user.role).toSorted(), ['admin', 'user']);
   });
 
+  test("includes each account's name", async () => {
+    await tenant('first@example.com', 'Seaview');
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      url: '/v1/users',
+      headers: { cookie: admin.cookie },
+    });
+
+    const body = response.json<AccountListResponse>();
+    assert.deepEqual(body.items.map((account) => account.name).toSorted(), ['Admin', 'Owner']);
+  });
+
   test('the account listing paginates', async () => {
     await tenant('first@example.com', 'Seaview');
     await tenant('second@example.com', 'Hillside');

@@ -172,7 +172,7 @@ describe('auth routes', () => {
       payload,
     });
 
-  // loginBodySchema has no name field and additionalProperties: false, so a
+  // Login's schema has no name field and additionalProperties: false, so a
   // login call MUST NOT spread the full (register-shaped) valid object.
   const credentials = { email: valid.email, password: valid.password };
 
