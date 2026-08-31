@@ -60,8 +60,9 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
       (Upstash's copy button includes a `REDIS_URL="..."` wrapper, and `rediss://` vs `redis://`
       matters — TLS required). Live: `https://api.bmcgrath.net/health/ready` → `postgres: "up"`,
       `redis: "up"`
-- [ ] Task 11: Seed the production admin account (`pnpm run db:seed`, manual, one-off — not part of
-      migrations or `deploy.yml`; discovered as a missing step when the user asked where it fit)
+- [x] Task 11: Seed the production admin account (`pnpm run db:seed`, manual, one-off — not part of
+      migrations or `deploy.yml`; discovered as a missing step when the user asked where it fit).
+      Confirmed: `INFO: created the admin`. Login/`/admin` check folded into Task 12
 - [ ] Task 12: Full register → login → dashboard smoke test against the production URLs
 
 ### Checkpoint: Complete

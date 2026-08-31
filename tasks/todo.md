@@ -360,7 +360,7 @@ and the real account setup (Phase 2); budget a fix-up commit or two.
 
 ---
 
-## Task 11: Seed the production admin account
+## Task 11: Seed the production admin account — DONE
 
 **Owner:** user
 
@@ -369,17 +369,20 @@ and the real account setup (Phase 2); budget a fix-up commit or two.
 `apps/api/CLAUDE.md`'s "there is no HTTP path to the `admin` role." Not part of migrations: `db:seed`
 is a separate script from `db:migrate:dist`, which only applies schema, not data.
 
+**Status:** ran locally against production; output logged `INFO: created the admin`. Values never
+shared with the agent — command run directly by the user via the `!` prefix.
+
 **Acceptance criteria:**
 
-- [ ] `DATABASE_URL="<production Neon connection string>" ADMIN_EMAIL="..." ADMIN_PASSWORD="..."
+- [x] `DATABASE_URL="<production Neon connection string>" ADMIN_EMAIL="..." ADMIN_PASSWORD="..."
       pnpm --filter api run db:seed` run once, locally, against production — not as a GitHub
       secret, not in any workflow
-- [ ] The admin account can log in and reach `/admin`
+- [ ] The admin account can log in and reach `/admin` — not yet verified; folded into Task 12
 
 **Verification:**
 
-- [ ] Manual check: log in with the seeded credentials against `https://app.bmcgrath.net`, confirm
-      `/admin` renders
+- [x] Script output confirmed: `[20:12:11.100] INFO: created the admin`
+- [ ] Login/`/admin` check — Task 12
 
 **Dependencies:** Task 10 (schema must exist in production first)
 
