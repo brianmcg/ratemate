@@ -319,13 +319,41 @@ and the real account setup (Phase 2); budget a fix-up commit or two.
 
 ---
 
-## Task 11: Full smoke test against production
+## Task 11: Seed the production admin account
+
+**Owner:** user
+
+**Description:** Run `pnpm run db:seed` once, manually, against production — the one path to the
+`admin` role, deliberately excluded from `deploy.yml` per the spec's "Never" boundary and
+`apps/api/CLAUDE.md`'s "there is no HTTP path to the `admin` role." Not part of migrations: `db:seed`
+is a separate script from `db:migrate:dist`, which only applies schema, not data.
+
+**Acceptance criteria:**
+
+- [ ] `DATABASE_URL="<production Neon connection string>" ADMIN_EMAIL="..." ADMIN_PASSWORD="..."
+      pnpm --filter api run db:seed` run once, locally, against production — not as a GitHub
+      secret, not in any workflow
+- [ ] The admin account can log in and reach `/admin`
+
+**Verification:**
+
+- [ ] Manual check: log in with the seeded credentials against `https://app.bmcgrath.net`, confirm
+      `/admin` renders
+
+**Dependencies:** Task 10 (schema must exist in production first)
+
+**Scope:** XS
+
+---
+
+## Task 12: Full smoke test against production
 
 **Owner:** user (agent can assist via browser automation if asked)
 
 **Description:** Register an account, log in, and reach `/dashboard` against the real deployed
 frontend and API — proves CORS, the subdomain-scoped session cookie, Neon, and Upstash are all
-correctly wired together, not just individually reachable.
+correctly wired together, not just individually reachable. Can double up with Task 11's admin login
+check.
 
 **Acceptance criteria:**
 

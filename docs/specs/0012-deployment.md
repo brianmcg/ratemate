@@ -339,6 +339,10 @@ repo — all eight secrets in the table above live only in GitHub Actions secret
 6. `pnpm run db:migrate:dist` having already run against Neon before the new revision receives
    traffic is verifiable from the deploy workflow's own step ordering (migration step precedes the
    Cloud Run deploy step).
+7. The production `admin` account exists and can log in and reach `/admin` — created by running
+   `pnpm run db:seed` once, manually, against Neon's production `DATABASE_URL`, **after** the first
+   successful deploy has applied migrations. Not automated: `db:seed` is a separate script from
+   `db:migrate:dist` and is deliberately excluded from `deploy.yml`, per the "Never" boundary below.
 
 ## Open questions
 

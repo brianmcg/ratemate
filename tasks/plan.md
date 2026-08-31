@@ -53,7 +53,9 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
 
 - [ ] Task 10: Merge `feat/deployment` to `main`, confirm CI passes and `deploy.yml` fires and
       succeeds
-- [ ] Task 11: Full register → login → dashboard smoke test against the production URLs
+- [ ] Task 11: Seed the production admin account (`pnpm run db:seed`, manual, one-off — not part of
+      migrations or `deploy.yml`; discovered as a missing step when the user asked where it fit)
+- [ ] Task 12: Full register → login → dashboard smoke test against the production URLs
 
 ### Checkpoint: Complete
 
