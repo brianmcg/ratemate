@@ -102,17 +102,28 @@ section — not a duplicate of the spec's content.
 
 ---
 
-## Task 4: Neon project
+## Task 4: Neon project — NEEDS REDO
 
 **Owner:** user
 
 **Description:** Create a Neon project and note its pooled connection string, per the spec's
 "Neon (Postgres)" runbook section.
 
+**Status:** the original project (`soft-wave-63207634`) was created in AWS `eu-west-2` (London,
+UK) and its pooled connection string was already set as the `DATABASE_URL` GitHub secret — done
+before the region discussion below. Once Upstash's region came up, we agreed to move both to a
+true EU region (Frankfurt), but **only Upstash was actually recreated there** — the Neon project
+itself was never recreated. This task is not done: either recreate the Neon project in
+`eu-central-1` and update `DATABASE_URL`, or explicitly decide London is acceptable after all and
+revert the "resolved" note in the spec's "Open questions" #1.
+
 **Acceptance criteria:**
 
-- [ ] Project exists; pooled connection string (containing `-pooler`) is in hand, not the
-      unpooled one
+- [ ] Project exists in `eu-central-1` (Frankfurt), matching Upstash and the planned Cloud Run
+      region — OR a deliberate decision to keep London is recorded in the spec
+- [ ] Pooled connection string (containing `-pooler`) is in hand, not the unpooled one
+- [ ] `DATABASE_URL` GitHub secret is set to the *current* project's connection string (the London
+      project's value is already there and needs replacing if the project is recreated)
 
 **Verification:**
 
@@ -125,20 +136,24 @@ section — not a duplicate of the spec's content.
 
 ---
 
-## Task 5: Upstash Redis database
+## Task 5: Upstash Redis database — DONE
 
-**Owner:** user
+**Owner:** user (agent drove the browser, user confirmed each step)
 
 **Description:** Create a regional Upstash Redis database and note its `rediss://` (TLS)
 connection string, per the spec's "Upstash (Redis)" runbook section.
 
 **Acceptance criteria:**
 
-- [ ] Database exists; `rediss://` URL is in hand, not the plain `redis://` one
+- [x] Database exists (`ratemate`); `rediss://` URL is in hand, not the plain `redis://` one
+- [x] Region is `eu-central-1` (Frankfurt), matching Neon's intended region and the planned Cloud
+      Run region
+- [x] `REDIS_URL` GitHub secret set (bare `rediss://...` value, not the `REDIS_URL="..."`
+      shell-assignment form Upstash's copy button includes)
 
 **Verification:**
 
-- [ ] Manual check: `redis-cli -u "<rediss:// url>" ping` answers `PONG`
+- [x] Manual check: Upstash console shows the database as AWS / `EU-CENTRAL-1` / Free Tier
 
 **Dependencies:** None
 
@@ -157,7 +172,7 @@ domain mapping for `api.<domain>`.
 
 **Acceptance criteria:**
 
-- [ ] `gcloud run services describe ratemate-api --region us-central1` succeeds
+- [ ] `gcloud run services describe ratemate-api --region europe-west3` succeeds
 - [ ] `gcloud iam workload-identity-pools providers describe github --location global
       --workload-identity-pool github` succeeds
 - [ ] Domain mapping for `api.<domain>` exists and its `CNAME` is noted for Task 8

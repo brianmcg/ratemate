@@ -73,7 +73,7 @@ workflow below can deploy anything. Substitute your actual GoDaddy domain for `<
 ### Google Cloud (API compute)
 
 1. Create a GCP project. Enable the Cloud Run, Artifact Registry, and IAM Credentials APIs.
-2. Create an Artifact Registry Docker repository (e.g. `ratemate` in `us-central1` — pick one
+2. Create an Artifact Registry Docker repository (e.g. `ratemate` in `europe-west3` — pick one
    region and use it consistently for the repository and the Cloud Run service).
 3. Create a dedicated deploy service account (e.g. `github-deploy@<project>.iam.gserviceaccount.com`)
    with `roles/run.admin`, `roles/artifactregistry.writer`, and `roles/iam.serviceAccountUser`.
@@ -92,10 +92,10 @@ workflow below can deploy anything. Substitute your actual GoDaddy domain for `<
      --member "principalSet://iam.googleapis.com/projects/<project-number>/locations/global/workloadIdentityPools/github/attribute.repository/<github-org>/ratemate"
    ```
 5. Create the Cloud Run service once by hand (`gcloud run deploy ratemate-api --image <a placeholder
-   image, e.g. gcr.io/cloudrun/hello> --region us-central1 --allow-unauthenticated`) so the deploy
+   image, e.g. gcr.io/cloudrun/hello> --region europe-west3 --allow-unauthenticated`) so the deploy
    workflow has a service to update rather than create on its first automated run.
 6. Reserve `api.<domain>` for it: `gcloud run domain-mappings create --service ratemate-api
-   --domain api.<domain> --region us-central1`, then add the `CNAME` it prints (`ghs.googlehosted.com`)
+   --domain api.<domain> --region europe-west3`, then add the `CNAME` it prints (`ghs.googlehosted.com`)
    at GoDaddy.
 
 ### Cloudflare Pages (frontend)
@@ -237,16 +237,16 @@ jobs:
 
       - name: Build and push image
         run: |
-          gcloud auth configure-docker us-central1-docker.pkg.dev
-          docker build -f apps/api/Dockerfile -t us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }} .
-          docker push us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
+          gcloud auth configure-docker europe-west3-docker.pkg.dev
+          docker build -f apps/api/Dockerfile -t europe-west3-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }} .
+          docker push europe-west3-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
 
       - name: Deploy to Cloud Run
         uses: google-github-actions/deploy-cloudrun@v2
         with:
           service: ratemate-api
-          region: us-central1
-          image: us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
+          region: europe-west3
+          image: europe-west3-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
           env_vars: |
             NODE_ENV=production
             HOST=0.0.0.0
@@ -296,7 +296,7 @@ the same job; use the `head_sha` of the workflow run that triggered deploy, not 
 deploy time (they can differ if another push landed in between).
 
 **Ask first:** moving secrets from GitHub Actions secrets to Google Secret Manager; changing the GCP
-region after the runbook's one-time setup has run against `us-central1` (Cloud Run, Artifact
+region after the runbook's one-time setup has run against `europe-west3` (Cloud Run, Artifact
 Registry, and the domain mapping are all region-pinned together); adding a staging environment;
 enabling `apps/api`'s `DOCS_ENABLED` in production (`.env.example`: off by default in production
 because the OpenAPI document publishes every path, parameter, and error code).
@@ -329,9 +329,14 @@ repo — all seven secrets in the table above live only in GitHub Actions secret
 
 ## Open questions
 
-1. **GCP region** — `us-central1` is used throughout as a reasonable free-tier default. Confirm or
-   pick a different one before running the runbook; it's pinned across Artifact Registry, Cloud Run,
-   and the domain mapping, so changing it later means redoing that setup, not editing one line.
+1. ~~**GCP region**~~ — resolved: `europe-west3` (Frankfurt, Germany), to co-locate with Neon and
+   Upstash, both created in AWS `eu-central-1` (also Frankfurt). London (AWS `eu-west-2`) was
+   considered first, since Neon's project was initially created there, but rejected: the UK isn't EU
+   jurisdiction post-Brexit despite AWS's region code, and since the project was still empty it cost
+   nothing to recreate both in an actual EU region instead. Frankfurt was chosen over Dublin/Ireland
+   (AWS `eu-west-1`) specifically because GCP also has a Frankfurt region — all three services now
+   share one city, not just one legal jurisdiction. Pinned across Artifact Registry, Cloud Run, and
+   the domain mapping; changing it later means redoing that setup, not editing one line.
 2. **Secret Manager vs. GitHub Actions secrets** — this spec defaults to the simpler option (GitHub
    Actions secrets passed as Cloud Run env vars) given the project's current scale and threat model.
    Revisit if the secrets ever need per-environment rotation without a redeploy, or an audit trail

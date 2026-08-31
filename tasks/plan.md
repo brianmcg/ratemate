@@ -31,8 +31,9 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
 
 ### Phase 2: External account setup (Owner: user)
 
-- [ ] Task 4: Neon project
-- [ ] Task 5: Upstash Redis database
+- [ ] Task 4: Neon project — needs redo, see `tasks/todo.md` (created in London, must move to
+      Frankfurt to match Task 5/6)
+- [x] Task 5: Upstash Redis database (Frankfurt, `eu-central-1`)
 - [ ] Task 6: GCP project, Artifact Registry, deploy service account, Workload Identity Federation,
       initial Cloud Run service, domain mapping
 - [ ] Task 7: Cloudflare Pages project, custom domain, `VITE_API_URL` build variable
@@ -68,5 +69,6 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
 
 ## Open questions
 
-Carried over from the spec, unresolved: GCP region confirmation, Secret Manager vs. GitHub Actions
-secrets, actual domain name. See `docs/specs/0012-deployment.md`'s own "Open questions".
+Carried over from the spec, unresolved: Secret Manager vs. GitHub Actions secrets, actual domain
+name. GCP region is now resolved (`europe-west3`, Frankfurt) — see `docs/specs/0012-deployment.md`'s
+own "Open questions" #1 for why. See that section for the rest.
