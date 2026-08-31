@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Navigate } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useAuth } from '@/lib/auth-context';
@@ -111,6 +111,11 @@ function LoginPage() {
               <Translate i18nKey={isSubmitting ? 'login.submitting' : 'login.submit'} />
             </Button>
           </form>
+          <p className="mt-4 text-center text-sm">
+            <Link to="/register" className="underline">
+              <Translate i18nKey="login.createAccountPrompt" />
+            </Link>
+          </p>
         </CardContent>
       </Card>
     </div>

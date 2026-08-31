@@ -3,6 +3,7 @@ import { useAuth } from '@/lib/auth-context';
 import { ProtectedRoute, dashboardPathForRole } from '@/components/ProtectedRoute';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import LoginPage from '@/pages/LoginPage';
+import RegisterPage from '@/pages/RegisterPage';
 import DashboardPage from '@/pages/DashboardPage';
 import AdminPage from '@/pages/AdminPage';
 
@@ -20,6 +21,7 @@ export function AppRoutes() {
     <Routes>
       <Route path="/" element={<RootRedirect />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
       <Route
         path="/dashboard"
         element={
