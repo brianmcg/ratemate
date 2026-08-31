@@ -13,12 +13,35 @@
     "passwordLabel": "Password",
     "submit": "Log in",
     "submitting": "Logging in…",
+    "createAccountPrompt": "Create an account",
     "validation": {
       "emailRequired": "Email is required",
       "passwordRequired": "Password is required"
     },
     "errors": {
       "invalidCredentials": "Invalid email or password.",
+      "tooManyAttempts": "Too many attempts. Try again in a few minutes.",
+      "generic": "Something went wrong. Try again."
+    }
+  },
+  "register": {
+    "title": "Create an account",
+    "nameLabel": "Name",
+    "emailLabel": "Email",
+    "passwordLabel": "Password",
+    "confirmPasswordLabel": "Confirm password",
+    "submit": "Create account",
+    "submitting": "Creating account…",
+    "validation": {
+      "nameRequired": "Name is required",
+      "emailRequired": "Email is required",
+      "passwordTooShort": "Password must be at least 8 characters",
+      "confirmPasswordRequired": "Confirm your password",
+      "passwordsDontMatch": "Passwords don't match"
+    },
+    "errors": {
+      "invalidRequest": "Check the highlighted fields.",
+      "emailTaken": "That email is already registered.",
       "tooManyAttempts": "Too many attempts. Try again in a few minutes.",
       "generic": "Something went wrong. Try again."
     }
