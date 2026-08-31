@@ -30,6 +30,7 @@ export const seedAdmin = async (
 
   await database.insert(users).values({
     email,
+    name: 'Admin',
     passwordHash: await hashPassword(password),
     role: 'admin',
   });
