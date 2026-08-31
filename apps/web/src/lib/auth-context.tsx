@@ -15,6 +15,7 @@ type AuthState =
 
 type AuthContextValue = AuthState & {
   login: (email: string, password: string) => Promise<void>;
+  register: (email: string, name: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
 };
 
@@ -45,6 +46,12 @@ function AuthProvider({ children }: { children: ReactNode }) {
     onSuccess: (loggedIn) => queryClient.setQueryData(sessionKey, loggedIn),
   });
 
+  const registerMutation = useMutation({
+    mutationFn: (payload: { email: string; name: string; password: string }) =>
+      api.post<Session>('/auth/register', payload),
+    onSuccess: (registered) => queryClient.setQueryData(sessionKey, registered),
+  });
+
   const logoutMutation = useMutation({
     mutationFn: (csrfToken: string) => api.post('/auth/logout', undefined, csrfToken),
   });
@@ -57,6 +64,10 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = async (email: string, password: string) => {
     await loginMutation.mutateAsync({ email, password });
+  };
+
+  const register = async (email: string, name: string, password: string) => {
+    await registerMutation.mutateAsync({ email, name, password });
   };
 
   const logout = async () => {
@@ -72,7 +83,9 @@ function AuthProvider({ children }: { children: ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ ...state, login, logout }}>{children}</AuthContext.Provider>
+    <AuthContext.Provider value={{ ...state, login, register, logout }}>
+      {children}
+    </AuthContext.Provider>
   );
 }
 
