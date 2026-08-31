@@ -56,16 +56,16 @@ jobs:
 
       - name: Build and push image
         run: |
-          gcloud auth configure-docker europe-west3-docker.pkg.dev
-          docker build -f apps/api/Dockerfile -t europe-west3-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }} .
-          docker push europe-west3-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
+          gcloud auth configure-docker europe-west1-docker.pkg.dev
+          docker build -f apps/api/Dockerfile -t europe-west1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }} .
+          docker push europe-west1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
 
       - name: Deploy to Cloud Run
         uses: google-github-actions/deploy-cloudrun@v2
         with:
           service: ratemate-api
-          region: europe-west3
-          image: europe-west3-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
+          region: europe-west1
+          image: europe-west1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
           # HOST=0.0.0.0: apps/api's own default (127.0.0.1) never receives
           # traffic on Cloud Run. TRUST_PROXY=true: Cloud Run's own front end
           # is the only path to the container, so trusting it is safe -- see

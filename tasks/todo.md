@@ -46,7 +46,7 @@ section.
       secret
 - [x] `env_vars` passed to `deploy-cloudrun` include `HOST=0.0.0.0` and `TRUST_PROXY=true`, per the
       spec's rationale for both
-- [x] References exactly the seven secrets in the spec's "GitHub repository secrets" table, by the
+- [x] References exactly the eight secrets in the spec's "GitHub repository secrets" table, by the
       same names
 
 **Verification:**
@@ -160,30 +160,44 @@ connection string, per the spec's "Upstash (Redis)" runbook section.
 
 ---
 
-## Task 6: GCP project, Artifact Registry, service account, WIF, Cloud Run service, domain mapping
+## Task 6: GCP project, Artifact Registry, service account, WIF, Cloud Run service, domain mapping — DONE
 
-**Owner:** user
+**Owner:** agent (ran `gcloud` directly once installed and authenticated) + user (console project
+creation, domain verification TXT record, CNAME record — see spec's runbook)
 
 **Description:** Everything under the spec's "Google Cloud (API compute)" runbook section: enable
 APIs, create the Artifact Registry repo, the deploy service account and its IAM bindings, the
 Workload Identity Federation pool/provider, an initial hand-created Cloud Run service, and the
-domain mapping for `api.<domain>`.
+domain mapping for `api.bmcgrath.net`.
+
+**Status:** project `ratemate-507217` created (no organisation). Artifact Registry + Cloud Run
+first attempted in `europe-west3` (Frankfurt, to match Neon/Upstash) but domain mappings aren't
+supported there (`UNIMPLEMENTED`) — recreated both in `europe-west1` (Belgium) instead; see the
+spec's "Open questions" #1. Domain mapping required verifying `bmcgrath.net` in Google Search
+Console first, which is where we discovered its DNS is already on Cloudflare, not GoDaddy — the
+verification `TXT` and the mapping's `CNAME` (`ghs.googlehosted.com`, proxy status "DNS only") are
+both in Cloudflare now. Certificate provisioning was still pending as of this task's completion —
+tracked by a background check, not a blocker for marking this task done.
 
 **Acceptance criteria:**
 
-- [ ] `gcloud run services describe ratemate-api --region europe-west3` succeeds
-- [ ] `gcloud iam workload-identity-pools providers describe github --location global
+- [x] `gcloud run services describe ratemate-api --region europe-west1` succeeds
+- [x] `gcloud iam workload-identity-pools providers describe github --location global
       --workload-identity-pool github` succeeds
-- [ ] Domain mapping for `api.<domain>` exists and its `CNAME` is noted for Task 8
+- [x] Domain mapping for `api.bmcgrath.net` exists; its `CNAME` (`ghs.googlehosted.com`) is added in
+      Cloudflare and confirmed resolving via `dig`
 
 **Verification:**
 
-- [ ] Manual check: each `gcloud describe` command above returns without error
+- [x] Each `gcloud describe`/`create` command above returned success
+- [x] `dig CNAME api.bmcgrath.net +short` → `ghs.googlehosted.com.`
 
 **Dependencies:** None
 
 **Scope:** L (external) — the largest single external task; the spec's runbook gives exact
-commands, but expect this to take the longest of the six.
+commands, but expect this to take the longest of the six. Took longer than estimated: the region
+gap (domain mappings unsupported in `europe-west3`) and the domain-verification detour (which
+surfaced the GoDaddy/Cloudflare DNS split) were both unanticipated.
 
 ---
 
@@ -192,7 +206,7 @@ commands, but expect this to take the longest of the six.
 **Owner:** user
 
 **Description:** Connect the GitHub repo, configure the monorepo build (root directory, build
-command, output directory), set `VITE_API_URL`, and add the `app.<domain>` custom domain — per the
+command, output directory), set `VITE_API_URL`, and add the `app.bmcgrath.net` custom domain — per the
 spec's "Cloudflare Pages (frontend)" runbook section.
 
 **Acceptance criteria:**
@@ -210,20 +224,28 @@ spec's "Cloudflare Pages (frontend)" runbook section.
 
 ---
 
-## Task 8: GoDaddy DNS records
+## Task 8: Cloudflare DNS records — PARTIALLY DONE
 
 **Owner:** user
 
-**Description:** Add the two `CNAME` records (from Tasks 6 and 7) at GoDaddy for `app.<domain>`
-and `api.<domain>`.
+**Description:** Add the two `CNAME` records (from Tasks 6 and 7) in Cloudflare for `app.bmcgrath.net`
+and `api.bmcgrath.net`. Originally written as "GoDaddy DNS records" — corrected once Task 6
+discovered `bmcgrath.net`'s nameservers are delegated to Cloudflare, not GoDaddy; GoDaddy is
+registrar-only.
+
+**Status:** `api.bmcgrath.net`'s `CNAME` (→ `ghs.googlehosted.com`, "DNS only" proxy status) is
+already added, as part of finishing Task 6's domain mapping. `app.bmcgrath.net`'s `CNAME` still
+depends on Task 7 (Cloudflare Pages) existing first, to know its target.
 
 **Acceptance criteria:**
 
-- [ ] `dig app.<domain> CNAME` and `dig api.<domain> CNAME` both resolve to the expected targets
+- [x] `dig api.bmcgrath.net CNAME` resolves to `ghs.googlehosted.com.`
+- [ ] `dig app.bmcgrath.net CNAME` resolves to the Cloudflare Pages target, once Task 7 is done
 
 **Verification:**
 
-- [ ] Manual check: the two `dig` commands above
+- [x] `dig CNAME api.bmcgrath.net +short` confirmed above
+- [ ] Same check for `app.bmcgrath.net` once its record is added
 
 **Dependencies:** Task 6 (api CNAME target), Task 7 (app CNAME target)
 
@@ -231,27 +253,31 @@ and `api.<domain>`.
 
 ---
 
-## Task 9: GitHub repository secrets
+## Task 9: GitHub repository secrets — DONE
 
-**Owner:** user
+**Owner:** user, values sourced with agent help (Neon/Upstash connection strings by the user;
+`GCP_*` identifiers and a generated `COOKIE_SECRET` from the agent)
 
-**Description:** Add all seven secrets from the spec's table (`GCP_WORKLOAD_IDENTITY_PROVIDER`,
+**Description:** Add all eight secrets from the spec's table (`GCP_WORKLOAD_IDENTITY_PROVIDER`,
 `GCP_SERVICE_ACCOUNT`, `GCP_PROJECT_ID`, `DATABASE_URL`, `REDIS_URL`, `COOKIE_SECRET`,
 `CORS_ORIGINS`, `API_PUBLIC_URL`) under the repo's Settings → Secrets and variables → Actions.
 
+**Status:** all eight confirmed added by the user, as **Repository secrets** (correct — `deploy.yml`'s
+`deploy-api` job declares no `environment:`, so it can only read repository-level secrets, not
+environment-scoped ones). `CORS_ORIGINS`/`API_PUBLIC_URL` were set from the known `bmcgrath.net`
+subdomains rather than waiting on Task 7, since the domain naming was already fixed by the spec.
+
 **Acceptance criteria:**
 
-- [ ] All seven secrets listed above exist under Actions secrets
-- [ ] `COOKIE_SECRET` is freshly generated (`openssl rand -base64 32`), not the dev default
+- [x] All eight secrets listed above exist under Actions secrets
+- [x] `COOKIE_SECRET` is freshly generated (`openssl rand -base64 32`), not the dev default
 
 **Verification:**
 
-- [ ] Manual check: GitHub Settings → Secrets and variables → Actions shows all seven names
+- [x] User confirmed all eight added, as repository (not environment) secrets
 
 **Dependencies:** Task 4 (`DATABASE_URL`), Task 5 (`REDIS_URL`), Task 6
-(`GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GCP_PROJECT_ID`), Task 7/8
-(`CORS_ORIGINS`, `API_PUBLIC_URL` — both are the final `https://app.<domain>` /
-`https://api.<domain>` values, only fixed once DNS is live)
+(`GCP_WORKLOAD_IDENTITY_PROVIDER`, `GCP_SERVICE_ACCOUNT`, `GCP_PROJECT_ID`)
 
 **Scope:** XS (external)
 
@@ -278,7 +304,7 @@ successfully.
 
 - [ ] `ci.yml` passes on the merge commit
 - [ ] `deploy.yml` runs and completes with a successful Cloud Run deploy
-- [ ] `https://api.<domain>/health/live` and `.../health/ready` both answer 200, the latter with
+- [ ] `https://api.bmcgrath.net/health/live` and `.../health/ready` both answer 200, the latter with
       `postgres: "up"`, `redis: "up"`
 
 **Verification:**
@@ -303,8 +329,8 @@ correctly wired together, not just individually reachable.
 
 **Acceptance criteria:**
 
-- [ ] Registration succeeds against `https://api.<domain>`
-- [ ] Login succeeds and the session cookie is set (host-only, on `api.<domain>`)
+- [ ] Registration succeeds against `https://api.bmcgrath.net`
+- [ ] Login succeeds and the session cookie is set (host-only, on `api.bmcgrath.net`)
 - [ ] `/dashboard` renders the logged-in user's name in the header
 
 **Verification:**

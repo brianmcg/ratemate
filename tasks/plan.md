@@ -34,11 +34,14 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
 - [x] Task 4: Neon project (Frankfurt, `eu-central-1`, Postgres 18) — old London project still
       exists as an undeleted fallback, non-blocking
 - [x] Task 5: Upstash Redis database (Frankfurt, `eu-central-1`)
-- [ ] Task 6: GCP project, Artifact Registry, deploy service account, Workload Identity Federation,
-      initial Cloud Run service, domain mapping
+- [x] Task 6: GCP project, Artifact Registry, deploy service account, Workload Identity Federation,
+      initial Cloud Run service, domain mapping — moved to `europe-west1` (Belgium) after
+      discovering `europe-west3` doesn't support domain mappings; discovered `bmcgrath.net`'s DNS is
+      on Cloudflare, not GoDaddy, during domain verification
 - [ ] Task 7: Cloudflare Pages project, custom domain, `VITE_API_URL` build variable
-- [ ] Task 8: GoDaddy DNS records (`app.<domain>`, `api.<domain>`)
-- [ ] Task 9: GitHub repository secrets (all seven from the spec's table)
+- [ ] Task 8: Cloudflare DNS records (`app.bmcgrath.net`, `api.bmcgrath.net`) — `api`'s `CNAME`
+      already done as part of Task 6; `app`'s waits on Task 7
+- [x] Task 9: GitHub repository secrets (all eight from the spec's table)
 
 ### Checkpoint: Phase 2
 
@@ -70,5 +73,5 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
 ## Open questions
 
 Carried over from the spec, unresolved: Secret Manager vs. GitHub Actions secrets, actual domain
-name. GCP region is now resolved (`europe-west3`, Frankfurt) — see `docs/specs/0012-deployment.md`'s
+name. GCP region is now resolved (`europe-west1`, Frankfurt) — see `docs/specs/0012-deployment.md`'s
 own "Open questions" #1 for why. See that section for the rest.

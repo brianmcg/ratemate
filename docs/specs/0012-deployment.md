@@ -15,7 +15,7 @@ auto-deploying on every push to `main` that passes CI, and documents the one-tim
 
 **Success looks like:** pushing a commit to `main` that passes CI results in the new API revision
 live on Cloud Run and the new frontend build live on Cloudflare Pages within a few minutes, with no
-manual step. `https://api.<domain>/health/live` and `.../health/ready` answer 200, `https://app.<domain>` loads
+manual step. `https://api.bmcgrath.net/health/live` and `.../health/ready` answer 200, `https://app.bmcgrath.net` loads
 and a full register → login → dashboard flow works against the deployed API, Postgres, and Redis.
 
 ## Architecture decisions
@@ -25,11 +25,12 @@ still adjustable.
 
 | Component      | Provider                    | Why                                                                                                                     |
 | --------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| Frontend static host | Cloudflare Pages       | Free, native GitHub auto-deploy, easy custom domain from a GoDaddy-registered domain via `CNAME` — no code in this repo |
+| Frontend static host | Cloudflare Pages       | Free, native GitHub auto-deploy, easy custom domain — no code in this repo |
 | API compute     | Google Cloud Run             | Free (Always Free monthly quota), fully managed container hosting, no VM to patch, short (~1-2s) cold starts vs. Render's ~30-50s, scales to zero |
 | Postgres        | Neon                          | Serverless, generous free tier, no cold-start problem (request-billed, not a persistent process) |
 | Redis           | Upstash                       | Same shape as Neon — serverless, request-billed, no cold-start problem |
-| DNS             | GoDaddy (existing registrar) | Stays purely as DNS/registrar; `CNAME`s point at Cloudflare Pages and Cloud Run's domain mapping |
+| Domain registrar | GoDaddy                      | The domain (`bmcgrath.net`) is registered here; nothing else about the deployment touches GoDaddy |
+| DNS host        | Cloudflare                    | The domain's nameservers were already delegated to Cloudflare (discovered via `dig NS bmcgrath.net`, not a setup step this spec added) — every actual DNS record (`CNAME`s, the verification `TXT`) is added in Cloudflare's dashboard, not GoDaddy's |
 | Container registry | Google Artifact Registry  | Same GCP project as Cloud Run, effectively free at this image size |
 
 Rejected: Render (free-tier cold starts and a shared 750hr/month pool, or a keep-alive ping that
@@ -41,7 +42,7 @@ for a benefit — avoiding cold starts — Cloud Run already gets close to for f
 
 **In:** `apps/api/Dockerfile` and the root `.dockerignore`; `.github/workflows/deploy.yml`; the external
 one-time setup runbook below (GCP project, Artifact Registry, Cloud Run service, Workload Identity
-Federation, Neon project, Upstash database, Cloudflare Pages project, GoDaddy DNS records); a short
+Federation, Neon project, Upstash database, Cloudflare Pages project, Cloudflare DNS records); a short
 "Deployment" pointer in the root `README.md`.
 
 **Out:** any change to `apps/api`'s or `apps/web`'s application code — the existing `HOST`/`PORT`/
@@ -55,7 +56,9 @@ the one HTTP-unreachable path to the `admin` role and MUST stay a deliberate act
 ## External setup runbook (one-time, manual)
 
 None of this is committed to the repo — it's the account/DNS setup that has to exist before the
-workflow below can deploy anything. Substitute your actual GoDaddy domain for `<domain>` throughout.
+workflow below can deploy anything. The domain is `bmcgrath.net`, registered at GoDaddy but with its
+DNS already delegated to Cloudflare (confirmed via `dig NS bmcgrath.net`) — every DNS record below
+is added in Cloudflare's dashboard, not GoDaddy's.
 
 ### Neon (Postgres)
 
@@ -73,9 +76,9 @@ workflow below can deploy anything. Substitute your actual GoDaddy domain for `<
 ### Google Cloud (API compute)
 
 1. Create a GCP project. Enable the Cloud Run, Artifact Registry, and IAM Credentials APIs.
-2. Create an Artifact Registry Docker repository (e.g. `ratemate` in `europe-west3` — pick one
+2. Create an Artifact Registry Docker repository (e.g. `ratemate` in `europe-west1` — pick one
    region and use it consistently for the repository and the Cloud Run service).
-3. Create a dedicated deploy service account (e.g. `github-deploy@<project>.iam.gserviceaccount.com`)
+3. Create a dedicated deploy service account (e.g. `github-deploy@ratemate-507217.iam.gserviceaccount.com`)
    with `roles/run.admin`, `roles/artifactregistry.writer`, and `roles/iam.serviceAccountUser`.
 4. Set up **Workload Identity Federation** for GitHub Actions rather than a long-lived JSON key —
    `google-github-actions/auth` supports this directly, and it means no GCP credential is ever
@@ -86,29 +89,39 @@ workflow below can deploy anything. Substitute your actual GoDaddy domain for `<
      --location global --workload-identity-pool github \
      --issuer-uri https://token.actions.githubusercontent.com \
      --attribute-mapping "google.subject=assertion.sub,attribute.repository=assertion.repository" \
-     --attribute-condition "assertion.repository=='<github-org>/ratemate'"
-   gcloud iam service-accounts add-iam-policy-binding github-deploy@<project>.iam.gserviceaccount.com \
+     --attribute-condition "assertion.repository=='brianmcg/ratemate'"
+   gcloud iam service-accounts add-iam-policy-binding github-deploy@ratemate-507217.iam.gserviceaccount.com \
      --role roles/iam.workloadIdentityUser \
-     --member "principalSet://iam.googleapis.com/projects/<project-number>/locations/global/workloadIdentityPools/github/attribute.repository/<github-org>/ratemate"
+     --member "principalSet://iam.googleapis.com/projects/889540469186/locations/global/workloadIdentityPools/github/attribute.repository/brianmcg/ratemate"
    ```
 5. Create the Cloud Run service once by hand (`gcloud run deploy ratemate-api --image <a placeholder
-   image, e.g. gcr.io/cloudrun/hello> --region europe-west3 --allow-unauthenticated`) so the deploy
+   image, e.g. gcr.io/cloudrun/hello> --region europe-west1 --allow-unauthenticated`) so the deploy
    workflow has a service to update rather than create on its first automated run.
-6. Reserve `api.<domain>` for it: `gcloud run domain-mappings create --service ratemate-api
-   --domain api.<domain> --region europe-west3`, then add the `CNAME` it prints (`ghs.googlehosted.com`)
-   at GoDaddy.
+6. Reserve `api.bmcgrath.net` for it. This first requires verifying domain ownership in
+   [Google Search Console](https://search.google.com/search-console) (Add a website → Domain
+   property → `bmcgrath.net` → "Any DNS provider" → add the given `TXT` record in Cloudflare → click
+   Verify) — `gcloud beta run domain-mappings create` refuses to create a mapping for an unverified
+   domain. Domain mappings are **not supported in every region**: `europe-west3` (the actual
+   Frankfurt region) answers `UNIMPLEMENTED`, which is why this runbook uses `europe-west1`
+   (Belgium) instead — see "Open questions" #1. Once verified:
+   `gcloud beta run domain-mappings create --service ratemate-api --domain api.bmcgrath.net --region
+   europe-west1`, then add the `CNAME` it prints (`ghs.googlehosted.com`) in Cloudflare, **with the
+   proxy status set to "DNS only" (grey cloud), not proxied** — Google cannot issue the mapping's TLS
+   certificate through Cloudflare's proxy.
 
 ### Cloudflare Pages (frontend)
 
-1. Create a Cloudflare account (no need to move the domain's nameservers to Cloudflare — Pages
-   custom domains work over a plain `CNAME` from a domain hosted elsewhere).
+1. `bmcgrath.net`'s nameservers are already on Cloudflare (pre-existing, unrelated to this project),
+   which makes this simpler than the general case: no need to add the domain to Cloudflare or touch
+   nameservers — it's already there.
 2. Connect the GitHub repo. Framework preset: none/custom. Root directory: `apps/web`. Build
    command: `cd ../.. && pnpm install --frozen-lockfile && pnpm --filter schemas run build &&
    pnpm --filter web run build` (schemas MUST build first — same rule as local dev, see root
    `CLAUDE.md`'s `packages/schemas` note). Output directory: `apps/web/dist`.
-3. Set the build environment variable `VITE_API_URL=https://api.<domain>` in the Pages project
+3. Set the build environment variable `VITE_API_URL=https://api.bmcgrath.net` in the Pages project
    settings (baked in at build time — `apps/web/src/lib/api.ts` reads `import.meta.env.VITE_API_URL`).
-4. Add the custom domain `app.<domain>` in the Pages project; add the `CNAME` it gives you at GoDaddy.
+4. Add the custom domain `app.bmcgrath.net` in the Pages project; add the `CNAME` it gives you in
+   Cloudflare's DNS records for `bmcgrath.net`.
 5. This is Cloudflare's own native Git integration, not a step in this repo's GitHub Actions — it
    deploys on every push to `main` independently of `.github/workflows/ci.yml`'s conclusion. Its own
    build command (`tsc -b && vite build`) is a real gate against shipping broken frontend code; a CI
@@ -123,13 +136,13 @@ Set under the repo's Settings → Secrets and variables → Actions, consumed on
 | Secret                      | Value                                                              |
 | ---------------------------- | -------------------------------------------------------------------- |
 | `GCP_WORKLOAD_IDENTITY_PROVIDER` | Full resource name from the `gcloud iam ... providers create-oidc` step |
-| `GCP_SERVICE_ACCOUNT`       | `github-deploy@<project>.iam.gserviceaccount.com`                  |
+| `GCP_SERVICE_ACCOUNT`       | `github-deploy@ratemate-507217.iam.gserviceaccount.com`                  |
 | `GCP_PROJECT_ID`            | The GCP project id                                                  |
 | `DATABASE_URL`              | Neon's pooled connection string                                     |
 | `REDIS_URL`                 | Upstash's `rediss://` connection string                             |
 | `COOKIE_SECRET`             | A generated 32+ char random string (`openssl rand -base64 32`), distinct from the dev default |
-| `CORS_ORIGINS`              | `https://app.<domain>`                                              |
-| `API_PUBLIC_URL`            | `https://api.<domain>`                                              |
+| `CORS_ORIGINS`              | `https://app.bmcgrath.net`                                              |
+| `API_PUBLIC_URL`            | `https://api.bmcgrath.net`                                              |
 
 ## Repo changes
 
@@ -237,16 +250,16 @@ jobs:
 
       - name: Build and push image
         run: |
-          gcloud auth configure-docker europe-west3-docker.pkg.dev
-          docker build -f apps/api/Dockerfile -t europe-west3-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }} .
-          docker push europe-west3-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
+          gcloud auth configure-docker europe-west1-docker.pkg.dev
+          docker build -f apps/api/Dockerfile -t europe-west1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }} .
+          docker push europe-west1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
 
       - name: Deploy to Cloud Run
         uses: google-github-actions/deploy-cloudrun@v2
         with:
           service: ratemate-api
-          region: europe-west3
-          image: europe-west3-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
+          region: europe-west1
+          image: europe-west1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
           env_vars: |
             NODE_ENV=production
             HOST=0.0.0.0
@@ -296,13 +309,13 @@ the same job; use the `head_sha` of the workflow run that triggered deploy, not 
 deploy time (they can differ if another push landed in between).
 
 **Ask first:** moving secrets from GitHub Actions secrets to Google Secret Manager; changing the GCP
-region after the runbook's one-time setup has run against `europe-west3` (Cloud Run, Artifact
+region after the runbook's one-time setup has run against `europe-west1` (Cloud Run, Artifact
 Registry, and the domain mapping are all region-pinned together); adding a staging environment;
 enabling `apps/api`'s `DOCS_ENABLED` in production (`.env.example`: off by default in production
 because the OpenAPI document publishes every path, parameter, and error code).
 
 **Never:** commit a real `DATABASE_URL`, `REDIS_URL`, `COOKIE_SECRET`, or GCP credential to the
-repo — all seven secrets in the table above live only in GitHub Actions secrets; run
+repo — all eight secrets in the table above live only in GitHub Actions secrets; run
 `pnpm run db:seed` from CI/CD — it stays a manual, deliberate action, per `apps/api/CLAUDE.md`'s
 "there is no HTTP path to the `admin` role."
 
@@ -314,9 +327,9 @@ repo — all seven secrets in the table above live only in GitHub Actions secret
    built and ran locally against `docker-compose.yml`'s Postgres/Redis with `HOST=0.0.0.0` — both
    `/health/live` and `/health/ready` answered 200, the latter with `postgres: "up"`, `redis: "up"`.
 2. A push to `main` that passes CI results, within a few minutes and with no manual step, in: a new
-   Cloud Run revision serving `https://api.<domain>`, and a new Cloudflare Pages deploy serving
-   `https://app.<domain>`.
-3. `https://api.<domain>/health/live` and `https://api.<domain>/health/ready` both answer 200 (the
+   Cloud Run revision serving `https://api.bmcgrath.net`, and a new Cloudflare Pages deploy serving
+   `https://app.bmcgrath.net`.
+3. `https://api.bmcgrath.net/health/live` and `https://api.bmcgrath.net/health/ready` both answer 200 (the
    latter shows `postgres: "up"` and `redis: "up"`).
 4. A push to `main` that fails CI does not trigger `deploy.yml` at all (`workflow_run`'s
    `conclusion` is not `success`).
@@ -329,17 +342,26 @@ repo — all seven secrets in the table above live only in GitHub Actions secret
 
 ## Open questions
 
-1. ~~**GCP region**~~ — resolved: `europe-west3` (Frankfurt, Germany), to co-locate with Neon and
-   Upstash, both created in AWS `eu-central-1` (also Frankfurt). London (AWS `eu-west-2`) was
-   considered first, since Neon's project was initially created there, but rejected: the UK isn't EU
-   jurisdiction post-Brexit despite AWS's region code, and since the project was still empty it cost
-   nothing to recreate both in an actual EU region instead. Frankfurt was chosen over Dublin/Ireland
-   (AWS `eu-west-1`) specifically because GCP also has a Frankfurt region — all three services now
-   share one city, not just one legal jurisdiction. Pinned across Artifact Registry, Cloud Run, and
-   the domain mapping; changing it later means redoing that setup, not editing one line.
+1. ~~**GCP region**~~ — resolved: `europe-west1` (Belgium/St. Ghislain) for Cloud Run and Artifact
+   Registry; Neon and Upstash are AWS `eu-central-1` (Frankfurt). Not the same city — the original
+   plan was `europe-west3` (GCP's actual Frankfurt region) for exact tri-service colocation, but
+   Cloud Run domain mappings are not supported there (`gcloud beta run domain-mappings create`
+   fails with `Creating domain mappings is not allowed in europe-west3`, `UNIMPLEMENTED`). Domain
+   mappings are supported in `asia-east1`, `asia-northeast1`, `asia-southeast1`, `europe-north1`,
+   `europe-west1`, `europe-west4`, `us-central1`, `us-east1`, `us-east4`, `us-west1` — `europe-west1`
+   is the closest of those to Frankfurt. The alternative (a Global External Application Load
+   Balancer, which does work in `europe-west3`) was rejected as unnecessary complexity and likely
+   cost for a hobby project, given `europe-west1` still keeps Cloud Run in the EU with a few
+   milliseconds' extra latency to Neon/Upstash rather than a cross-continent hop. London (AWS
+   `eu-west-2`) was considered even earlier, since Neon's project was initially created there, but
+   rejected outright: the UK isn't EU jurisdiction post-Brexit despite AWS's region code. Pinned
+   across Artifact Registry, Cloud Run, and the domain mapping; changing it later means redoing
+   that setup, not editing one line.
 2. **Secret Manager vs. GitHub Actions secrets** — this spec defaults to the simpler option (GitHub
    Actions secrets passed as Cloud Run env vars) given the project's current scale and threat model.
    Revisit if the secrets ever need per-environment rotation without a redeploy, or an audit trail
    independent of GitHub's own secret access logs.
-3. **Actual domain name** — not needed to write this spec; substitute the real GoDaddy domain
-   throughout the runbook when it's executed.
+3. ~~**Actual domain name**~~ — resolved: `bmcgrath.net`. Its nameservers turned out to already be
+   delegated to Cloudflare (see "Architecture decisions"), discovered only once Google Search
+   Console auto-detected it during domain verification — not something either the spec or the
+   runbook anticipated.
