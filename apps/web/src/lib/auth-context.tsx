@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { api, type Session } from '@/lib/api';
+import type { Session } from 'schemas';
+import { api } from '@/lib/api';
 
 export type { Session };
 export type Role = Session['role'];

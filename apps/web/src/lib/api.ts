@@ -1,7 +1,3 @@
-import type { Session } from 'schemas';
-
-export type { Session };
-
 // Defaults to apps/api's own default PORT, so this runs with no .env at all —
 // matching apps/api's own "everything has a development default" convention.
 const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080';
@@ -58,11 +54,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   return data as T;
 }
 
-// Response/request shapes come from apps/api's own schemas (packages/schemas),
-// not a hand-declared or generated duplicate — see Session above. The path
-// string itself is not checked against apps/api's routes: unlike the shape,
-// nothing shares that, so a typo'd or removed path 404s at call time rather
-// than failing to compile.
+// Callers pass the response shape as T, taken from packages/schemas rather than
+// hand-declared. The path string is not checked against apps/api's routes:
+// unlike the shape, nothing shares that, so a typo'd or removed path 404s at
+// call time rather than failing to compile.
 export const api = {
   get: <T>(path: string): Promise<T> => request<T>(path),
   post: <T>(path: string, body?: unknown, csrfToken?: string): Promise<T> =>
