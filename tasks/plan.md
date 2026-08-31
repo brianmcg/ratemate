@@ -54,8 +54,12 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
 
 ### Phase 3: End-to-end verification (Owner: agent + user)
 
-- [ ] Task 10: Merge `feat/deployment` to `main`, confirm CI passes and `deploy.yml` fires and
-      succeeds
+- [x] Task 10: Merge `feat/deployment` to `main`, confirm CI passes and `deploy.yml` fires and
+      succeeds — two real problems hit and fixed along the way: a pre-existing `main` CI bug
+      (missing `oxlint-tsgolint` in `packages/schemas`) and a malformed `REDIS_URL` secret
+      (Upstash's copy button includes a `REDIS_URL="..."` wrapper, and `rediss://` vs `redis://`
+      matters — TLS required). Live: `https://api.bmcgrath.net/health/ready` → `postgres: "up"`,
+      `redis: "up"`
 - [ ] Task 11: Seed the production admin account (`pnpm run db:seed`, manual, one-off — not part of
       migrations or `deploy.yml`; discovered as a missing step when the user asked where it fit)
 - [ ] Task 12: Full register → login → dashboard smoke test against the production URLs
@@ -71,9 +75,10 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| `deploy.yml` written against a secrets table that doesn't match what Phase 2 actually produces (e.g. a renamed GCP resource) | Medium — deploy fails on first real run | Task 10 is the first real test; expect at least one fix-up commit adjusting `deploy.yml` to match the real account setup |
+| `deploy.yml` written against a secrets table that doesn't match what Phase 2 actually produces (e.g. a renamed GCP resource) | Medium — deploy fails on first real run | **Materialized in Task 10**, but not for a renamed resource — a malformed `REDIS_URL` secret value. Fixed by correcting the secret and re-running the failed workflow (`gh run rerun --failed`), no new commit needed |
 | Phase 2 (external setup) has no automated verification an agent can run | Low | Each Phase 2 task's acceptance criteria names a concrete command/URL the user can check by hand |
-| Cold-start or CORS misconfiguration only surfaces under real cross-origin traffic, not local testing | Medium | Task 11 is a real browser smoke test against the deployed subdomains, not a curl check |
+| Cold-start or CORS misconfiguration only surfaces under real cross-origin traffic, not local testing | Medium | Task 12 is a real browser smoke test against the deployed subdomains, not a curl check |
+| A pre-existing, unrelated bug on `main` blocks CI entirely, which blocks `deploy.yml` from ever running | Not anticipated | **Materialized in Task 10**: `packages/schemas` was missing the `oxlint-tsgolint` devDependency its own lint config requires. Fixed directly on `main`, verified all of `pnpm run {typecheck,lint,format:check,test,build}` locally before pushing |
 
 ## Open questions
 

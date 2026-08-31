@@ -310,7 +310,7 @@ subdomains rather than waiting on Task 7, since the domain naming was already fi
 
 ---
 
-## Task 10: Merge to `main` and confirm the deploy fires
+## Task 10: Merge to `main` and confirm the deploy fires — DONE
 
 **Owner:** agent + user
 
@@ -318,17 +318,40 @@ subdomains rather than waiting on Task 7, since the domain naming was already fi
 push, and confirm `ci.yml` passes, `deploy.yml` triggers via `workflow_run`, and it completes
 successfully.
 
+**Status:** hit two real, unanticipated problems, both fixed:
+
+1. The first merge's CI run failed on `packages/schemas`'s lint step — a **pre-existing bug on
+   `main`, unrelated to `feat/deployment`**, confirmed present in CI runs from hours before this
+   branch existed. `packages/schemas/.oxlintrc.json` sets `typeAware: true` like `apps/api` and
+   `apps/web`, but unlike those two never declared `oxlint-tsgolint` as a devDependency. Fixed
+   directly on `main` (commit `d1f6bfa`) since it blocked the deploy pipeline entirely regardless
+   of this spec's scope. Verified `pnpm run {typecheck,lint,format:check,test,build}` all pass
+   locally before pushing.
+2. Once CI passed and `deploy.yml` ran for real, the "Deploy to Cloud Run" step failed: the
+   container crashed on boot with `Error: invalid configuration: /REDIS_URL must match format
+   "uri"`. Root cause: the `REDIS_URL` GitHub secret held the whole
+   `REDIS_URL="rediss://...@...:6379"` line copied from Upstash's TCP tab (including the
+   `REDIS_URL="`/quote wrapper), not just the bare URL — then a second attempt used `redis://`
+   instead of `rediss://` (TLS required). Migrations had already run successfully against
+   production before this step failed each time — no data-loss risk, just the old placeholder
+   image kept serving traffic until the secret was corrected. Fixed by re-copying the secret from
+   Upstash's TCP tab correctly; the workflow was then re-run (`gh run rerun --failed`) with no new
+   commit needed, and succeeded.
+
 **Acceptance criteria:**
 
-- [ ] `ci.yml` passes on the merge commit
-- [ ] `deploy.yml` runs and completes with a successful Cloud Run deploy
-- [ ] `https://api.bmcgrath.net/health/live` and `.../health/ready` both answer 200, the latter with
+- [x] `ci.yml` passes on the merge commit (after the `oxlint-tsgolint` fix)
+- [x] `deploy.yml` runs and completes with a successful Cloud Run deploy (after the `REDIS_URL`
+      secret fix and a re-run)
+- [x] `https://api.bmcgrath.net/health/live` and `.../health/ready` both answer 200, the latter with
       `postgres: "up"`, `redis: "up"`
 
 **Verification:**
 
-- [ ] `curl` both health endpoints and confirm the responses above
-- [ ] Check the Actions tab for `deploy.yml`'s conclusion
+- [x] `curl https://api.bmcgrath.net/health/live` → `{"status":"ok"}`
+- [x] `curl https://api.bmcgrath.net/health/ready` → `{"status":"ok","postgres":"up","redis":"up"}`
+- [x] Confirmed via `gh run view`/`gh run watch` that both the CI run and the deploy run concluded
+      `success`
 
 **Dependencies:** Checkpoint: Phase 2 complete
 
