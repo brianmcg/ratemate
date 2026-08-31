@@ -8,6 +8,7 @@ import type { TFunction } from 'i18next';
 import { useAuth } from '@/lib/auth-context';
 import { dashboardPathForRole } from '@/components/ProtectedRoute';
 import { LoadingScreen } from '@/components/LoadingScreen';
+import { Translate } from '@/i18n/Translate';
 import { ApiError } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -63,7 +64,9 @@ function LoginPage() {
     <div className="flex min-h-screen flex-col items-center justify-center">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>{t('login.title')}</CardTitle>
+          <CardTitle>
+            <Translate i18nKey="login.title" />
+          </CardTitle>
         </CardHeader>
         <CardContent>
           <form
@@ -77,7 +80,9 @@ function LoginPage() {
               </Alert>
             )}
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">{t('login.emailLabel')}</Label>
+              <Label htmlFor="email">
+                <Translate i18nKey="login.emailLabel" />
+              </Label>
               <Input
                 id="email"
                 type="email"
@@ -88,7 +93,9 @@ function LoginPage() {
               {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="password">{t('login.passwordLabel')}</Label>
+              <Label htmlFor="password">
+                <Translate i18nKey="login.passwordLabel" />
+              </Label>
               <Input
                 id="password"
                 type="password"
@@ -101,7 +108,7 @@ function LoginPage() {
               )}
             </div>
             <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? t('login.submitting') : t('login.submit')}
+              <Translate i18nKey={isSubmitting ? 'login.submitting' : 'login.submit'} />
             </Button>
           </form>
         </CardContent>
