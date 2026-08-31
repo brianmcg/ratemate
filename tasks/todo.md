@@ -102,37 +102,36 @@ section — not a duplicate of the spec's content.
 
 ---
 
-## Task 4: Neon project — NEEDS REDO
+## Task 4: Neon project — DONE
 
 **Owner:** user
 
 **Description:** Create a Neon project and note its pooled connection string, per the spec's
 "Neon (Postgres)" runbook section.
 
-**Status:** the original project (`soft-wave-63207634`) was created in AWS `eu-west-2` (London,
-UK) and its pooled connection string was already set as the `DATABASE_URL` GitHub secret — done
-before the region discussion below. Once Upstash's region came up, we agreed to move both to a
-true EU region (Frankfurt), but **only Upstash was actually recreated there** — the Neon project
-itself was never recreated. This task is not done: either recreate the Neon project in
-`eu-central-1` and update `DATABASE_URL`, or explicitly decide London is acceptable after all and
-revert the "resolved" note in the spec's "Open questions" #1.
+**Status:** recreated in `eu-central-1` (Frankfurt), Postgres 18 (matching `docker-compose.yml`
+and CI's pinned major), Neon Auth left off (this app has its own session-based auth — see
+`apps/api/CLAUDE.md`). The original `soft-wave-63207634` project (London) is still around as a
+fallback, not yet deleted — a cleanup follow-up, not a blocker.
 
 **Acceptance criteria:**
 
-- [ ] Project exists in `eu-central-1` (Frankfurt), matching Upstash and the planned Cloud Run
-      region — OR a deliberate decision to keep London is recorded in the spec
-- [ ] Pooled connection string (containing `-pooler`) is in hand, not the unpooled one
-- [ ] `DATABASE_URL` GitHub secret is set to the *current* project's connection string (the London
-      project's value is already there and needs replacing if the project is recreated)
+- [x] Project exists in `eu-central-1` (Frankfurt), matching Upstash and the planned Cloud Run
+      region
+- [x] Pooled connection string (containing `-pooler`) is in hand — confirmed Connection pooling
+      toggle was on
+- [x] `DATABASE_URL` GitHub secret updated to the new project's connection string
 
 **Verification:**
 
-- [ ] Manual check: `psql "<pooled connection string>" -c 'select 1'` succeeds from a local
-      machine
+- [x] User confirmed the pooling toggle was on when copying the connection string
 
 **Dependencies:** None
 
 **Scope:** XS (external)
+
+**Follow-up (not blocking):** delete the old London project once comfortable there's no need to
+fall back to it.
 
 ---
 

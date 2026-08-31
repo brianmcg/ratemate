@@ -31,8 +31,8 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
 
 ### Phase 2: External account setup (Owner: user)
 
-- [ ] Task 4: Neon project — needs redo, see `tasks/todo.md` (created in London, must move to
-      Frankfurt to match Task 5/6)
+- [x] Task 4: Neon project (Frankfurt, `eu-central-1`, Postgres 18) — old London project still
+      exists as an undeleted fallback, non-blocking
 - [x] Task 5: Upstash Redis database (Frankfurt, `eu-central-1`)
 - [ ] Task 6: GCP project, Artifact Registry, deploy service account, Workload Identity Federation,
       initial Cloud Run service, domain mapping
