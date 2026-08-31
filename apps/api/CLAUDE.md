@@ -21,7 +21,8 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 - `scripts/export-openapi.ts` — `pnpm run openapi:export`, writes the same document `docsPlugin` serves to `openapi.json` (gitignored) with no port bound. `apps/web`'s `gen:api-types` reads it to generate request/response types, so this MUST run first whenever a route's schema changes.
 - `src/routes/scope.ts` — resolves and authorizes which hotel a request operates on. One file, one decision.
 - `src/routes/auth/`, `routes/users/` — not hotel-scoped: sessions, and the operator's account listing.
-- `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`, `auth`, `session`, `password`, `pagination`, `keyset`; barrelled at `@api/utils`.
+- `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`, `auth`, `session`, `password`, `pagination`, `keyset`, `roles`; barrelled at `@api/utils`.
+- `src/utils/roles.ts` — `ROLES`, `Role` and `roleSchema`, the one place `'admin' | 'user'` is declared. Every schema field and TypeScript type for a user's role MUST come from here, not restate the two values.
 - `tests/` — every test, mirroring `src/`. `helpers.ts` (`startTestApp`, `resetState`, `registerUser`, `loginAs`, `loginAsAdmin`) and `types.ts` (response shapes) sit at its root, aliased to `@tests/*`.
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db`, `redis`, `user` and `hotelId`.
 - Specs and plans for this package live in the root `docs/` — see the root `CLAUDE.md` for that workflow. They moved out of this package because a spec or plan MAY now span both `apps/api` and `apps/web`.

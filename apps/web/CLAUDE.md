@@ -43,7 +43,7 @@ This package is `apps/web` in the pnpm/turbo workspace rooted two levels up — 
 - Regenerating is two steps, in order: `pnpm --filter api run openapi:export` (writes `apps/api/openapi.json`; needs Postgres and Redis reachable), then `pnpm run gen:api-types` here. Do this whenever a route's schema changes in `apps/api`, not just when adding a new call site — a changed response shape otherwise goes unnoticed until it breaks at runtime.
 - `apiClient.GET`/`.POST` (from `src/lib/api.ts`) are typed by path string against `paths` from `api-types.gen.ts` — an unknown path or a body that doesn't match the route's schema is a compile error, not a runtime one.
 - A failed request resolves as `{ error }` rather than rejecting; call `raise(response.status, error)` to turn that into a thrown `ApiError`, matching what the rest of the app expects to catch.
-- `apps/api` types `role` as `string` in its session schema (`auth.schema.ts`, `users.schema.ts`), not as an enum, even though only `'admin'` and `'user'` are ever written (`users.ts`'s CHECK constraint). `auth-context.tsx`'s `Session` type narrows it back to `Role` at the boundary — this is a deliberate, documented cast, not an oversight, and the two `no-unsafe-type-assertion` lint warnings it produces are expected. Widening `apps/api`'s schema to `Type.Enum(['admin', 'user'])` would remove the need for this, matching that codebase's own stated convention for a closed set of strings, but is out of scope for this app to decide unilaterally.
+- `Role` (`auth-context.tsx`) is `Session['role']`, not hand-declared — `apps/api`'s session schema types it with `Type.Enum(['admin', 'user'])` (`src/utils/roles.ts`), so the generated type is already the narrow union with no cast needed on this side.
 
 ## When linting
 

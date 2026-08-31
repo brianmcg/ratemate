@@ -139,7 +139,8 @@ export interface paths {
               /** Format: uuid */
               id: string;
               email: string;
-              role: string;
+              /** @enum {unknown} */
+              role: 'admin' | 'user';
               hotelId: string | null;
               csrfToken: string;
             };
@@ -225,7 +226,8 @@ export interface paths {
               /** Format: uuid */
               id: string;
               email: string;
-              role: string;
+              /** @enum {unknown} */
+              role: 'admin' | 'user';
               hotelId: string | null;
               csrfToken: string;
             };
@@ -302,7 +304,8 @@ export interface paths {
               /** Format: uuid */
               id: string;
               email: string;
-              role: string;
+              /** @enum {unknown} */
+              role: 'admin' | 'user';
               hotelId: string | null;
               csrfToken: string;
             };
@@ -1406,7 +1409,8 @@ export interface paths {
                 /** Format: uuid */
                 id: string;
                 email: string;
-                role: string;
+                /** @enum {unknown} */
+                role: 'admin' | 'user';
                 hotelId: string | null;
                 /** Format: date-time */
                 createdAt: string;

@@ -1,12 +1,12 @@
 import { type Static, Type } from 'typebox';
-import { pageResponseSchema } from '@api/utils/index.js';
+import { pageResponseSchema, type Role, roleSchema } from '@api/utils/index.js';
 
 // Never the password hash.
 export const accountSchema = Type.Object(
   {
     id: Type.String({ format: 'uuid' }),
     email: Type.String(),
-    role: Type.String(),
+    role: roleSchema,
     hotelId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
     createdAt: Type.String({ format: 'date-time' }),
     updatedAt: Type.String({ format: 'date-time' }),
@@ -30,6 +30,9 @@ export type AccountSummary = {
 // checks, so a null would be written as 0 or "" instead of failing.
 export const toAccountResponse = (account: AccountSummary): Static<typeof accountSchema> => ({
   ...account,
+  // AccountSummary.role mirrors Drizzle's plain-string column; users.ts's
+  // CHECK constraint is what actually guarantees these two values.
+  role: account.role as Role,
   createdAt: account.createdAt.toISOString(),
   updatedAt: account.updatedAt.toISOString(),
 });

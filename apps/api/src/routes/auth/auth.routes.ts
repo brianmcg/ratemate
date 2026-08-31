@@ -12,6 +12,7 @@ import {
   env,
   errorResponse,
   requireCsrf,
+  type Role,
   setSessionCookie,
 } from '@api/utils/index.js';
 
@@ -23,7 +24,9 @@ const toSessionResponse = (
 ): Static<typeof sessionResponseSchema> => ({
   id: user.id,
   email: user.email,
-  role: user.role,
+  // AuthenticatedUser.role mirrors Drizzle's plain-string column; users.ts's
+  // CHECK constraint is what actually guarantees these two values.
+  role: user.role as Role,
   hotelId: user.hotelId,
   csrfToken,
 });

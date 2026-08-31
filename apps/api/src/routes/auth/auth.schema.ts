@@ -1,4 +1,5 @@
 import { type Static, Type } from 'typebox';
+import { roleSchema } from '@api/utils/index.js';
 
 // Strict, so a caller cannot smuggle a role or a hotel into a new account.
 export const registerBodySchema = Type.Object(
@@ -27,7 +28,7 @@ export const sessionResponseSchema = Type.Object(
   {
     id: Type.String({ format: 'uuid' }),
     email: Type.String(),
-    role: Type.String(),
+    role: roleSchema,
     hotelId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
     csrfToken: Type.String(),
   },

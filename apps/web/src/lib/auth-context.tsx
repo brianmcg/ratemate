@@ -1,12 +1,9 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { apiClient, raise, type Session as RawSession } from '@/lib/api';
+import { apiClient, raise, type Session } from '@/lib/api';
 
-export type Role = 'admin' | 'user';
+export type Role = Session['role'];
 
-// apps/api types `role` as `string`, not an enum — its schema doesn't declare
-// one yet (auth.schema.ts, users.schema.ts). Narrowed here since the only
-// writer, users.ts's CHECK constraint, permits exactly these two values.
-export type Session = Omit<RawSession, 'role'> & { role: Role };
+export type { Session };
 
 type AuthState =
   | { status: 'loading' }
@@ -36,7 +33,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
 
-        setState({ status: 'authenticated', session: data as Session });
+        setState({ status: 'authenticated', session: data });
       })
       .catch(() => {
         // No session to restore. Not an error the user needs to see.
@@ -55,7 +52,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
 
     if (error) raise(response.status, error);
 
-    setState({ status: 'authenticated', session: data as Session });
+    setState({ status: 'authenticated', session: data });
   };
 
   const logout = async () => {
