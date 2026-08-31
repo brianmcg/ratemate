@@ -3,6 +3,11 @@ import { expect, test } from '@playwright/test';
 const API = 'http://localhost:8080';
 const password = 'correct horse battery staple';
 
+// Each test registers a real account via the public API and never deletes it — apps/api has no
+// HTTP-reachable account-deletion endpoint (tests/helpers.ts's resetState talks directly to the
+// DB and isn't reachable from here). Accepted for now since test:e2e isn't wired into a shared
+// CI database yet (see apps/web/CLAUDE.md's "When testing"); revisit if that changes.
+
 test('logs in, restores the session on reload, and logs out', async ({ page, request }) => {
   const email = `e2e-${Date.now()}@example.com`;
   const registered = await request.post(`${API}/v1/auth/register`, {

@@ -22,8 +22,5 @@ export default defineConfig({
     css: true,
     // e2e/ is Playwright's tree, run through `test:e2e` — Vitest must not also collect it.
     exclude: [...configDefaults.exclude, 'e2e/**'],
-    // No test files exist yet — this is scaffolding. Drop this once the first
-    // one lands, so a suite that goes silently empty again starts failing CI.
-    passWithNoTests: true,
   },
 });

@@ -27,10 +27,15 @@ landing pages, a logout control, React Router, and the client-side session state
 share.
 
 Out: a registration screen (the next spec), forgot-password (no backend endpoint exists for it
-at all), real dashboard content beyond "you are logged in as X", and any frontend test
-framework — `apps/web` has zero test infrastructure today (no Vitest, no test script, no test
-files), and adding one is a separate effort by explicit decision in the `interview-me` session
-that produced this spec.
+at all), and real dashboard content beyond "you are logged in as X".
+
+The original scope excluded any frontend test framework, by explicit decision in the
+`interview-me` session that produced this spec — `apps/web` had zero test infrastructure at the
+time (no Vitest, no test script, no test files). That decision was revisited during
+implementation: manual verification alone couldn't adequately cover the login form's
+client-side error-mapping branches (see Testing strategy below), so Vitest, React Testing
+Library, MSW, and Playwright were added as part of this spec's implementation rather than
+deferred to a separate effort.
 
 ## Backend contract (unchanged, for reference)
 
@@ -208,8 +213,13 @@ export default DashboardPage;
 
 ## Testing strategy
 
-None, by explicit decision — `apps/web` has no test runner today, and setting one up is scoped
-to a separate effort. Verification for this spec is the manual walkthrough in Success criteria.
+Vitest + React Testing Library + MSW (unit/component) and Playwright (`e2e/login.spec.ts`), both
+added as part of this spec's implementation — see `apps/web/CLAUDE.md`'s "When testing". The
+Playwright suite exercises the golden paths from Success criteria end to end: login, session
+restore on reload, the role guard in both directions, and logout. It is not wired into CI yet
+(needs `apps/api` running plus a browser install as its own step — a deliberate follow-up, not
+an oversight). Component tests cover `LoginPage`'s client-side error-mapping table (401 / 429 /
+other), which the E2E suite does not otherwise exercise.
 
 ## Boundaries
 
