@@ -39,6 +39,7 @@ describe('admin seed', () => {
 
     assert.equal(admin?.role, 'admin');
     assert.equal(admin?.hotelId, null);
+    assert.equal(admin?.name, 'Admin');
   });
 
   test('stores the password hashed, never in the clear', async () => {
