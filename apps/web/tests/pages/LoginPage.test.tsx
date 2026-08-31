@@ -5,8 +5,8 @@ import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { AuthProvider } from '@/lib/auth-context';
-import { server } from '@/test/msw/server';
-import LoginPage from './LoginPage';
+import LoginPage from '@/pages/LoginPage';
+import { server } from '@tests/msw/server';
 
 // Matches the msw handlers' own default base URL.
 const loginUrl = 'http://localhost:8080/v1/auth/login';

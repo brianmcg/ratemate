@@ -1,13 +1,14 @@
 import path from 'path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
-import { configDefaults, defineConfig } from 'vitest/config';
+import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {
       '@': path.resolve(import.meta.dirname, './src'),
+      '@tests': path.resolve(import.meta.dirname, './tests'),
     },
   },
   server: {
@@ -18,9 +19,11 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
+    setupFiles: ['./tests/setup.ts'],
     css: true,
-    // e2e/ is Playwright's tree, run through `test:e2e` — Vitest must not also collect it.
-    exclude: [...configDefaults.exclude, 'e2e/**'],
+    // Scoped to tests/ (mirroring apps/api's own tests/ convention) rather than
+    // the default **/*.test.* — Playwright's e2e/ tree is a separate runner and
+    // must never be picked up here.
+    include: ['tests/**/*.test.{ts,tsx}'],
   },
 });

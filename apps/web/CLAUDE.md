@@ -12,6 +12,7 @@ This package is `apps/web` in the pnpm/turbo workspace rooted two levels up — 
 - `src/index.css` is where Tailwind and its CSS variables are declared; `components.json` points at it.
 - `src/lib/api.ts` — `api.get`/`api.post`, a thin `fetch` wrapper, plus `ApiError`. Response/request types (`Session`) come from the `schemas` workspace package, not hand-declared here.
 - `src/lib/auth-context.tsx` — `AuthProvider`/`useAuth`. Server state lives in TanStack Query; this only adapts the query into the `loading`/`authenticated`/`unauthenticated` union the routes and guards read.
+- `tests/` — every Vitest unit/component test, mirroring `src/` (matching `apps/api`'s own `tests/` convention). `setup.ts` and `msw/` sit at its root, aliased to `@tests/*`.
 
 ## Commands
 
@@ -29,10 +30,10 @@ This package is `apps/web` in the pnpm/turbo workspace rooted two levels up — 
 
 ## When testing
 
-- Unit and component tests are Vitest + React Testing Library, co-located next to the code as `*.test.ts(x)`. Vitest config lives in `vite.config.ts`'s `test` field, not a separate file, so it shares Vite's plugins and the `@/*` alias.
-- `src/test/setup.ts` runs before every unit test file: it extends `expect` with `@testing-library/jest-dom` matchers, calls Testing Library's `cleanup()` after each test, and starts/stops the MSW server.
-- `src/test/msw/handlers.ts` holds MSW request handlers shared across tests; `src/test/msw/server.ts` wires them into `msw/node`'s `setupServer`. Add handlers here as components start asserting against mocked API responses — a test can still layer `server.use(...)` for a one-off response.
-- Playwright E2E specs live under `e2e/` (`playwright.config.ts`), not under `src/` — Vitest's config excludes `e2e/**` so the two runners never pick up each other's files. `test:e2e` boots the Vite dev server itself (`webServer` in the config) against the same port `vite.config.ts` pins (3000).
+- Unit and component tests are Vitest + React Testing Library, living under `tests/` and mirroring `src/`'s layout rather than co-located next to the code — matching `apps/api`'s own `tests/` convention. `LoginPage.tsx`'s test is `tests/pages/LoginPage.test.tsx`, importing the component itself via the `@/*` alias. Vitest config lives in `vite.config.ts`'s `test` field, not a separate file, so it shares Vite's plugins and both the `@/*` and `@tests/*` aliases; `test.include` is scoped to `tests/**/*.test.{ts,tsx}` rather than Vitest's default glob.
+- `tests/setup.ts` runs before every unit test file: it extends `expect` with `@testing-library/jest-dom` matchers, calls Testing Library's `cleanup()` after each test, and starts/stops the MSW server.
+- `tests/msw/handlers.ts` holds MSW request handlers shared across tests (reached from anywhere under `tests/` via the `@tests/*` alias, e.g. `@tests/msw/server`); `tests/msw/server.ts` wires them into `msw/node`'s `setupServer`. Add handlers here as components start asserting against mocked API responses — a test can still layer `server.use(...)` for a one-off response.
+- Playwright E2E specs live under `e2e/` (`playwright.config.ts`), a third tree separate from both `src/` and `tests/` — Vitest's `test.include` is scoped to `tests/**` so the two runners never pick up each other's files. `test:e2e` boots the Vite dev server itself (`webServer` in the config) against the same port `vite.config.ts` pins (3000).
 - Playwright's browser binaries are a separate download (`pnpm exec playwright install`), not a package dependency — run it once per machine before `test:e2e` will launch.
 - Neither `test:e2e` nor Playwright's browser install are wired into the root `test` script or CI (`.github/workflows/ci.yml`) — only the Vitest `test` script is, since Turborepo's `test` task runs whatever script is literally named `test` in each package. Wiring E2E into CI needs its own step (browser install, `apps/api` running) and is a deliberate follow-up, not an oversight.
 
@@ -57,5 +58,5 @@ This package is `apps/web` in the pnpm/turbo workspace rooted two levels up — 
 - oxlint is configured with the `react`, `typescript`, `oxc`, `unicorn` and `import` plugins (`.oxlintrc.json`), not ESLint. `options.typeAware: true` enables rules needing real type information (e.g. `typescript/no-floating-promises`), backed by the `oxlint-tsgolint` devDependency rather than `tsc` — oxlint calls this mode experimental.
 - `react/only-export-components` allows a constant export alongside a component (`allowConstantExport: true`) — shadcn's own components (e.g. `buttonVariants` beside `Button`) rely on this; don't tighten it without checking those files still pass.
 - `react/react-in-jsx-scope` is off: this project uses the automatic JSX runtime (`"jsx": "react-jsx"` in `tsconfig.app.json`), so no `React` import is ever in scope, and the rule's premise doesn't hold here.
-- `import/no-unassigned-import` allows `**/*.css` and `@testing-library/jest-dom/vitest`: both are side-effect imports (a CSS import, and `src/test/setup.ts` extending `expect` with jest-dom matchers) with nothing to assign.
+- `import/no-unassigned-import` allows `**/*.css` and `@testing-library/jest-dom/vitest`: both are side-effect imports (a CSS import, and `tests/setup.ts` extending `expect` with jest-dom matchers) with nothing to assign.
 - Formatting is entirely Prettier's job (`.prettierrc`, matching `apps/api`'s) — oxlint owns no stylistic rules.
