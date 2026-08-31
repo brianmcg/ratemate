@@ -90,12 +90,13 @@ export const registerUser = async (
   app: AppInstance,
   email = 'owner@example.com',
   password = 'a good password',
+  name = 'Owner',
 ): Promise<{ user: { id: string; email: string }; cookie: string }> => {
   const response = await app.inject({
     method: 'POST',
     url: '/v1/auth/register',
     headers: { 'content-type': 'application/json' },
-    payload: { email, password },
+    payload: { email, name, password },
   });
 
   if (response.statusCode !== 201) {

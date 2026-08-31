@@ -85,7 +85,7 @@ describe('admin seed', () => {
   test('refuses when the address is already held by a non-admin', async () => {
     await app.db
       .insert(users)
-      .values({ email: 'owner@example.com', passwordHash: 'x', role: 'user' });
+      .values({ email: 'owner@example.com', name: 'Owner', passwordHash: 'x', role: 'user' });
 
     await assert.rejects(
       async () => seedAdmin(app.db, 'owner@example.com', 'a password'),

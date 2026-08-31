@@ -7,6 +7,9 @@ export { sessionResponseSchema } from 'schemas';
 export const registerBodySchema = Type.Object(
   {
     email: Type.String({ format: 'email', maxLength: 256 }),
+    // `pattern` refuses an all-whitespace name, which is all a schema can do;
+    // the service trims. Mirrors hotels.name's own non-blank rule.
+    name: Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` }),
     // Length is the whole policy: composition rules buy predictable substitutions
     // rather than entropy.
     password: Type.String({ minLength: 8, maxLength: 200 }),

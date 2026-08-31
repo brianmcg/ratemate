@@ -22,7 +22,7 @@ export const registerUser = async (database: Database, body: RegisterBody): Prom
   try {
     const [user] = await database
       .insert(users)
-      .values({ email: body.email, passwordHash })
+      .values({ email: body.email, name: body.name.trim(), passwordHash })
       .returning();
 
     if (!user) {

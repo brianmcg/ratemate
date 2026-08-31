@@ -30,7 +30,7 @@ describe('auth routes', () => {
       payload,
     });
 
-  const valid = { email: 'owner@example.com', password: 'a good password' };
+  const valid = { email: 'owner@example.com', name: 'Owner', password: 'a good password' };
 
   test('registers an account and returns 201', async () => {
     const response = await register(valid);
@@ -112,6 +112,33 @@ describe('auth routes', () => {
     assert.equal(response.statusCode, 400);
   });
 
+  test('rejects a missing name', async () => {
+    const { name: _name, ...withoutName } = valid;
+    const response = await register(withoutName);
+
+    assert.equal(response.statusCode, 400);
+  });
+
+  test('rejects a blank name', async () => {
+    const response = await register({ ...valid, name: '' });
+
+    assert.equal(response.statusCode, 400);
+  });
+
+  test('rejects a whitespace-only name', async () => {
+    const response = await register({ ...valid, name: '   ' });
+
+    assert.equal(response.statusCode, 400);
+  });
+
+  test('stores the name trimmed', async () => {
+    await register({ ...valid, name: '  Bob  ' });
+
+    const [stored] = await app.db.select().from(users);
+
+    assert.equal(stored?.name, 'Bob');
+  });
+
   // The strict schema is what stops a caller choosing their own role or hotel.
   test('rejects a body that tries to set the role', async () => {
     const response = await register({ ...valid, role: 'admin' });
@@ -145,10 +172,14 @@ describe('auth routes', () => {
       payload,
     });
 
+  // loginBodySchema has no name field and additionalProperties: false, so a
+  // login call MUST NOT spread the full (register-shaped) valid object.
+  const credentials = { email: valid.email, password: valid.password };
+
   test('logs in with the right password', async () => {
     await register(valid);
 
-    const response = await login(valid);
+    const response = await login(credentials);
 
     assert.equal(response.statusCode, 200);
     assert.equal(response.json<SessionResponse>().email, 'owner@example.com');
@@ -156,7 +187,7 @@ describe('auth routes', () => {
 
   test('login sets a session cookie that authenticates', async () => {
     await register(valid);
-    const response = await login(valid);
+    const response = await login(credentials);
     const me = await app.inject({
       url: '/v1/auth/me',
       headers: { cookie: sessionCookie(response) },
@@ -171,7 +202,7 @@ describe('auth routes', () => {
   test('a wrong password and an unknown address answer identically', async () => {
     await register(valid);
 
-    const wrongPassword = await login({ ...valid, password: 'not the password' });
+    const wrongPassword = await login({ ...credentials, password: 'not the password' });
     const unknownEmail = await login({ email: 'nobody@example.com', password: 'a good password' });
 
     assert.equal(wrongPassword.statusCode, 401);
@@ -186,7 +217,7 @@ describe('auth routes', () => {
   test('login is case-insensitive on the address', async () => {
     await register(valid);
 
-    const response = await login({ ...valid, email: 'OWNER@EXAMPLE.COM' });
+    const response = await login({ ...credentials, email: 'OWNER@EXAMPLE.COM' });
 
     assert.equal(response.statusCode, 200);
   });
@@ -194,7 +225,7 @@ describe('auth routes', () => {
   test('login never returns the hash', async () => {
     await register(valid);
 
-    const response = await login(valid);
+    const response = await login(credentials);
 
     assert.ok(!response.payload.includes('passwordHash'));
     assert.ok(!response.payload.includes('$argon2'));
@@ -252,7 +283,7 @@ describe('auth routes', () => {
     // Every 429 here therefore comes from login's own, stricter budget.
     for (let attempt = 0; attempt < 30; attempt++) {
       // oxlint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
-      const response = await login({ ...valid, password: 'wrong' });
+      const response = await login({ ...credentials, password: 'wrong' });
       codes.push(response.statusCode);
     }
 
@@ -268,7 +299,7 @@ describe('auth routes', () => {
 
     for (let attempt = 0; attempt < 20; attempt++) {
       // oxlint-disable-next-line no-await-in-loop -- the limiter counts sequential requests
-      await login({ ...valid, password: 'wrong' });
+      await login({ ...credentials, password: 'wrong' });
     }
 
     // Not /health, which is exempt and would pass whether counters were shared.
@@ -335,7 +366,7 @@ describe('auth routes', () => {
   // endpoints unusable.
   test('register and login need no csrf token', async () => {
     const registered = await register(valid);
-    const loggedIn = await login(valid);
+    const loggedIn = await login(credentials);
 
     assert.equal(registered.statusCode, 201);
     assert.equal(loggedIn.statusCode, 200);
@@ -352,7 +383,7 @@ describe('auth routes', () => {
   test('login hands back the token the client will need', async () => {
     await register(valid);
 
-    const response = await login(valid);
+    const response = await login(credentials);
 
     assert.ok(response.json<SessionResponse>().csrfToken.length > 0);
   });

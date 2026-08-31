@@ -31,7 +31,7 @@ describe('authentication preHandlers', () => {
   const makeUser = async (values: Record<string, unknown> = {}) => {
     const [user] = await app.db
       .insert(users)
-      .values({ email: 'a@example.com', passwordHash: 'hash', ...values })
+      .values({ email: 'a@example.com', name: 'A', passwordHash: 'hash', ...values })
       .returning();
     assert.ok(user);
     return user;

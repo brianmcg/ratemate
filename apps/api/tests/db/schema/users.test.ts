@@ -29,7 +29,7 @@ describe('users schema', () => {
   const insertUser = async (values: Record<string, unknown>) => {
     const [user] = await app.db
       .insert(users)
-      .values({ email: 'a@example.com', passwordHash: 'hash', ...values })
+      .values({ email: 'a@example.com', name: 'A', passwordHash: 'hash', ...values })
       .returning();
 
     return user;
