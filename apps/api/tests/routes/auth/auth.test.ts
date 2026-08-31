@@ -39,6 +39,7 @@ describe('auth routes', () => {
 
     const body = response.json<SessionResponse>();
     assert.equal(body.email, 'owner@example.com');
+    assert.equal(body.name, 'Owner');
     assert.match(body.id, /^[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}$/v);
   });
 
@@ -182,7 +183,9 @@ describe('auth routes', () => {
     const response = await login(credentials);
 
     assert.equal(response.statusCode, 200);
-    assert.equal(response.json<SessionResponse>().email, 'owner@example.com');
+    const body = response.json<SessionResponse>();
+    assert.equal(body.email, 'owner@example.com');
+    assert.equal(body.name, 'Owner');
   });
 
   test('login sets a session cookie that authenticates', async () => {
@@ -194,7 +197,9 @@ describe('auth routes', () => {
     });
 
     assert.equal(me.statusCode, 200);
-    assert.equal(me.json<SessionResponse>().email, 'owner@example.com');
+    const body = me.json<SessionResponse>();
+    assert.equal(body.email, 'owner@example.com');
+    assert.equal(body.name, 'Owner');
   });
 
   // The two failures MUST be indistinguishable, or the endpoint reports which
@@ -240,6 +245,7 @@ describe('auth routes', () => {
 
     const body = response.json<SessionResponse>();
     assert.equal(body.email, 'owner@example.com');
+    assert.equal(body.name, 'Owner');
     assert.equal(body.hotelId, null);
     assert.ok(body.csrfToken.length > 0);
   });

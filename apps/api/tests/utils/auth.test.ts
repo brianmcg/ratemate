@@ -82,6 +82,7 @@ describe('authentication preHandlers', () => {
     assert.deepEqual(response.json(), {
       id: user.id,
       email: 'owner@example.com',
+      name: 'A',
       role: 'user',
       hotelId: null,
     });

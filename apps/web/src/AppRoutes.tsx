@@ -1,6 +1,8 @@
 import { Navigate, Route, Routes } from 'react-router';
 import { useAuth } from '@/lib/auth-context';
-import { ProtectedRoute, dashboardPathForRole } from '@/components/ProtectedRoute';
+import { RequireAuth } from '@/components/RequireAuth';
+import { AppShell } from '@/components/AppShell';
+import { RequireRole, dashboardPathForRole } from '@/components/RequireRole';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import LoginPage from '@/pages/LoginPage';
 import RegisterPage from '@/pages/RegisterPage';
@@ -22,22 +24,26 @@ export function AppRoutes() {
       <Route path="/" element={<RootRedirect />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
-      <Route
-        path="/dashboard"
-        element={
-          <ProtectedRoute role="user">
-            <DashboardPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/admin"
-        element={
-          <ProtectedRoute role="admin">
-            <AdminPage />
-          </ProtectedRoute>
-        }
-      />
+      <Route element={<RequireAuth />}>
+        <Route element={<AppShell />}>
+          <Route
+            path="/dashboard"
+            element={
+              <RequireRole role="user">
+                <DashboardPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin"
+            element={
+              <RequireRole role="admin">
+                <AdminPage />
+              </RequireRole>
+            }
+          />
+        </Route>
+      </Route>
     </Routes>
   );
 }
