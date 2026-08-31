@@ -1,6 +1,7 @@
 # Spec: role display-label map
 
-**Status:** draft, awaiting review.
+**Status:** implemented; landed on `feat/role-display-labels` 2026-08-31. Its plan is archived
+under `docs/plans/`.
 **Source:** follow-up requested in chat, 2026-08-31 — flagged as a non-blocking future item in
 `docs/specs/0007-i18n.md`'s Open Questions.
 **Conventions:** `CLAUDE.md` (root and `apps/web/`) governs. This spec adds to it and MUST NOT
