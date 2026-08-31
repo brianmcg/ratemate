@@ -1,9 +1,12 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Session } from 'schemas';
 import { api } from '@/lib/api';
 
 export type { Session };
 export type Role = Session['role'];
+
+const sessionKey = ['session'] as const;
 
 type AuthState =
   | { status: 'loading' }
@@ -18,41 +21,54 @@ type AuthContextValue = AuthState & {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 function AuthProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AuthState>({ status: 'loading' });
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    let cancelled = false;
+  const { data: session, isPending } = useQuery({
+    queryKey: sessionKey,
+    // Resolves with null rather than rejecting: having no session to restore is
+    // the ordinary logged-out case, not an error the user needs to see.
+    queryFn: async (): Promise<Session | null> => {
+      try {
+        return await api.get<Session>('/auth/me');
+      } catch {
+        return null;
+      }
+    },
+    // The session changes only through login and logout, and both write the
+    // cache themselves. Without this it would refetch on every window refocus.
+    staleTime: Infinity,
+  });
 
-    api
-      .get<Session>('/auth/me')
-      .then((session) => {
-        if (!cancelled) setState({ status: 'authenticated', session });
-      })
-      .catch(() => {
-        // No session to restore. Not an error the user needs to see.
-        if (!cancelled) setState({ status: 'unauthenticated' });
-      });
+  const loginMutation = useMutation({
+    mutationFn: (credentials: { email: string; password: string }) =>
+      api.post<Session>('/auth/login', credentials),
+    onSuccess: (loggedIn) => queryClient.setQueryData(sessionKey, loggedIn),
+  });
 
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const logoutMutation = useMutation({
+    mutationFn: (csrfToken: string) => api.post('/auth/logout', undefined, csrfToken),
+  });
+
+  const state: AuthState = isPending
+    ? { status: 'loading' }
+    : session
+      ? { status: 'authenticated', session }
+      : { status: 'unauthenticated' };
 
   const login = async (email: string, password: string) => {
-    const session = await api.post<Session>('/auth/login', { email, password });
-    setState({ status: 'authenticated', session });
+    await loginMutation.mutateAsync({ email, password });
   };
 
   const logout = async () => {
     if (state.status === 'authenticated') {
       try {
-        await api.post('/auth/logout', undefined, state.session.csrfToken);
+        await logoutMutation.mutateAsync(state.session.csrfToken);
       } catch {
         // The server may already consider the session gone; the client state
         // still needs to reflect logged-out either way.
       }
     }
-    setState({ status: 'unauthenticated' });
+    queryClient.setQueryData(sessionKey, null);
   };
 
   return (

@@ -11,6 +11,7 @@ This package is `apps/web` in the pnpm/turbo workspace rooted two levels up — 
 - `@/*` resolves to `src/*` (`vite.config.ts` and `tsconfig.app.json`), matching the alias `components.json` assumes.
 - `src/index.css` is where Tailwind and its CSS variables are declared; `components.json` points at it.
 - `src/lib/api.ts` — `api.get`/`api.post`, a thin `fetch` wrapper, plus `ApiError`. Response/request types (`Session`) come from the `schemas` workspace package, not hand-declared here.
+- `src/lib/auth-context.tsx` — `AuthProvider`/`useAuth`. Server state lives in TanStack Query; this only adapts the query into the `loading`/`authenticated`/`unauthenticated` union the routes and guards read.
 
 ## Commands
 
@@ -34,6 +35,14 @@ This package is `apps/web` in the pnpm/turbo workspace rooted two levels up — 
 - Playwright E2E specs live under `e2e/` (`playwright.config.ts`), not under `src/` — Vitest's config excludes `e2e/**` so the two runners never pick up each other's files. `test:e2e` boots the Vite dev server itself (`webServer` in the config) against the same port `vite.config.ts` pins (3000).
 - Playwright's browser binaries are a separate download (`pnpm exec playwright install`), not a package dependency — run it once per machine before `test:e2e` will launch.
 - Neither `test:e2e` nor Playwright's browser install are wired into the root `test` script or CI (`.github/workflows/ci.yml`) — only the Vitest `test` script is, since Turborepo's `test` task runs whatever script is literally named `test` in each package. Wiring E2E into CI needs its own step (browser install, `apps/api` running) and is a deliberate follow-up, not an oversight.
+
+## When fetching data
+
+- Server state belongs in TanStack Query, not in `useState` + `useEffect`. `App.tsx` holds the single `QueryClient` (module scope, so the cache survives re-renders) and wraps everything in `QueryClientProvider`.
+- Read with `useQuery`, write with `useMutation`. A mutation that changes cached data updates it in `onSuccess` (`queryClient.setQueryData`) rather than leaving the cache stale.
+- The session query (`['session']`) sets `staleTime: Infinity` because the session changes only through login and logout, both of which write the cache themselves. Without it, every window refocus refetches `/auth/me`.
+- Its `queryFn` resolves with `null` rather than rejecting when there is no session: logged-out is the ordinary case, not an error, and this keeps it out of the query's error state where it would read as a failure.
+- Client-only state (a filter, a wizard step) does NOT belong in Query. Plain React state is right for that; there is no separate store library and none is needed yet.
 
 ## When calling the API
 
