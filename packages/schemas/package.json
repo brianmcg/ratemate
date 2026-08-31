@@ -9,6 +9,7 @@
   "types": "./dist/index.d.ts",
   "scripts": {
     "build": "tsc",
+    "dev": "tsc --watch --preserveWatchOutput",
     "lint": "oxlint .",
     "typecheck": "tsc --noEmit",
     "prettier": "prettier --write .",
