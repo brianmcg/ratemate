@@ -8,6 +8,7 @@ export const users = pgTable(
   {
     id: id(),
     email: varchar('email', { length: 256 }).notNull(),
+    name: varchar('name', { length: 256 }).notNull(),
     passwordHash: varchar('password_hash', { length: 256 }).notNull(),
     role: varchar('role', { length: 20 }).notNull().default('user'),
     // Nullable, and deliberately not unique: one account per hotel is enforced at
