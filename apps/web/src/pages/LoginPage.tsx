@@ -8,11 +8,10 @@ import type { TFunction } from 'i18next';
 import { useAuth } from '@/lib/auth-context';
 import { dashboardPathForRole } from '@/components/ProtectedRoute';
 import { LoadingScreen } from '@/components/LoadingScreen';
+import { AuthFormField } from '@/components/AuthFormField';
 import { Translate } from '@/i18n/Translate';
 import { ApiError } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
@@ -79,34 +78,22 @@ function LoginPage() {
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>
             )}
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">
-                <Translate i18nKey="login.emailLabel" />
-              </Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                aria-invalid={errors.email !== undefined}
-                {...register('email')}
-              />
-              {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="password">
-                <Translate i18nKey="login.passwordLabel" />
-              </Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                aria-invalid={errors.password !== undefined}
-                {...register('password')}
-              />
-              {errors.password && (
-                <p className="text-sm text-destructive">{errors.password.message}</p>
-              )}
-            </div>
+            <AuthFormField
+              id="email"
+              type="email"
+              autoComplete="email"
+              labelKey="login.emailLabel"
+              error={errors.email?.message}
+              registration={register('email')}
+            />
+            <AuthFormField
+              id="password"
+              type="password"
+              autoComplete="current-password"
+              labelKey="login.passwordLabel"
+              error={errors.password?.message}
+              registration={register('password')}
+            />
             <Button type="submit" disabled={isSubmitting}>
               <Translate i18nKey={isSubmitting ? 'login.submitting' : 'login.submit'} />
             </Button>

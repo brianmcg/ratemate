@@ -8,11 +8,10 @@ import type { TFunction } from 'i18next';
 import { useAuth } from '@/lib/auth-context';
 import { dashboardPathForRole } from '@/components/ProtectedRoute';
 import { LoadingScreen } from '@/components/LoadingScreen';
+import { AuthFormField } from '@/components/AuthFormField';
 import { Translate } from '@/i18n/Translate';
 import { ApiError } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
@@ -87,62 +86,38 @@ function RegisterPage() {
                 <AlertDescription>{formError}</AlertDescription>
               </Alert>
             )}
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="name">
-                <Translate i18nKey="register.nameLabel" />
-              </Label>
-              <Input
-                id="name"
-                type="text"
-                autoComplete="name"
-                aria-invalid={errors.name !== undefined}
-                {...register('name')}
-              />
-              {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">
-                <Translate i18nKey="register.emailLabel" />
-              </Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                aria-invalid={errors.email !== undefined}
-                {...register('email')}
-              />
-              {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="password">
-                <Translate i18nKey="register.passwordLabel" />
-              </Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                aria-invalid={errors.password !== undefined}
-                {...register('password')}
-              />
-              {errors.password && (
-                <p className="text-sm text-destructive">{errors.password.message}</p>
-              )}
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="confirmPassword">
-                <Translate i18nKey="register.confirmPasswordLabel" />
-              </Label>
-              <Input
-                id="confirmPassword"
-                type="password"
-                autoComplete="new-password"
-                aria-invalid={errors.confirmPassword !== undefined}
-                {...register('confirmPassword')}
-              />
-              {errors.confirmPassword && (
-                <p className="text-sm text-destructive">{errors.confirmPassword.message}</p>
-              )}
-            </div>
+            <AuthFormField
+              id="name"
+              type="text"
+              autoComplete="name"
+              labelKey="register.nameLabel"
+              error={errors.name?.message}
+              registration={register('name')}
+            />
+            <AuthFormField
+              id="email"
+              type="email"
+              autoComplete="email"
+              labelKey="register.emailLabel"
+              error={errors.email?.message}
+              registration={register('email')}
+            />
+            <AuthFormField
+              id="password"
+              type="password"
+              autoComplete="new-password"
+              labelKey="register.passwordLabel"
+              error={errors.password?.message}
+              registration={register('password')}
+            />
+            <AuthFormField
+              id="confirmPassword"
+              type="password"
+              autoComplete="new-password"
+              labelKey="register.confirmPasswordLabel"
+              error={errors.confirmPassword?.message}
+              registration={register('confirmPassword')}
+            />
             <Button type="submit" disabled={isSubmitting}>
               <Translate i18nKey={isSubmitting ? 'register.submitting' : 'register.submit'} />
             </Button>
