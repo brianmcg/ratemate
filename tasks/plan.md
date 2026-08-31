@@ -24,9 +24,10 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
 
 ### Checkpoint: Phase 1
 
-- [ ] `docker build -f apps/api/Dockerfile -t ratemate-api .` still succeeds
-- [ ] `deploy.yml` is valid YAML and its steps match the spec's secrets table exactly
-- [ ] Nothing in `ci.yml` changed
+- [x] `docker build -f apps/api/Dockerfile -t ratemate-api .` still succeeds
+- [x] `deploy.yml` is valid YAML and its steps match the spec's secrets table exactly
+- [x] Nothing in `ci.yml` changed
+- [ ] Review with user before starting Phase 2
 
 ### Phase 2: External account setup (Owner: user)
 
