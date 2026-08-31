@@ -40,16 +40,16 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
       on Cloudflare, not GoDaddy, during domain verification
 - [x] Task 7: Cloudflare Pages project, custom domain, `VITE_API_URL` build variable
 - [x] Task 8: Cloudflare DNS records (`app.bmcgrath.net`, `api.bmcgrath.net`) — both `CNAME`s exist,
-      both auto-created by their respective platforms rather than manually added; not yet confirmed
-      resolving via `dig` (background check running)
+      both auto-created by their respective platforms rather than manually added; both confirmed
+      working (`app`'s is Proxied, so verified via `curl`, not `dig CNAME`)
 - [x] Task 9: GitHub repository secrets (all eight from the spec's table)
 
 ### Checkpoint: Phase 2
 
 - [x] Every secret in the spec's table exists in GitHub repo settings
 - [x] `gcloud run services describe ratemate-api` succeeds against the real GCP project
-- [ ] Both DNS `CNAME`s resolve — `api.bmcgrath.net` confirmed via `dig`; `app.bmcgrath.net` still
-      propagating, background check running
+- [x] Both DNS `CNAME`s confirmed working — `api.bmcgrath.net` via `dig`, `app.bmcgrath.net` via
+      `curl` (its record is Proxied, so it never appears in `dig CNAME`, by Cloudflare's design)
 - [ ] Review with user before starting Phase 3
 
 ### Phase 3: End-to-end verification (Owner: agent + user)

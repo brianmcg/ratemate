@@ -176,8 +176,10 @@ supported there (`UNIMPLEMENTED`) — recreated both in `europe-west1` (Belgium)
 spec's "Open questions" #1. Domain mapping required verifying `bmcgrath.net` in Google Search
 Console first, which is where we discovered its DNS is already on Cloudflare, not GoDaddy — the
 verification `TXT` and the mapping's `CNAME` (`ghs.googlehosted.com`, proxy status "DNS only") are
-both in Cloudflare now. Certificate provisioning was still pending as of this task's completion —
-tracked by a background check, not a blocker for marking this task done.
+both in Cloudflare now. Certificate confirmed provisioned on recheck: `status.conditions` shows
+`Ready: True` and `CertificateProvisioned: True`, and `https://api.bmcgrath.net/health/live`
+answers 200 over valid HTTPS (still the placeholder `gcr.io/cloudrun/hello` image — expected, the
+real API deploys in Task 10).
 
 **Acceptance criteria:**
 
@@ -186,11 +188,13 @@ tracked by a background check, not a blocker for marking this task done.
       --workload-identity-pool github` succeeds
 - [x] Domain mapping for `api.bmcgrath.net` exists; its `CNAME` (`ghs.googlehosted.com`) is added in
       Cloudflare and confirmed resolving via `dig`
+- [x] TLS certificate provisioned and `https://api.bmcgrath.net/health/live` answers 200
 
 **Verification:**
 
 - [x] Each `gcloud describe`/`create` command above returned success
 - [x] `dig CNAME api.bmcgrath.net +short` → `ghs.googlehosted.com.`
+- [x] `curl -s -o /dev/null -w "%{http_code}" https://api.bmcgrath.net/health/live` → 200
 
 **Dependencies:** None
 
@@ -215,19 +219,24 @@ needed), Framework preset `None`, root directory `apps/web`, build output `dist`
 `main`'s current tip succeeded — confirmed both in the Cloudflare dashboard (green check) and via
 `curl https://ratemate-7y7.pages.dev/` returning 200 with the built `index.html`. Custom domain
 `app.bmcgrath.net` added; Cloudflare auto-created its own `CNAME` record (zone already on
-Cloudflare, so no manual DNS step was needed, unlike the generic runbook instructions) — status
-"Initializing" as of this write-up, tracked by a background `dig` check.
+Cloudflare, so no manual DNS step was needed, unlike the generic runbook instructions), set to
+**Proxied** (orange cloud) — correct for a Pages custom domain, unlike `api.bmcgrath.net`'s "DNS
+only" requirement. A `dig CNAME` check against it returns nothing by design: a proxied record
+never exposes its real target to DNS resolvers, only Cloudflare's own anycast IPs — confirmed
+working the right way instead, via `curl https://app.bmcgrath.net/` → 200.
 
 **Acceptance criteria:**
 
 - [x] A push to `main` produces a successful Pages build with no manual trigger
-- [x] The custom domain is attached; its `CNAME` (`app` → `ratemate-7y7.pages.dev`) was
+- [x] The custom domain is attached; its `CNAME` (`app` → `ratemate-7y7.pages.dev`, Proxied) was
       auto-created by Cloudflare, not manually added
+- [x] `https://app.bmcgrath.net/` answers 200 and serves the built frontend
 
 **Verification:**
 
 - [x] Cloudflare dashboard shows a successful deploy from the latest `main` commit (green check)
 - [x] `curl -s -o /dev/null -w "%{http_code}" https://ratemate-7y7.pages.dev/` → 200
+- [x] `curl -s -o /dev/null -w "%{http_code}" https://app.bmcgrath.net/` → 200
 
 **Dependencies:** None
 
@@ -235,7 +244,7 @@ Cloudflare, so no manual DNS step was needed, unlike the generic runbook instruc
 
 ---
 
-## Task 8: Cloudflare DNS records — PARTIALLY DONE
+## Task 8: Cloudflare DNS records — DONE
 
 **Owner:** user
 
@@ -244,15 +253,16 @@ and `api.bmcgrath.net`. Originally written as "GoDaddy DNS records" — correcte
 discovered `bmcgrath.net`'s nameservers are delegated to Cloudflare, not GoDaddy; GoDaddy is
 registrar-only.
 
-**Status:** `api.bmcgrath.net`'s `CNAME` (→ `ghs.googlehosted.com`, "DNS only" proxy status) is
-already added, as part of finishing Task 6's domain mapping. `app.bmcgrath.net`'s `CNAME` (→
-`ratemate-7y7.pages.dev`) was auto-created by Cloudflare Pages once Task 7's custom domain step ran
-— not manually added. Not yet confirmed resolving via `dig`; tracked by a background check.
+**Status:** both `CNAME`s exist, both auto-created by their respective platforms rather than
+manually added: `api.bmcgrath.net` → `ghs.googlehosted.com` ("DNS only", from Task 6's domain
+mapping), `app.bmcgrath.net` → `ratemate-7y7.pages.dev` (Proxied, from Task 7's custom domain).
+`app`'s proxied record never shows up in `dig CNAME` — that's Cloudflare's proxy hiding the real
+target by design, not a propagation failure. Verified both the correct way instead, over HTTPS.
 
 **Verification:**
 
-- [x] `dig CNAME api.bmcgrath.net +short` confirmed above
-- [ ] Same check for `app.bmcgrath.net` once its record is added
+- [x] `dig CNAME api.bmcgrath.net +short` → `ghs.googlehosted.com.`
+- [x] `curl -s -o /dev/null -w "%{http_code}" https://app.bmcgrath.net/` → 200
 
 **Dependencies:** Task 6 (api CNAME target), Task 7 (app CNAME target)
 
@@ -294,7 +304,8 @@ subdomains rather than waiting on Task 7, since the domain naming was already fi
 
 - [x] Every secret in the spec's table exists in GitHub repo settings
 - [x] `gcloud run services describe ratemate-api` succeeds
-- [ ] Both DNS `CNAME`s resolve — `api.bmcgrath.net` confirmed; `app.bmcgrath.net` propagating
+- [x] Both DNS `CNAME`s confirmed working (`api` via `dig`, `app` via `curl` — proxied records don't
+      show up in `dig CNAME` by design)
 - [ ] Review with user before starting Phase 3
 
 ---
