@@ -14,7 +14,7 @@
     "react/react-in-jsx-scope": "off",
     "import/no-unassigned-import": [
       "warn",
-      { "allow": ["**/*.css", "@testing-library/jest-dom/vitest"] }
+      { "allow": ["**/*.css", "@testing-library/jest-dom/vitest", "@/i18n", "i18next"] }
     ]
   }
 }

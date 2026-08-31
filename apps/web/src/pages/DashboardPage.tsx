@@ -1,7 +1,9 @@
+import { useTranslation } from 'react-i18next';
 import { RoleLandingPage } from '@/components/RoleLandingPage';
 
 function DashboardPage() {
-  return <RoleLandingPage title="Dashboard" />;
+  const { t } = useTranslation();
+  return <RoleLandingPage title={t('dashboard.title')} />;
 }
 
 export default DashboardPage;

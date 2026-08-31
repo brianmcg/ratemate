@@ -1,0 +1,31 @@
+{
+  "common": {
+    "loading": "Loading…",
+    "logOut": "Log out"
+  },
+  "login": {
+    "title": "Log in",
+    "emailLabel": "Email",
+    "passwordLabel": "Password",
+    "submit": "Log in",
+    "submitting": "Logging in…",
+    "validation": {
+      "emailRequired": "Email is required",
+      "passwordRequired": "Password is required"
+    },
+    "errors": {
+      "invalidCredentials": "Invalid email or password.",
+      "tooManyAttempts": "Too many attempts. Try again in a few minutes.",
+      "generic": "Something went wrong. Try again."
+    }
+  },
+  "dashboard": {
+    "title": "Dashboard"
+  },
+  "admin": {
+    "title": "Admin"
+  },
+  "roleLanding": {
+    "signedInAs": "Signed in as {{email}} ({{role}})"
+  }
+}
