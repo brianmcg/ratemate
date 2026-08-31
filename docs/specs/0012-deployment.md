@@ -1,6 +1,8 @@
 # Spec: Production deployment
 
-**Status:** draft, awaiting review.
+**Status:** implemented; landed on `main` 2026-08-31 (`feat/deployment`, plus two direct fixes to
+`main` during Task 10 — see `docs/plans/0012-deployment.md`). Production is live at
+`https://app.bmcgrath.net` and `https://api.bmcgrath.net`.
 **Source:** confirmed intent via conversation, 2026-08-31 — see architecture decisions below.
 **Conventions:** `CLAUDE.md` (root, `apps/api/`, `apps/web/`) governs. This spec adds to it and
 MUST NOT contradict it.
