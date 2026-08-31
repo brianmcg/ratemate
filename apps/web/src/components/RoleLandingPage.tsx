@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { useNavigate } from 'react-router';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '@/lib/auth-context';
 import { Translate } from '@/i18n/Translate';
+import { roleLabelKey } from '@/i18n/roles';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 
@@ -12,6 +14,7 @@ type RoleLandingPageProps = {
 // Shared body for the two placeholder role landing pages (DashboardPage, AdminPage) — each
 // stays its own file/route so real, role-specific content can replace this independently.
 function RoleLandingPage({ title }: RoleLandingPageProps) {
+  const { t } = useTranslation();
   const auth = useAuth();
   const navigate = useNavigate();
 
@@ -34,7 +37,10 @@ function RoleLandingPage({ title }: RoleLandingPageProps) {
           <p className="text-sm">
             <Translate
               i18nKey="roleLanding.signedInAs"
-              values={{ email: auth.session.email, role: auth.session.role }}
+              values={{
+                email: auth.session.email,
+                role: t(roleLabelKey[auth.session.role]),
+              }}
             />
           </p>
           <Button variant="outline" onClick={() => void handleLogout()}>
