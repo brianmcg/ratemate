@@ -1,9 +1,8 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { apiClient, raise, type Session } from '@/lib/api';
-
-export type Role = Session['role'];
+import { api, type Session } from '@/lib/api';
 
 export type { Session };
+export type Role = Session['role'];
 
 type AuthState =
   | { status: 'loading' }
@@ -23,17 +22,10 @@ function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
-    apiClient
-      .GET('/v1/auth/me')
-      .then(({ data, error }) => {
-        if (cancelled) return;
-
-        if (error) {
-          setState({ status: 'unauthenticated' });
-          return;
-        }
-
-        setState({ status: 'authenticated', session: data });
+    api
+      .get<Session>('/auth/me')
+      .then((session) => {
+        if (!cancelled) setState({ status: 'authenticated', session });
       })
       .catch(() => {
         // No session to restore. Not an error the user needs to see.
@@ -46,21 +38,14 @@ function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    const { data, error, response } = await apiClient.POST('/v1/auth/login', {
-      body: { email, password },
-    });
-
-    if (error) raise(response.status, error);
-
-    setState({ status: 'authenticated', session: data });
+    const session = await api.post<Session>('/auth/login', { email, password });
+    setState({ status: 'authenticated', session });
   };
 
   const logout = async () => {
     if (state.status === 'authenticated') {
       try {
-        await apiClient.POST('/v1/auth/logout', {
-          headers: { 'X-CSRF-Token': state.session.csrfToken },
-        });
+        await api.post('/auth/logout', undefined, state.session.csrfToken);
       } catch {
         // The server may already consider the session gone; the client state
         // still needs to reflect logged-out either way.

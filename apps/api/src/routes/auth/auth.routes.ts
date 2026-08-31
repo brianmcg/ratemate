@@ -1,5 +1,6 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { type Static, Type } from 'typebox';
+import type { Role } from 'schemas';
 import { loginBodySchema, sessionResponseSchema, registerBodySchema } from './auth.schema.js';
 import { authenticateUser, registerUser } from './auth.service.js';
 import { anonymous, sessionAndCsrf } from '@api/openapi.js';
@@ -12,7 +13,6 @@ import {
   env,
   errorResponse,
   requireCsrf,
-  type Role,
   setSessionCookie,
 } from '@api/utils/index.js';
 

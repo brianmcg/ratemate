@@ -10,23 +10,21 @@ This package is `apps/web` in the pnpm/turbo workspace rooted two levels up — 
 - `src/lib/` — shared helpers, including `cn()` (`clsx` + `tailwind-merge`) that `components/ui` expects for class merging.
 - `@/*` resolves to `src/*` (`vite.config.ts` and `tsconfig.app.json`), matching the alias `components.json` assumes.
 - `src/index.css` is where Tailwind and its CSS variables are declared; `components.json` points at it.
-- `src/lib/api-types.gen.ts` — request/response types generated from `apps/api`'s own OpenAPI document, not hand-declared. Regenerate with `pnpm run gen:api-types`; do not hand-edit.
-- `src/lib/api.ts` — the `openapi-fetch` client (`apiClient`), typed against `api-types.gen.ts`, plus `ApiError`/`raise()` for turning its `{ error }` result back into a thrown error.
+- `src/lib/api.ts` — `api.get`/`api.post`, a thin `fetch` wrapper, plus `ApiError`. Response/request types (`Session`) come from the `schemas` workspace package, not hand-declared here.
 
 ## Commands
 
-| Command                  | What it does                                                             |
-| ------------------------ | ------------------------------------------------------------------------ |
-| `pnpm run dev`           | Start the Vite dev server                                                |
-| `pnpm run build`         | Typecheck (`tsc -b`) and build                                           |
-| `pnpm run lint`          | Lint with oxlint, type-aware                                             |
-| `pnpm run prettier`      | Format the repo (writes)                                                 |
-| `pnpm run format:check`  | Check formatting without writing                                         |
-| `pnpm run preview`       | Serve the built output locally                                           |
-| `pnpm run test`          | Run unit/component tests once (Vitest)                                   |
-| `pnpm run test:watch`    | Run unit/component tests in watch mode                                   |
-| `pnpm run test:e2e`      | Run Playwright E2E tests against a dev server                            |
-| `pnpm run gen:api-types` | Regenerate `src/lib/api-types.gen.ts` from `apps/api`'s OpenAPI document |
+| Command                 | What it does                                  |
+| ----------------------- | --------------------------------------------- |
+| `pnpm run dev`          | Start the Vite dev server                     |
+| `pnpm run build`        | Typecheck (`tsc -b`) and build                |
+| `pnpm run lint`         | Lint with oxlint, type-aware                  |
+| `pnpm run prettier`     | Format the repo (writes)                      |
+| `pnpm run format:check` | Check formatting without writing              |
+| `pnpm run preview`      | Serve the built output locally                |
+| `pnpm run test`         | Run unit/component tests once (Vitest)        |
+| `pnpm run test:watch`   | Run unit/component tests in watch mode        |
+| `pnpm run test:e2e`     | Run Playwright E2E tests against a dev server |
 
 ## When testing
 
@@ -39,11 +37,11 @@ This package is `apps/web` in the pnpm/turbo workspace rooted two levels up — 
 
 ## When calling the API
 
-- `apps/api`'s own OpenAPI document is the source of truth for request/response shapes — do not hand-declare a type this app already generates one for.
-- Regenerating is two steps, in order: `pnpm --filter api run openapi:export` (writes `apps/api/openapi.json`; needs Postgres and Redis reachable), then `pnpm run gen:api-types` here. Do this whenever a route's schema changes in `apps/api`, not just when adding a new call site — a changed response shape otherwise goes unnoticed until it breaks at runtime.
-- `apiClient.GET`/`.POST` (from `src/lib/api.ts`) are typed by path string against `paths` from `api-types.gen.ts` — an unknown path or a body that doesn't match the route's schema is a compile error, not a runtime one.
-- A failed request resolves as `{ error }` rather than rejecting; call `raise(response.status, error)` to turn that into a thrown `ApiError`, matching what the rest of the app expects to catch.
-- `Role` (`auth-context.tsx`) is `Session['role']`, not hand-declared — `apps/api`'s session schema types it with `Type.Enum(['admin', 'user'])` (`src/utils/roles.ts`), so the generated type is already the narrow union with no cast needed on this side.
+- Request/response types come from the `schemas` workspace package (`packages/schemas`, `"schemas": "workspace:*"`), not a hand-declared or generated duplicate. `Session` there is a live `Static<>` of the exact TypeBox schema `apps/api`'s routes validate and serialize against — the same object, not a copy kept in sync by a separate step.
+- `Role` (`auth-context.tsx`) is `Session['role']`, structurally derived — `packages/schemas`' `roleSchema` is a `Type.Enum(['admin', 'user'])`, so this is already the narrow union with no cast needed.
+- `api.get<T>(path)`/`api.post<T>(path, body, csrfToken)` (`src/lib/api.ts`) are a plain `fetch` wrapper: pass the shared type as `T` at the call site (`api.get<Session>('/auth/me')`). A failed request throws `ApiError`, built from the response body's `code`/`message`.
+- What this does **not** catch at compile time: the path string itself. `packages/schemas` shares data _shapes_, not which paths or methods `apps/api` actually serves — a typo'd or removed path still compiles, and only 404s the first time it's actually called. This was a deliberate tradeoff over generating a client from `apps/api`'s OpenAPI document (tried and reverted — see git history on this file): that approach caught a wrong path at compile time too, but request/response _shape_ drift went undetected until a manual regeneration step, which is the more dangerous failure mode of the two since it fails silently rather than 404ing immediately. If path/method drift becomes a real problem in practice, revisit rather than assume the current tradeoff is final.
+- `packages/schemas` is consumed as its **compiled** `dist/` output (`main`/`types` point there), not raw `src/`. Plain `node` (`apps/api`'s production `dist/index.js`) does not resolve a `.js`-suffixed relative import to a sibling `.ts` file the way `tsx`/`tsc`/Vite do, so raw-source export breaks the compiled server at runtime even though it type-checks and works under `tsx`/`vite dev`. Editing `packages/schemas` needs a `pnpm --filter schemas run build` (or a root `pnpm run build`, which orders it first via `turbo.json`'s `dependsOn: ["^build"]`) before `pnpm run dev` here or in `apps/api` will see the change — there's no watch mode for it yet.
 
 ## When linting
 

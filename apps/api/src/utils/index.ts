@@ -8,5 +8,4 @@ export * from './keyset.js';
 export * from './pagination.js';
 export * from './rate-limit.js';
 export * from './redis.js';
-export * from './roles.js';
 export * from './session.js';

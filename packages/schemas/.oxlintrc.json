@@ -1,0 +1,15 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "oxc", "unicorn", "import"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn"
+  },
+  "options": {
+    "typeAware": true
+  },
+  "rules": {
+    "new-cap": ["error", { "capIsNewExceptionPattern": "^(Type|Value)\\." }],
+    "capitalized-comments": ["error", "always", { "ignoreConsecutiveComments": true }]
+  }
+}

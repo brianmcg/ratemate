@@ -1,5 +1,6 @@
 import { type Static, Type } from 'typebox';
-import { pageResponseSchema, type Role, roleSchema } from '@api/utils/index.js';
+import { type Role, roleSchema } from 'schemas';
+import { pageResponseSchema } from '@api/utils/index.js';
 
 // Never the password hash.
 export const accountSchema = Type.Object(

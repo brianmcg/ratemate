@@ -1,5 +1,7 @@
 import { type Static, Type } from 'typebox';
-import { roleSchema } from '@api/utils/index.js';
+// Shared with apps/web, which needs the same session shape for its own
+// request/response types — see packages/schemas.
+export { sessionResponseSchema } from 'schemas';
 
 // Strict, so a caller cannot smuggle a role or a hotel into a new account.
 export const registerBodySchema = Type.Object(
@@ -20,22 +22,6 @@ export const loginBodySchema = Type.Object(
     password: Type.String({ maxLength: 200 }),
   },
   { additionalProperties: false },
-);
-
-// Its own shape, not the stored row plus a field: authenticate loads only what
-// authorisation needs, and fabricating the rest would put invented data on the wire.
-export const sessionResponseSchema = Type.Object(
-  {
-    id: Type.String({ format: 'uuid' }),
-    email: Type.String(),
-    role: roleSchema,
-    hotelId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
-    csrfToken: Type.String(),
-  },
-  {
-    description:
-      'The session. Every mutating request MUST echo `csrfToken` in `X-CSRF-Token`. The cookie is set separately and is not readable by script.',
-  },
 );
 
 export type RegisterBody = Static<typeof registerBodySchema>;
