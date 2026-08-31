@@ -28,7 +28,7 @@ dependency resolved to real files.
 
 ---
 
-## Task 2: `.github/workflows/deploy.yml`
+## Task 2: `.github/workflows/deploy.yml` — DONE
 
 **Owner:** agent
 
@@ -39,20 +39,25 @@ section.
 
 **Acceptance criteria:**
 
-- [ ] Triggers only on `workflow_run` of `CI` completing with `conclusion == 'success'` on `main`
-- [ ] Checks out `github.event.workflow_run.head_sha`, not `github.sha`
-- [ ] Migration step runs before the Cloud Run deploy step, never after
-- [ ] Auths to GCP via `google-github-actions/auth` with Workload Identity Federation — no JSON key
+- [x] Triggers only on `workflow_run` of `CI` completing with `conclusion == 'success'` on `main`
+- [x] Checks out `github.event.workflow_run.head_sha`, not `github.sha`
+- [x] Migration step runs before the Cloud Run deploy step, never after
+- [x] Auths to GCP via `google-github-actions/auth` with Workload Identity Federation — no JSON key
       secret
-- [ ] `env_vars` passed to `deploy-cloudrun` include `HOST=0.0.0.0` and `TRUST_PROXY=true`, per the
+- [x] `env_vars` passed to `deploy-cloudrun` include `HOST=0.0.0.0` and `TRUST_PROXY=true`, per the
       spec's rationale for both
-- [ ] References exactly the seven secrets in the spec's "GitHub repository secrets" table, by the
+- [x] References exactly the seven secrets in the spec's "GitHub repository secrets" table, by the
       same names
 
 **Verification:**
 
-- [ ] A YAML validator (or GitHub's own workflow parser, on push) accepts the file
-- [ ] Manual check: read the file against the spec's `deploy.yml` section line by line
+- [x] A YAML validator accepts the file (`python3 -c "import yaml; yaml.safe_load(...)"`)
+- [x] Manual check: read the file against the spec's `deploy.yml` section line by line — found and
+      fixed one drift, the `docker build` command was missing `-f apps/api/Dockerfile` (the
+      Dockerfile isn't at the build context root); corrected in both the workflow and the spec
+
+**Not yet verifiable:** whether the workflow actually succeeds against real accounts — that's
+Task 10, after Phase 2.
 
 **Dependencies:** None to *write* — Task 4-9 (the real accounts and secrets) are needed before this
 workflow can actually succeed when it runs (Task 10).

@@ -238,7 +238,7 @@ jobs:
       - name: Build and push image
         run: |
           gcloud auth configure-docker us-central1-docker.pkg.dev
-          docker build -t us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }} .
+          docker build -f apps/api/Dockerfile -t us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }} .
           docker push us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
 
       - name: Deploy to Cloud Run

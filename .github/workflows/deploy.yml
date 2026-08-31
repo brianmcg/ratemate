@@ -1,0 +1,81 @@
+name: Deploy
+
+# Separate from ci.yml so ci.yml's own "Read-only: nothing here publishes,
+# comments or pushes" stays true unmodified. Triggers on ci.yml finishing
+# successfully on main, not on push directly, so a push that fails CI never
+# deploys -- see docs/specs/0012-deployment.md.
+on:
+  workflow_run:
+    workflows: ['CI']
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # required for Workload Identity Federation
+
+jobs:
+  deploy-api:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # head_sha, not github.sha: github.sha on a workflow_run event resolves
+      # to this workflow's own commit, not the CI run's -- head_sha is the
+      # exact commit that passed CI.
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - uses: pnpm/setup@v2
+        with:
+          cache: true
+          require-lockfile: true
+
+      - name: Build
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter schemas run build
+          pnpm --filter api run build
+
+      # MUST precede the Cloud Run deploy step below: a new revision must
+      # never serve traffic against a schema it doesn't expect.
+      - name: Run migrations
+        working-directory: apps/api
+        run: pnpm run db:migrate:dist
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+
+      - id: auth
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@v2
+
+      - name: Build and push image
+        run: |
+          gcloud auth configure-docker us-central1-docker.pkg.dev
+          docker build -f apps/api/Dockerfile -t us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }} .
+          docker push us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
+
+      - name: Deploy to Cloud Run
+        uses: google-github-actions/deploy-cloudrun@v2
+        with:
+          service: ratemate-api
+          region: us-central1
+          image: us-central1-docker.pkg.dev/${{ secrets.GCP_PROJECT_ID }}/ratemate/api:${{ github.event.workflow_run.head_sha }}
+          # HOST=0.0.0.0: apps/api's own default (127.0.0.1) never receives
+          # traffic on Cloud Run. TRUST_PROXY=true: Cloud Run's own front end
+          # is the only path to the container, so trusting it is safe -- see
+          # docs/specs/0012-deployment.md.
+          env_vars: |
+            NODE_ENV=production
+            HOST=0.0.0.0
+            TRUST_PROXY=true
+            DATABASE_URL=${{ secrets.DATABASE_URL }}
+            REDIS_URL=${{ secrets.REDIS_URL }}
+            COOKIE_SECRET=${{ secrets.COOKIE_SECRET }}
+            CORS_ORIGINS=${{ secrets.CORS_ORIGINS }}
+            API_PUBLIC_URL=${{ secrets.API_PUBLIC_URL }}
