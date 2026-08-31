@@ -242,6 +242,9 @@ importers:
       oxlint:
         specifier: 'catalog:'
         version: 1.80.0(oxlint-tsgolint@7.0.2001)
+      oxlint-tsgolint:
+        specifier: 'catalog:'
+        version: 7.0.2001
       prettier:
         specifier: 'catalog:'
         version: 3.9.6
