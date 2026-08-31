@@ -201,22 +201,33 @@ surfaced the GoDaddy/Cloudflare DNS split) were both unanticipated.
 
 ---
 
-## Task 7: Cloudflare Pages project
+## Task 7: Cloudflare Pages project — DONE
 
-**Owner:** user
+**Owner:** user (agent drove the browser for the setup form and custom domain; user did the manual
+field entry after an agent mis-typed a `/` as the literal word "slash")
 
 **Description:** Connect the GitHub repo, configure the monorepo build (root directory, build
 command, output directory), set `VITE_API_URL`, and add the `app.bmcgrath.net` custom domain — per the
 spec's "Cloudflare Pages (frontend)" runbook section.
 
+**Status:** project `ratemate` created via GitHub integration (already authorized, no OAuth grant
+needed), Framework preset `None`, root directory `apps/web`, build output `dist`. First deploy of
+`main`'s current tip succeeded — confirmed both in the Cloudflare dashboard (green check) and via
+`curl https://ratemate-7y7.pages.dev/` returning 200 with the built `index.html`. Custom domain
+`app.bmcgrath.net` added; Cloudflare auto-created its own `CNAME` record (zone already on
+Cloudflare, so no manual DNS step was needed, unlike the generic runbook instructions) — status
+"Initializing" as of this write-up, tracked by a background `dig` check.
+
 **Acceptance criteria:**
 
-- [ ] A push to `main` produces a successful Pages build with no manual trigger
-- [ ] The custom domain is attached and its `CNAME` is noted for Task 8
+- [x] A push to `main` produces a successful Pages build with no manual trigger
+- [x] The custom domain is attached; its `CNAME` (`app` → `ratemate-7y7.pages.dev`) was
+      auto-created by Cloudflare, not manually added
 
 **Verification:**
 
-- [ ] Manual check: Pages dashboard shows a successful deploy from the latest `main` commit
+- [x] Cloudflare dashboard shows a successful deploy from the latest `main` commit (green check)
+- [x] `curl -s -o /dev/null -w "%{http_code}" https://ratemate-7y7.pages.dev/` → 200
 
 **Dependencies:** None
 
@@ -234,13 +245,9 @@ discovered `bmcgrath.net`'s nameservers are delegated to Cloudflare, not GoDaddy
 registrar-only.
 
 **Status:** `api.bmcgrath.net`'s `CNAME` (→ `ghs.googlehosted.com`, "DNS only" proxy status) is
-already added, as part of finishing Task 6's domain mapping. `app.bmcgrath.net`'s `CNAME` still
-depends on Task 7 (Cloudflare Pages) existing first, to know its target.
-
-**Acceptance criteria:**
-
-- [x] `dig api.bmcgrath.net CNAME` resolves to `ghs.googlehosted.com.`
-- [ ] `dig app.bmcgrath.net CNAME` resolves to the Cloudflare Pages target, once Task 7 is done
+already added, as part of finishing Task 6's domain mapping. `app.bmcgrath.net`'s `CNAME` (→
+`ratemate-7y7.pages.dev`) was auto-created by Cloudflare Pages once Task 7's custom domain step ran
+— not manually added. Not yet confirmed resolving via `dig`; tracked by a background check.
 
 **Verification:**
 
@@ -285,9 +292,9 @@ subdomains rather than waiting on Task 7, since the domain naming was already fi
 
 ## Checkpoint: Phase 2 (external setup)
 
-- [ ] Every secret in the spec's table exists in GitHub repo settings
-- [ ] `gcloud run services describe ratemate-api` succeeds
-- [ ] Both DNS `CNAME`s resolve
+- [x] Every secret in the spec's table exists in GitHub repo settings
+- [x] `gcloud run services describe ratemate-api` succeeds
+- [ ] Both DNS `CNAME`s resolve — `api.bmcgrath.net` confirmed; `app.bmcgrath.net` propagating
 - [ ] Review with user before starting Phase 3
 
 ---

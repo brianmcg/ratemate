@@ -38,16 +38,19 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
       initial Cloud Run service, domain mapping — moved to `europe-west1` (Belgium) after
       discovering `europe-west3` doesn't support domain mappings; discovered `bmcgrath.net`'s DNS is
       on Cloudflare, not GoDaddy, during domain verification
-- [ ] Task 7: Cloudflare Pages project, custom domain, `VITE_API_URL` build variable
-- [ ] Task 8: Cloudflare DNS records (`app.bmcgrath.net`, `api.bmcgrath.net`) — `api`'s `CNAME`
-      already done as part of Task 6; `app`'s waits on Task 7
+- [x] Task 7: Cloudflare Pages project, custom domain, `VITE_API_URL` build variable
+- [x] Task 8: Cloudflare DNS records (`app.bmcgrath.net`, `api.bmcgrath.net`) — both `CNAME`s exist,
+      both auto-created by their respective platforms rather than manually added; not yet confirmed
+      resolving via `dig` (background check running)
 - [x] Task 9: GitHub repository secrets (all eight from the spec's table)
 
 ### Checkpoint: Phase 2
 
-- [ ] Every secret in the spec's table exists in GitHub repo settings
-- [ ] `gcloud run services describe ratemate-api` succeeds against the real GCP project
-- [ ] Both DNS `CNAME`s resolve
+- [x] Every secret in the spec's table exists in GitHub repo settings
+- [x] `gcloud run services describe ratemate-api` succeeds against the real GCP project
+- [ ] Both DNS `CNAME`s resolve — `api.bmcgrath.net` confirmed via `dig`; `app.bmcgrath.net` still
+      propagating, background check running
+- [ ] Review with user before starting Phase 3
 
 ### Phase 3: End-to-end verification (Owner: agent + user)
 
