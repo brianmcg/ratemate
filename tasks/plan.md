@@ -1,0 +1,71 @@
+# Implementation Plan: Production deployment
+
+Implements `docs/specs/0012-deployment.md` on `feat/deployment`.
+
+## Overview
+
+Two kinds of work here, tracked in one plan because they're interdependent: repo changes an agent
+can make directly (`Dockerfile`, `deploy.yml`, a README pointer), and external account/DNS setup
+only the account owner can do (Neon, Upstash, GCP, Cloudflare Pages, GoDaddy). The repo changes can
+be written before the accounts exist; they can't be *verified end-to-end* until the accounts do.
+Each task below is tagged with its owner.
+
+## Architecture decisions
+
+See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not repeated here.
+
+## Task list
+
+### Phase 1: Repo foundation (Owner: agent)
+
+- [x] Task 1: `apps/api/Dockerfile` and root `.dockerignore`
+- [ ] Task 2: `.github/workflows/deploy.yml`
+- [ ] Task 3: README "Deployment" pointer
+
+### Checkpoint: Phase 1
+
+- [ ] `docker build -f apps/api/Dockerfile -t ratemate-api .` still succeeds
+- [ ] `deploy.yml` is valid YAML and its steps match the spec's secrets table exactly
+- [ ] Nothing in `ci.yml` changed
+
+### Phase 2: External account setup (Owner: user)
+
+- [ ] Task 4: Neon project
+- [ ] Task 5: Upstash Redis database
+- [ ] Task 6: GCP project, Artifact Registry, deploy service account, Workload Identity Federation,
+      initial Cloud Run service, domain mapping
+- [ ] Task 7: Cloudflare Pages project, custom domain, `VITE_API_URL` build variable
+- [ ] Task 8: GoDaddy DNS records (`app.<domain>`, `api.<domain>`)
+- [ ] Task 9: GitHub repository secrets (all seven from the spec's table)
+
+### Checkpoint: Phase 2
+
+- [ ] Every secret in the spec's table exists in GitHub repo settings
+- [ ] `gcloud run services describe ratemate-api` succeeds against the real GCP project
+- [ ] Both DNS `CNAME`s resolve
+
+### Phase 3: End-to-end verification (Owner: agent + user)
+
+- [ ] Task 10: Merge `feat/deployment` to `main`, confirm CI passes and `deploy.yml` fires and
+      succeeds
+- [ ] Task 11: Full register → login → dashboard smoke test against the production URLs
+
+### Checkpoint: Complete
+
+- [ ] Every numbered item in the spec's "Success criteria" section is met
+- [ ] Spec's `**Status:**` line updated from "draft, awaiting review" to reflect what actually
+      landed, per root `CLAUDE.md`'s rule that a stale status line is worse than none
+- [ ] This plan archived to `docs/plans/0012-deployment.md`, per root `CLAUDE.md`
+
+## Risks and mitigations
+
+| Risk | Impact | Mitigation |
+|---|---|---|
+| `deploy.yml` written against a secrets table that doesn't match what Phase 2 actually produces (e.g. a renamed GCP resource) | Medium — deploy fails on first real run | Task 10 is the first real test; expect at least one fix-up commit adjusting `deploy.yml` to match the real account setup |
+| Phase 2 (external setup) has no automated verification an agent can run | Low | Each Phase 2 task's acceptance criteria names a concrete command/URL the user can check by hand |
+| Cold-start or CORS misconfiguration only surfaces under real cross-origin traffic, not local testing | Medium | Task 11 is a real browser smoke test against the deployed subdomains, not a curl check |
+
+## Open questions
+
+Carried over from the spec, unresolved: GCP region confirmation, Secret Manager vs. GitHub Actions
+secrets, actual domain name. See `docs/specs/0012-deployment.md`'s own "Open questions".
