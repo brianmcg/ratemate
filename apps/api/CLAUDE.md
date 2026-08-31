@@ -122,10 +122,10 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 ## When writing tests
 
 - Route tests use `app.inject()`. The suite MUST NOT bind a port.
-- `startTestApp()` from `src/test/helpers.ts` creates the test database if absent, migrates it, and returns a fresh app. Close it in `after()`.
+- `startTestApp()` from `tests/helpers.ts` creates the test database if absent, migrates it, and returns a fresh app. Close it in `after()`.
 - `resetState(app)` in `beforeEach` clears tables **and** the Redis `ratelimit:*` and `session:*` keys. A surviving session would let one file authenticate as another file's user. The limiter's state outlives an app instance and is shared by every suite — without clearing it one file spends another's allowance and failures depend on file order.
 - The suite is serialised (`--test-concurrency=1`) because suites migrate the same database in `before()`.
-- Assert against typed shapes from `src/test/types.ts` via `response.json<T>()` — `json()` defaults to `any`, so an untyped read of a dropped field silently compares `undefined`.
+- Assert against typed shapes from `tests/types.ts` via `response.json<T>()` — `json()` defaults to `any`, so an untyped read of a dropped field silently compares `undefined`.
 - Tests live in `tests/`, mirroring `src/`, and MUST NOT sit beside the code they cover. A test for `src/utils/session.ts` is `tests/utils/session.test.ts`.
 - Import the code under test through `@api/*`, never a relative path: the mirror means a relative path would climb out of `tests/`.
 - `tsconfig.build.json` sets `rootDir` and excludes `tests/`, so nothing test-related reaches `dist`. `tsconfig.json` carries no `rootDir` and stays inclusive, so `pnpm run typecheck` and the editor still check them.
