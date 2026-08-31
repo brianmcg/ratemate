@@ -10,8 +10,9 @@ const password = 'correct horse battery staple';
 
 test('logs in, restores the session on reload, and logs out', async ({ page, request }) => {
   const email = `e2e-${Date.now()}@example.com`;
+  const name = 'E2E User';
   const registered = await request.post(`${API}/v1/auth/register`, {
-    data: { email, password },
+    data: { email, name, password },
   });
   expect(registered.ok()).toBeTruthy();
 
@@ -21,21 +22,27 @@ test('logs in, restores the session on reload, and logs out', async ({ page, req
   await page.getByRole('button', { name: 'Log in' }).click();
 
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+  await expect(page.getByRole('button', { name })).toBeVisible();
 
   // Reload restores the session through /auth/me rather than bouncing to /login.
   await page.reload();
   await expect(page).toHaveURL(/\/dashboard$/);
-  await expect(page.getByText(`Signed in as ${email}`)).toBeVisible();
+  await expect(page.getByRole('button', { name })).toBeVisible();
 
-  await page.getByRole('button', { name: 'Log out' }).click();
+  // Log out lives behind the header's name dropdown, not a page-level button.
+  await page.getByRole('button', { name }).click();
+  await page.getByRole('menuitem', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
 
 test('redirects a user away from the admin route', async ({ page, request }) => {
   const email = `e2e-guard-${Date.now()}@example.com`;
   expect(
-    (await request.post(`${API}/v1/auth/register`, { data: { email, password } })).ok(),
+    (
+      await request.post(`${API}/v1/auth/register`, {
+        data: { email, name: 'E2E Guard', password },
+      })
+    ).ok(),
   ).toBeTruthy();
 
   await page.goto('/login');
@@ -44,7 +51,7 @@ test('redirects a user away from the admin route', async ({ page, request }) => 
   await page.getByRole('button', { name: 'Log in' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 
-  // ProtectedRoute sends a 'user' session back to its own dashboard.
+  // RequireRole sends a 'user' session back to its own dashboard.
   await page.goto('/admin');
   await expect(page).toHaveURL(/\/dashboard$/);
 });

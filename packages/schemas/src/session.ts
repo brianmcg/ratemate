@@ -8,6 +8,7 @@ export const sessionResponseSchema = Type.Object(
   {
     id: Type.String({ format: 'uuid' }),
     email: Type.String(),
+    name: Type.String(),
     role: roleSchema,
     hotelId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
     csrfToken: Type.String(),

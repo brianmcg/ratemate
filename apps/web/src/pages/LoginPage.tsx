@@ -6,7 +6,7 @@ import { Link, Navigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useAuth } from '@/lib/auth-context';
-import { dashboardPathForRole } from '@/components/ProtectedRoute';
+import { dashboardPathForRole } from '@/components/RequireRole';
 import { LoadingScreen } from '@/components/LoadingScreen';
 import { AuthFormField } from '@/components/AuthFormField';
 import { Translate } from '@/i18n/Translate';

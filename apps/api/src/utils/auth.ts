@@ -12,6 +12,7 @@ export const SESSION_COOKIE = 'sid';
 export type AuthenticatedUser = {
   id: string;
   email: string;
+  name: string;
   role: string;
   // oxlint-disable-next-line typescript/no-restricted-types -- drizzle returns null for a nullable column; mapping it to undefined would only move the check
   hotelId: string | null;
@@ -92,6 +93,7 @@ export const authenticate = async (request: FastifyRequest, reply: FastifyReply)
     .select({
       id: users.id,
       email: users.email,
+      name: users.name,
       role: users.role,
       hotelId: users.hotelId,
     })

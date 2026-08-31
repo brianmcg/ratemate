@@ -24,6 +24,7 @@ const toSessionResponse = (
 ): Static<typeof sessionResponseSchema> => ({
   id: user.id,
   email: user.email,
+  name: user.name,
   // AuthenticatedUser.role mirrors Drizzle's plain-string column; users.ts's
   // CHECK constraint is what actually guarantees these two values.
   role: user.role as Role,

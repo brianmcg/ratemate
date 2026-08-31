@@ -1,5 +1,6 @@
 {
   "common": {
+    "appName": "RateMate",
     "loading": "Loading…",
     "logOut": "Log out",
     "roles": {
@@ -51,8 +52,5 @@
   },
   "admin": {
     "title": "Admin"
-  },
-  "roleLanding": {
-    "signedInAs": "Signed in as {{email}} ({{role}})"
   }
 }
