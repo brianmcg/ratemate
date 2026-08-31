@@ -1,7 +1,11 @@
 {
   "common": {
     "loading": "Loading…",
-    "logOut": "Log out"
+    "logOut": "Log out",
+    "roles": {
+      "admin": "Administrator",
+      "user": "User"
+    }
   },
   "login": {
     "title": "Log in",
