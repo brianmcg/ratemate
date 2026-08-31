@@ -15,7 +15,7 @@ auto-deploying on every push to `main` that passes CI, and documents the one-tim
 
 **Success looks like:** pushing a commit to `main` that passes CI results in the new API revision
 live on Cloud Run and the new frontend build live on Cloudflare Pages within a few minutes, with no
-manual step. `https://api.<domain>/live` and `.../ready` answer 200, `https://app.<domain>` loads
+manual step. `https://api.<domain>/health/live` and `.../health/ready` answer 200, `https://app.<domain>` loads
 and a full register → login → dashboard flow works against the deployed API, Postgres, and Redis.
 
 ## Architecture decisions
@@ -39,7 +39,7 @@ for a benefit — avoiding cold starts — Cloud Run already gets close to for f
 
 ## Scope
 
-**In:** `apps/api/Dockerfile` and `.dockerignore`; `.github/workflows/deploy.yml`; the external
+**In:** `apps/api/Dockerfile` and the root `.dockerignore`; `.github/workflows/deploy.yml`; the external
 one-time setup runbook below (GCP project, Artifact Registry, Cloud Run service, Workload Identity
 Federation, Neon project, Upstash database, Cloudflare Pages project, GoDaddy DNS records); a short
 "Deployment" pointer in the root `README.md`.
@@ -150,7 +150,7 @@ COPY . .
 RUN pnpm install --frozen-lockfile
 RUN pnpm --filter schemas run build
 RUN pnpm --filter api run build
-RUN pnpm --filter api deploy --prod /out
+RUN pnpm --filter api deploy --prod --legacy /out
 
 FROM base AS runtime
 WORKDIR /app
@@ -160,16 +160,25 @@ EXPOSE 8080
 CMD ["node", "dist/index.js"]
 ```
 
-Built and pushed from `.github/workflows/deploy.yml`, not run locally — `docker-compose.yml`
-already covers local Postgres/Redis, and this repo has never needed a local container build.
+`--legacy`: pnpm v10+'s non-legacy `deploy` requires `inject-workspace-packages=true` in `.npmrc`,
+which would switch every developer's local install from symlinked to copied workspace packages —
+too broad a change for what only this one build step needs, so the legacy implementation (which
+needs no such setting) is used instead.
 
-`apps/api/.dockerignore`: `node_modules`, `dist`, `.env`, `tests`, mirroring the root `.gitignore`
-plus the two directories a production image never needs.
+Built and pushed from `.github/workflows/deploy.yml`. Also buildable and runnable locally
+(`docker build -f apps/api/Dockerfile -t ratemate-api .` from the repo root) against the existing
+`docker-compose.yml` Postgres/Redis, for exactly this kind of local verification before a real
+deploy exists — confirmed working: `dist/`, the `schemas` workspace dependency, and
+`@node-rs/argon2`'s native binding all resolve correctly inside the image, and the running
+container's `/health/live` and `/health/ready` both answer 200 with `HOST=0.0.0.0`,
+`DATABASE_URL`/`REDIS_URL` pointed at the compose services, and `COOKIE_SECRET` set.
 
-**To verify during implementation, not assumed settled by this spec:** whether `@node-rs/argon2`
-(a native-binding dependency `apps/api` already carries) ships a prebuilt `linux-x64-musl` binary —
-`node:24-alpine` is musl-based; if no musl build exists, fall back to `node:24.19.0-slim` (glibc,
-larger image, same multi-stage shape otherwise).
+`.dockerignore` (repo root, not `apps/api/` — Docker requires it at the build context root, and the
+context here is the repo root): `node_modules`, `dist`, `.env`, `.git`, `.turbo`, `**/tests`.
+
+`@node-rs/argon2` (a native-binding dependency `apps/api` already carries) does ship a prebuilt
+`linux-x64-musl` binary, confirmed via `npm view @node-rs/argon2 optionalDependencies` and the local
+build above — `node:24.19.0-alpine`'s musl libc needs no fallback to a glibc base image.
 
 ### `.github/workflows/deploy.yml`
 
@@ -299,14 +308,16 @@ repo — all seven secrets in the table above live only in GitHub Actions secret
 
 ## Success criteria
 
-1. `apps/api/Dockerfile` builds locally (`docker build -t ratemate-api .` from the repo root) and
-   the resulting image starts and answers `GET /live` with `{"status":"ok"}` when run with the dev
-   `docker-compose.yml` Postgres/Redis reachable.
+1. `apps/api/Dockerfile` builds locally (`docker build -f apps/api/Dockerfile -t ratemate-api .`
+   from the repo root) and the resulting image starts and answers `GET /health/live` with
+   `{"status":"ok"}` when run with the dev `docker-compose.yml` Postgres/Redis reachable. Verified:
+   built and ran locally against `docker-compose.yml`'s Postgres/Redis with `HOST=0.0.0.0` — both
+   `/health/live` and `/health/ready` answered 200, the latter with `postgres: "up"`, `redis: "up"`.
 2. A push to `main` that passes CI results, within a few minutes and with no manual step, in: a new
    Cloud Run revision serving `https://api.<domain>`, and a new Cloudflare Pages deploy serving
    `https://app.<domain>`.
-3. `https://api.<domain>/live` and `https://api.<domain>/ready` both answer 200 (the latter shows
-   `postgres: "up"` and `redis: "up"`).
+3. `https://api.<domain>/health/live` and `https://api.<domain>/health/ready` both answer 200 (the
+   latter shows `postgres: "up"` and `redis: "up"`).
 4. A push to `main` that fails CI does not trigger `deploy.yml` at all (`workflow_run`'s
    `conclusion` is not `success`).
 5. Registering an account, logging in, and reaching `/dashboard` works end to end against the
@@ -327,5 +338,3 @@ repo — all seven secrets in the table above live only in GitHub Actions secret
    independent of GitHub's own secret access logs.
 3. **Actual domain name** — not needed to write this spec; substitute the real GoDaddy domain
    throughout the runbook when it's executed.
-4. **`@node-rs/argon2` musl compatibility** — flagged above; resolve during implementation by
-   attempting the `node:24-alpine` build first.

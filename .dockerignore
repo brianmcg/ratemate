@@ -1,0 +1,9 @@
+# Docker's own rule: this file must sit at the build context root (repo
+# root, since apps/api/Dockerfile is built with `-f apps/api/Dockerfile .`
+# from here), not next to the Dockerfile it applies to.
+node_modules
+dist
+.env
+.git
+.turbo
+**/tests
