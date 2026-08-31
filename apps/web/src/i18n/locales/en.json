@@ -2,11 +2,7 @@
   "common": {
     "appName": "RateMate",
     "loading": "Loading…",
-    "logOut": "Log out",
-    "roles": {
-      "admin": "Administrator",
-      "user": "User"
-    }
+    "logOut": "Log out"
   },
   "login": {
     "title": "Log in",
