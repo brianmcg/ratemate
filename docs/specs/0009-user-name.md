@@ -1,6 +1,7 @@
 # Spec: required user `name`
 
-**Status:** approved, not yet implemented.
+**Status:** implemented; landed on `feat/user-name` 2026-08-31. Its plan is archived under
+`docs/plans/`.
 **Source:** interview-me session in chat, 2026-08-31 — precedes implementing registration UI.
 **Conventions:** `CLAUDE.md` (root and `apps/api/`) governs. This spec adds to it and MUST NOT
 contradict it.
