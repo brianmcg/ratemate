@@ -68,7 +68,7 @@ workflow can actually succeed when it runs (Task 10).
 
 ---
 
-## Task 3: README "Deployment" pointer
+## Task 3: README "Deployment" pointer — DONE
 
 **Owner:** agent
 
@@ -77,12 +77,13 @@ section — not a duplicate of the spec's content.
 
 **Acceptance criteria:**
 
-- [ ] A "## Deployment" section exists after "## Commands"
-- [ ] It's three lines or fewer and links to `docs/specs/0012-deployment.md`
+- [x] A "## Deployment" section exists after "## Commands"
+- [x] It's three lines or fewer and links to `docs/specs/0012-deployment.md`
 
 **Verification:**
 
-- [ ] Manual check: read the rendered section
+- [x] Manual check: read the rendered section
+- [x] `npx prettier --check README.md` passes
 
 **Dependencies:** None
 

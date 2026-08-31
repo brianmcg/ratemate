@@ -20,7 +20,7 @@ See `docs/specs/0012-deployment.md`'s "Architecture decisions" table — not rep
 
 - [x] Task 1: `apps/api/Dockerfile` and root `.dockerignore`
 - [x] Task 2: `.github/workflows/deploy.yml`
-- [ ] Task 3: README "Deployment" pointer
+- [x] Task 3: README "Deployment" pointer
 
 ### Checkpoint: Phase 1
 

@@ -33,3 +33,9 @@ Each runs the same script across every package that declares it, via `turbo`:
 | `pnpm test`         | Run every app's test suite        |
 
 Scope any of these to one package with `--filter`, e.g. `pnpm --filter api run test`.
+
+## Deployment
+
+Production deploys on every push to `main` that passes CI — see
+`docs/specs/0012-deployment.md` for the architecture, the one-time external
+setup, and the deploy workflow.
