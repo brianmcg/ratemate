@@ -4,7 +4,7 @@ import { findAllUsers } from './users.service.js';
 import {
   authenticate,
   errorResponse,
-  LIST_ALL_USERS,
+  MANAGE_ANY_USER,
   mapPage,
   paginationQuerySchema,
   requirePermission,
@@ -13,7 +13,7 @@ import {
 // Not hotel-scoped, so it sits outside the hotels tree with its own guard.
 export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
-  fastify.addHook('preHandler', requirePermission(LIST_ALL_USERS));
+  fastify.addHook('preHandler', requirePermission(MANAGE_ANY_USER));
 
   fastify.get(
     '/',
