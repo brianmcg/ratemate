@@ -29,7 +29,7 @@ the checklist `/build` and similar tooling track against.
 
 ## Phase 3: Users API
 
-- [ ] Task 8: Users CRUD — schema, service, routes
+- [x] Task 8: Users CRUD — schema, service, routes
 
 ### Checkpoint: Users API
 - [ ] `pnpm --filter api run {lint,typecheck,format:check,test,build}` passes

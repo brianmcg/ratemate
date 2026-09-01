@@ -59,7 +59,7 @@ Restated from the spec, since they drive task ordering:
 
 ### Phase 3: Users admin CRUD (API)
 
-- [ ] Task 8: Users CRUD — schema, service, routes
+- [x] Task 8: Users CRUD — schema, service, routes
 
 ### Checkpoint: Users API
 
