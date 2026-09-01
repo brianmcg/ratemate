@@ -202,8 +202,8 @@ describe('openapi document', () => {
   });
 
   test('carries every route, and nothing else', () => {
-    assert.equal(Object.keys(document.paths).length, 9);
-    assert.equal(operations().length, 12);
+    assert.equal(Object.keys(document.paths).length, 10);
+    assert.equal(operations().length, 16);
   });
 
   test('reaches every mounted prefix', () => {
@@ -330,7 +330,7 @@ describe('openapi document', () => {
       }
     }
 
-    assert.equal(declared, 2);
+    assert.equal(declared, 3);
     assert.deepEqual(undocumented, []);
   });
 

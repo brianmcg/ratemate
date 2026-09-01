@@ -1,19 +1,31 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
-import { accountListResponseSchema, toAccountResponse } from './users.schema.js';
-import { findAllUsers } from './users.service.js';
+import { Type } from 'typebox';
+import {
+  accountListResponseSchema,
+  accountSchema,
+  toAccountResponse,
+  userCreateBodySchema,
+  userParametersSchema,
+  userUpdateBodySchema,
+} from './users.schema.js';
+import { createUser, deleteUser, findAllUsers, findUserById, updateUser } from './users.service.js';
+import { sessionAndCsrf } from '@api/openapi.js';
 import {
   authenticate,
   errorResponse,
   MANAGE_ANY_USER,
   mapPage,
   paginationQuerySchema,
+  requireCsrf,
   requirePermission,
+  UserNotFound,
 } from '@api/utils/index.js';
 
 // Not hotel-scoped, so it sits outside the hotels tree with its own guard.
 export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.addHook('preHandler', authenticate);
   fastify.addHook('preHandler', requirePermission(MANAGE_ANY_USER));
+  fastify.addHook('preHandler', requireCsrf);
 
   fastify.get(
     '/',
@@ -36,6 +48,125 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       const page = await findAllUsers(request.db, request.query);
 
       return mapPage(page, toAccountResponse);
+    },
+  );
+
+  fastify.post(
+    '/',
+    {
+      schema: {
+        tags: ['Users'],
+        summary: 'Create an account',
+        security: sessionAndCsrf,
+        body: userCreateBodySchema,
+        response: {
+          201: accountSchema,
+          400: errorResponse[400],
+          401: errorResponse[401],
+          403: errorResponse[403],
+          409: errorResponse[409],
+          429: errorResponse[429],
+          500: errorResponse[500],
+        },
+      },
+    },
+    async (request, reply) => {
+      const user = await createUser(request.db, request.body);
+
+      return reply.code(201).send(toAccountResponse(user));
+    },
+  );
+
+  fastify.get(
+    '/:userId',
+    {
+      schema: {
+        tags: ['Users'],
+        summary: 'Read an account',
+        params: userParametersSchema,
+        response: {
+          200: accountSchema,
+          400: errorResponse[400],
+          401: errorResponse[401],
+          403: errorResponse[403],
+          404: errorResponse[404],
+          429: errorResponse[429],
+          500: errorResponse[500],
+        },
+      },
+    },
+    async (request) => {
+      const user = await findUserById(request.db, request.params.userId);
+
+      if (!user) {
+        throw new UserNotFound();
+      }
+
+      return toAccountResponse(user);
+    },
+  );
+
+  fastify.patch(
+    '/:userId',
+    {
+      schema: {
+        tags: ['Users'],
+        summary: 'Edit an account',
+        security: sessionAndCsrf,
+        params: userParametersSchema,
+        body: userUpdateBodySchema,
+        response: {
+          200: accountSchema,
+          400: errorResponse[400],
+          401: errorResponse[401],
+          403: errorResponse[403],
+          404: errorResponse[404],
+          409: errorResponse[409],
+          429: errorResponse[429],
+          500: errorResponse[500],
+        },
+      },
+    },
+    async (request) => {
+      const user = await updateUser(request.db, request.params.userId, request.body);
+
+      if (!user) {
+        throw new UserNotFound();
+      }
+
+      return toAccountResponse(user);
+    },
+  );
+
+  fastify.delete(
+    '/:userId',
+    {
+      schema: {
+        tags: ['Users'],
+        summary: 'Delete an account',
+        security: sessionAndCsrf,
+        params: userParametersSchema,
+        response: {
+          // Fastify sends no body for a 204 whatever this says. The type provider
+          // derives the codes reply.code() accepts here, so omitting it is an error.
+          204: Type.Null({ description: 'The account is gone, along with any hotel it owned.' }),
+          400: errorResponse[400],
+          401: errorResponse[401],
+          403: errorResponse[403],
+          404: errorResponse[404],
+          429: errorResponse[429],
+          500: errorResponse[500],
+        },
+      },
+    },
+    async (request, reply) => {
+      const deleted = await deleteUser(request.db, request.params.userId);
+
+      if (!deleted) {
+        throw new UserNotFound();
+      }
+
+      return reply.code(204).send(null);
     },
   );
 };

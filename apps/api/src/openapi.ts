@@ -46,7 +46,7 @@ export const openapiOptions: SwaggerOptions = {
       { name: 'Health', description: 'Liveness and readiness, outside the version prefix.' },
       { name: 'Auth', description: 'Sessions. Register and login are the only anonymous routes.' },
       { name: 'Hotels', description: 'One tree, addressed by `me` or by uuid.' },
-      { name: 'Users', description: 'Every account, which only the operator may list.' },
+      { name: 'Users', description: 'Every account, managed only by the operator.' },
     ],
   },
 };

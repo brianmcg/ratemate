@@ -19,7 +19,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 - `src/routes/hotels/` — the hotel tree. Everything hotel-scoped mounts beneath `/:hotelId`.
 - `src/routes/docs/` — `docsPlugin`, which registers the generator and the UI at `/docs`, or nothing. Gated on `DOCS_ENABLED`. This is for external consumers (`/docs`, a future partner integration) — `apps/web` does not read it; see `packages/schemas`.
 - `src/routes/scope.ts` — resolves and authorizes which hotel a request operates on. One file, one decision.
-- `src/routes/auth/`, `routes/users/` — not hotel-scoped: sessions, and the operator's account listing. Both import `roleSchema`/`Role` from `schemas` rather than declaring their own — see the root package's `packages/schemas` entry.
+- `src/routes/auth/`, `routes/users/` — not hotel-scoped: sessions, and the operator's account management. Both import `roleSchema`/`Role` from `schemas` rather than declaring their own — see the root package's `packages/schemas` entry.
 - `src/utils/` — `env`, `logger`, `redis`, `rate-limit`, `errors`, `db-errors`, `auth`, `session`, `password`, `pagination`, `keyset`; barrelled at `@api/utils`. Role is not here — it moved to `packages/schemas` once `apps/web` needed the same type.
 - `tests/` — every test, mirroring `src/`. `helpers.ts` (`startTestApp`, `resetState`, `registerUser`, `loginAs`, `loginAsAdmin`) and `types.ts` (response shapes) sit at its root, aliased to `@tests/*`.
 - `src/fastify.d.ts` — `FastifyInstance`/`FastifyRequest` augmentation for `db`, `redis`, `user` and `hotelId`.
@@ -137,7 +137,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 - Role and hotel are read from the database on every request, never carried in the cookie, so a change takes effect at once.
 - The rate limiter's `skipOnError` MUST NOT extend to authentication. A Redis outage serves traffic unlimited but MUST fail a login closed.
 - Login answers one message for a wrong password and an unknown address, and spends `verifyDummy()` on the unknown branch so it is not the faster answer.
-- There is no HTTP path to the `admin` role. The column default and `pnpm run db:seed` are the only two writers.
+- `POST /v1/users` and `PATCH /v1/users/{id}`, both reachable only by an existing admin, are the HTTP paths to the `admin` role. `pnpm run db:seed` remains the only *self-service* path — the one that works with no admin yet to call the API.
 
 ## When scoping a route to a hotel
 
