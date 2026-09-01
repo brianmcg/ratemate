@@ -69,7 +69,7 @@ Restated from the spec, since they drive task ordering:
 
 ### Phase 4: Admin UI (web)
 
-- [ ] Task 9: Shared list/form primitives + Hotels CRUD UI
+- [x] Task 9: Shared list/form primitives + Hotels CRUD UI
 - [ ] Task 10: Users CRUD UI
 
 ### Checkpoint: Complete

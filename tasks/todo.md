@@ -38,7 +38,7 @@ the checklist `/build` and similar tooling track against.
 
 ## Phase 4: Admin UI
 
-- [ ] Task 9: Shared list/form primitives + Hotels CRUD UI
+- [x] Task 9: Shared list/form primitives + Hotels CRUD UI
 - [ ] Task 10: Users CRUD UI
 
 ### Checkpoint: Complete
