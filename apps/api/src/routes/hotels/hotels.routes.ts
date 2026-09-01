@@ -14,7 +14,6 @@ import {
   renameOwnHotel,
 } from './hotels.service.js';
 import { sessionAndCsrf } from '@api/openapi.js';
-import { roomRoutes } from '@api/routes/rooms/rooms.routes.js';
 import { hotelScopeParametersSchema, resolveHotelScope } from '@api/routes/scope.js';
 import {
   AdminCannotOwnHotel,
@@ -97,21 +96,18 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
   );
 
-  // Mounted inside the scope hook above, so it is authorized by construction.
-  await fastify.register(roomRoutes, { prefix: '/rooms' });
-
   fastify.delete(
     '/',
     {
       schema: {
         tags: ['Hotels'],
-        summary: 'Delete a hotel and its rooms',
+        summary: 'Delete a hotel',
         security: sessionAndCsrf,
         params: hotelScopeParametersSchema,
         response: {
           // Fastify sends no body for a 204 whatever this says. The type provider
           // derives the codes reply.code() accepts here, so omitting it is an error.
-          204: Type.Null({ description: 'The hotel is gone, and its rooms with it.' }),
+          204: Type.Null({ description: 'The hotel is gone.' }),
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -122,7 +118,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
-      // Cascades the rooms and nulls the owner's hotel_id, so the account survives.
+      // Nulls the owner's hotel_id, so the account survives.
       await deleteOwnHotel(request.db, request.hotelId);
 
       return reply.code(204).send(null);

@@ -63,7 +63,7 @@ export const renameOwnHotel = async (
   return hotel;
 };
 
-// The rooms key cascades and the users key sets null, so one statement suffices.
+// The users key sets null, so this one statement leaves the owner's account intact.
 export const deleteOwnHotel = async (database: Database, hotelId: string): Promise<void> => {
   await database.delete(hotels).where(eq(hotels.id, hotelId));
 };

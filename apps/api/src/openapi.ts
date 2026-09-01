@@ -24,7 +24,7 @@ export const openapiOptions: SwaggerOptions = {
     openapi: '3.1.0',
     info: {
       title: 'Hotel API',
-      description: 'Sessions, hotels and the rooms beneath them.',
+      description: 'Sessions and hotels.',
       version: '1.0.0',
     },
     // The base URL a client generated from this document will call.
@@ -46,7 +46,6 @@ export const openapiOptions: SwaggerOptions = {
       { name: 'Health', description: 'Liveness and readiness, outside the version prefix.' },
       { name: 'Auth', description: 'Sessions. Register and login are the only anonymous routes.' },
       { name: 'Hotels', description: 'One tree, addressed by `me` or by uuid.' },
-      { name: 'Rooms', description: 'Mounted beneath a hotel, and authorized by that path.' },
       { name: 'Users', description: 'Every account, which only the operator may list.' },
     ],
   },

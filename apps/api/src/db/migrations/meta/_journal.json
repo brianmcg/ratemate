@@ -71,6 +71,13 @@
       "when": 1788181663493,
       "tag": "0009_groovy_slayback",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1788277666090,
+      "tag": "0010_sleepy_preak",
+      "breakpoints": true
     }
   ]
 }
