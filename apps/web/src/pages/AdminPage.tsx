@@ -1,5 +1,6 @@
 import { useAuth } from '@/lib/auth-context';
 import { HotelsSection } from '@/components/admin/HotelsSection';
+import { UsersSection } from '@/components/admin/UsersSection';
 import { Translate } from '@/i18n/Translate';
 
 function AdminPage() {
@@ -15,6 +16,7 @@ function AdminPage() {
         <Translate i18nKey="admin.title" />
       </h1>
       <HotelsSection csrfToken={auth.session.csrfToken} />
+      <UsersSection csrfToken={auth.session.csrfToken} />
     </div>
   );
 }

@@ -88,6 +88,39 @@
           "alreadyOwned": "That account already owns a hotel."
         }
       }
+    },
+    "users": {
+      "title": "Users",
+      "create": "Add user",
+      "deleteTitle": "Delete user",
+      "deleteDescription": "Delete \"{{name}}\"? This cannot be undone, and any hotel they own is deleted with them.",
+      "roles": {
+        "admin": "Admin",
+        "user": "User"
+      },
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "role": "Role",
+        "hotel": "Hotel"
+      },
+      "form": {
+        "createTitle": "Add user",
+        "editTitle": "Edit user",
+        "nameLabel": "Name",
+        "emailLabel": "Email",
+        "roleLabel": "Role",
+        "passwordLabel": "Password",
+        "newPasswordLabel": "New password (leave blank to keep unchanged)",
+        "validation": {
+          "nameRequired": "Name is required",
+          "emailRequired": "Email is required",
+          "passwordTooShort": "Password must be at least 8 characters"
+        },
+        "errors": {
+          "emailTaken": "That email is already registered."
+        }
+      }
     }
   }
 }
