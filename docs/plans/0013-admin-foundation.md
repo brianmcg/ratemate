@@ -41,9 +41,9 @@ Restated from the spec, since they drive task ordering:
 
 ### Checkpoint: Foundation
 
-- [ ] `pnpm --filter api run {lint,typecheck,format:check,test,build}` passes
-- [ ] `pnpm --filter api run db:migrate` applies cleanly against a fresh database
-- [ ] `grep -rn "rooms" apps/api/src apps/api/tests` (case-insensitive) returns nothing
+- [x] `pnpm --filter api run {lint,typecheck,format:check,test,build}` passes
+- [x] `pnpm --filter api run db:migrate` applies cleanly against a fresh database
+- [x] `grep -rn "rooms" apps/api/src apps/api/tests` (case-insensitive) returns nothing
 - [ ] Review with human before proceeding — this phase is the one with real migration risk
 
 ### Phase 2: Ownership-flip ripple + Hotels admin CRUD
@@ -53,9 +53,9 @@ Restated from the spec, since they drive task ordering:
 
 ### Checkpoint: Hotels
 
-- [ ] `pnpm --filter api run {lint,typecheck,format:check,test,build}` passes
-- [ ] Login, `/auth/me`, and register all report the correct `hotelId` (null, or the owned hotel)
-- [ ] An admin can create a hotel for another user, and reassign an existing hotel's owner
+- [x] `pnpm --filter api run {lint,typecheck,format:check,test,build}` passes
+- [x] Login, `/auth/me`, and register all report the correct `hotelId` (null, or the owned hotel)
+- [x] An admin can create a hotel for another user, and reassign an existing hotel's owner
 
 ### Phase 3: Users admin CRUD (API)
 
@@ -63,20 +63,20 @@ Restated from the spec, since they drive task ordering:
 
 ### Checkpoint: Users API
 
-- [ ] `pnpm --filter api run {lint,typecheck,format:check,test,build}` passes
-- [ ] Admin can create, view, edit (including role), and delete a user via the API
-- [ ] Deleting a user who owns a hotel also deletes that hotel
+- [x] `pnpm --filter api run {lint,typecheck,format:check,test,build}` passes
+- [x] Admin can create, view, edit (including role), and delete a user via the API
+- [x] Deleting a user who owns a hotel also deletes that hotel
 
 ### Phase 4: Admin UI (web)
 
 - [x] Task 9: Shared list/form primitives + Hotels CRUD UI
-- [ ] Task 10: Users CRUD UI
+- [x] Task 10: Users CRUD UI
 
 ### Checkpoint: Complete
 
-- [ ] `pnpm --filter web run {lint,typecheck,format:check,test,build}` passes
-- [ ] `/admin` lists Hotels and Users, each with working create/view/edit/delete
-- [ ] Every success criterion in `docs/specs/0013-admin-foundation.md` is met
+- [x] `pnpm --filter web run {lint,typecheck,format:check,test,build}` passes
+- [x] `/admin` lists Hotels and Users, each with working create/view/edit/delete
+- [x] Every success criterion in `docs/specs/0013-admin-foundation.md` is met
 - [ ] Ready for the human to review the branch
 
 ---
