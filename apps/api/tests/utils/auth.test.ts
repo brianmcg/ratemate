@@ -1,7 +1,7 @@
 /* oxlint-disable typescript/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { authenticate, requireAdmin, SESSION_COOKIE } from '@api/utils/auth.js';
+import { authenticate, MANAGE_ANY_HOTEL, requirePermission, SESSION_COOKIE } from '@api/utils/auth.js';
 import { createSession } from '@api/utils/session.js';
 import type { AppInstance } from '@api/app.js';
 import { users } from '@api/db/schema/index.js';
@@ -15,9 +15,11 @@ describe('authentication preHandlers', () => {
 
     // Probe routes, so the preHandlers are exercised without a real route's schema.
     app.get('/probe/authenticate', { preHandler: authenticate }, async (request) => request.user);
-    app.get('/probe/admin', { preHandler: [authenticate, requireAdmin] }, async () => ({
-      ok: true,
-    }));
+    app.get(
+      '/probe/admin',
+      { preHandler: [authenticate, requirePermission(MANAGE_ANY_HOTEL)] },
+      async () => ({ ok: true }),
+    );
   });
 
   beforeEach(async () => {
@@ -99,7 +101,7 @@ describe('authentication preHandlers', () => {
     assert.equal(response.statusCode, 401);
   });
 
-  test('requireAdmin refuses an ordinary user', async () => {
+  test('requirePermission refuses a role lacking the permission', async () => {
     const user = await makeUser();
 
     const response = await app.inject({
@@ -110,7 +112,7 @@ describe('authentication preHandlers', () => {
     assert.equal(response.statusCode, 403);
   });
 
-  test('requireAdmin passes the admin', async () => {
+  test('requirePermission passes a role holding the permission', async () => {
     const user = await makeUser({ role: 'admin' });
 
     const response = await app.inject({

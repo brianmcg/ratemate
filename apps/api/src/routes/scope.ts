@@ -3,7 +3,7 @@ import type { FastifyRequest } from 'fastify';
 import { Type } from 'typebox';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels } from '@api/db/schema/index.js';
-import { HotelNotFound, NoHotel } from '@api/utils/index.js';
+import { HotelNotFound, MANAGE_ANY_HOTEL, NoHotel, resolveScope } from '@api/utils/index.js';
 
 // `me` means the caller's own hotel: restating an id the server already holds is
 // an opportunity to send the wrong one.
@@ -38,24 +38,17 @@ export const resolveHotelScope = async (request: FastifyRequest): Promise<string
     return request.user.hotelId;
   }
 
-  if (request.user.role === 'admin') {
-    // Fetched, not counted, so an unknown hotel answers 404 rather than scoping to
-    // nothing and reading as "no rooms". Handed on, so a handler need not re-read it.
-    const hotel = await findHotel(request.db, hotelId);
+  // Handed on, so a handler need not re-read a row the bypass branch already fetched.
+  const resource = await resolveScope(request, hotelId, {
+    ownsById: (user, id) => user.hotelId === id,
+    bypassPermission: MANAGE_ANY_HOTEL,
+    lookup: findHotel,
+    notFound: () => new HotelNotFound(),
+  });
 
-    if (!hotel) {
-      throw new HotelNotFound();
-    }
-
-    request.resolvedHotel = hotel;
-
-    return hotelId;
+  if (resource) {
+    request.resolvedHotel = resource;
   }
 
-  if (request.user.hotelId === hotelId) {
-    return hotelId;
-  }
-
-  // Existence is not disclosed, so this is 404 rather than 403.
-  throw new HotelNotFound();
+  return hotelId;
 };

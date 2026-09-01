@@ -2,9 +2,11 @@ import { timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { eq } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { Role } from 'schemas';
 import { AdminRequired, AuthenticationRequired, CsrfTokenInvalid } from './errors.js';
 import { env } from './env.js';
 import { readSession } from './session.js';
+import type { Database } from '@api/db/index.js';
 import { users } from '@api/db/schema/index.js';
 
 export const SESSION_COOKIE = 'sid';
@@ -113,9 +115,65 @@ export const authenticate = async (request: FastifyRequest, reply: FastifyReply)
   void setSessionCookie(reply, unsigned.value);
 };
 
-// Only for the two routes that are not hotel-scoped and so have no resolver.
-export const requireAdmin = async (request: FastifyRequest): Promise<void> => {
-  if (request.user.role !== 'admin') {
-    throw new AdminRequired();
+export const MANAGE_ANY_HOTEL = 'manage-any-hotel';
+export const LIST_ALL_USERS = 'list-all-users';
+
+export type Permission = typeof MANAGE_ANY_HOTEL | typeof LIST_ALL_USERS;
+
+// What each role can do lives here, as data. No other function in this file
+// names a role — a check asks for a permission, never for 'admin' by name.
+const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
+  admin: [MANAGE_ANY_HOTEL, LIST_ALL_USERS],
+  user: [],
+};
+
+export const hasPermission = (request: FastifyRequest, permission: Permission): boolean => {
+  // AuthenticatedUser.role mirrors Drizzle's plain-string column, not the Role
+  // union, so a role the CHECK constraint should have refused fails closed
+  // here rather than throwing on a missing lookup.
+  const permissions: readonly Permission[] | undefined = (
+    ROLE_PERMISSIONS as Record<string, readonly Permission[]>
+  )[request.user.role];
+
+  return permissions?.includes(permission) ?? false;
+};
+
+// For a route with no resource to resolve, so there is nothing for resolveScope
+// to check ownership against.
+export const requirePermission =
+  (permission: Permission) =>
+  async (request: FastifyRequest): Promise<void> => {
+    if (!hasPermission(request, permission)) {
+      throw new AdminRequired();
+    }
+  };
+
+// Ownership by id costs no query; only the permission-bypass path fetches, to
+// confirm the id exists and so a caller need not re-read the row it just used.
+export const resolveScope = async <T>(
+  request: FastifyRequest,
+  id: string,
+  options: {
+    ownsById: (user: AuthenticatedUser, id: string) => boolean;
+    bypassPermission: Permission;
+    lookup: (db: Database, id: string) => Promise<T | undefined>;
+    notFound: () => Error;
+  },
+): Promise<T | undefined> => {
+  if (options.ownsById(request.user, id)) {
+    return undefined;
   }
+
+  if (hasPermission(request, options.bypassPermission)) {
+    const resource = await options.lookup(request.db, id);
+
+    if (!resource) {
+      throw options.notFound();
+    }
+
+    return resource;
+  }
+
+  // Existence is not disclosed, so this is 404 rather than 403.
+  throw options.notFound();
 };

@@ -20,10 +20,12 @@ import {
   AdminCannotOwnHotel,
   authenticate,
   errorResponse,
+  hasPermission,
   mapPage,
   HotelNotFound,
+  MANAGE_ANY_HOTEL,
   paginationQuerySchema,
-  requireAdmin,
+  requirePermission,
   requireCsrf,
 } from '@api/utils/index.js';
 
@@ -138,7 +140,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
   fastify.get(
     '/',
     {
-      preHandler: requireAdmin,
+      preHandler: requirePermission(MANAGE_ANY_HOTEL),
       schema: {
         tags: ['Hotels'],
         summary: 'List every hotel',
@@ -182,7 +184,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request, reply) => {
       // The operator owns no hotel, and `me` depends on that staying true.
-      if (request.user.role === 'admin') {
+      if (hasPermission(request, MANAGE_ANY_HOTEL)) {
         throw new AdminCannotOwnHotel();
       }
 
