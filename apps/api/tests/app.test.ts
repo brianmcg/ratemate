@@ -367,3 +367,44 @@ describe('openapi document', () => {
     assert.deepEqual(slashed, []);
   });
 });
+
+// @fastify/cors defaults `methods` to 'GET,HEAD,POST' — apps/web's admin UI
+// found this the hard way: a cross-origin PATCH/DELETE preflights fine but the
+// browser then refuses to send the real request, which never reaches this
+// server at all and so is invisible to every other test here.
+describe('cors', () => {
+  let app: AppInstance;
+
+  before(async () => {
+    app = await startTestApp();
+  });
+
+  beforeEach(async () => {
+    await resetState(app);
+  });
+
+  after(async () => {
+    await app.close();
+  });
+
+  test('preflights a mutating verb from an allowed origin', async () => {
+    const origin = env.CORS_ORIGINS[0] ?? '';
+
+    const response = await app.inject({
+      method: 'OPTIONS',
+      url: '/v1/hotels/00000000-0000-4000-8000-000000000000',
+      headers: {
+        origin,
+        'access-control-request-method': 'PATCH',
+        'access-control-request-headers': 'content-type,x-csrf-token',
+      },
+    });
+
+    const allowed = String(response.headers['access-control-allow-methods'] ?? '')
+      .split(',')
+      .map((method) => method.trim());
+
+    assert.ok(allowed.includes('PATCH'), `PATCH MUST be allowed, got: ${allowed.join(', ')}`);
+    assert.ok(allowed.includes('DELETE'), `DELETE MUST be allowed, got: ${allowed.join(', ')}`);
+  });
+});

@@ -54,6 +54,11 @@ export const buildApp = async () => {
     maxAge: 600,
     origin: env.CORS_ORIGINS,
     credentials: true,
+    // The plugin's own default is 'GET,HEAD,POST' — every mutating verb this
+    // API answers with (PATCH, DELETE, and PUT for symmetry) MUST be listed
+    // explicitly, or a cross-origin PATCH/DELETE never reaches the server at
+    // all: the browser blocks it after a preflight that omits the method.
+    methods: ['GET', 'HEAD', 'POST', 'PATCH', 'PUT', 'DELETE'],
   });
 
   // MUST precede every route plugin: a route resolves Type.Ref against the
