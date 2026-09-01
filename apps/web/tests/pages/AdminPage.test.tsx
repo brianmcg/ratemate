@@ -1,0 +1,47 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { MemoryRouter } from 'react-router';
+import { describe, expect, it } from 'vitest';
+import { AuthProvider } from '@/lib/auth-context';
+import AdminPage from '@/pages/AdminPage';
+import { server } from '@tests/msw/server';
+
+const meUrl = 'http://localhost:8080/v1/auth/me';
+
+function renderAdminPage() {
+  server.use(
+    http.get(meUrl, () =>
+      HttpResponse.json({
+        id: 'a3d2f6c0-52f1-4b4b-9b9b-2f4d6c0a1b2c',
+        email: 'admin@example.com',
+        name: 'Admin Jane',
+        role: 'admin',
+        hotelId: null,
+        csrfToken: 'csrf-token',
+      }),
+    ),
+  );
+  const queryClient = new QueryClient();
+  render(
+    <QueryClientProvider client={queryClient}>
+      <AuthProvider>
+        <MemoryRouter initialEntries={['/admin']}>
+          <AdminPage />
+        </MemoryRouter>
+      </AuthProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe('AdminPage', () => {
+  it('links to each resource instead of listing them inline', async () => {
+    renderAdminPage();
+
+    const hotelsLink = await screen.findByRole('link', { name: /Hotels/ });
+    const usersLink = screen.getByRole('link', { name: /Users/ });
+
+    expect(hotelsLink).toHaveAttribute('href', '/admin/hotels');
+    expect(usersLink).toHaveAttribute('href', '/admin/users');
+  });
+});

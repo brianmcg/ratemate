@@ -8,6 +8,8 @@ import LoginPage from '@/pages/LoginPage';
 import RegisterPage from '@/pages/RegisterPage';
 import DashboardPage from '@/pages/DashboardPage';
 import AdminPage from '@/pages/AdminPage';
+import AdminHotelsPage from '@/pages/AdminHotelsPage';
+import AdminUsersPage from '@/pages/AdminUsersPage';
 
 function RootRedirect() {
   const auth = useAuth();
@@ -39,6 +41,22 @@ export function AppRoutes() {
             element={
               <RequireRole role="admin">
                 <AdminPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/hotels"
+            element={
+              <RequireRole role="admin">
+                <AdminHotelsPage />
+              </RequireRole>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <RequireRole role="admin">
+                <AdminUsersPage />
               </RequireRole>
             }
           />

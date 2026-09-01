@@ -48,6 +48,10 @@
   },
   "admin": {
     "title": "Admin",
+    "nav": {
+      "hotelsDescription": "Create, view, edit, and delete hotels.",
+      "usersDescription": "Create, view, edit, and delete user accounts."
+    },
     "common": {
       "cancel": "Cancel",
       "save": "Save",
