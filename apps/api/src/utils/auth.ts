@@ -3,7 +3,7 @@ import { Buffer } from 'node:buffer';
 import { eq } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { Role } from 'schemas';
-import { AdminRequired, AuthenticationRequired, CsrfTokenInvalid } from './errors.js';
+import { AuthenticationRequired, CsrfTokenInvalid, PermissionRequired } from './errors.js';
 import { env } from './env.js';
 import { readSession } from './session.js';
 import type { Database } from '@api/db/index.js';
@@ -138,18 +138,19 @@ export const hasPermission = (request: FastifyRequest, permission: Permission): 
   return permissions?.includes(permission) ?? false;
 };
 
-// For a route with no resource to resolve, so there is nothing for resolveScope
-// to check ownership against.
 export const requirePermission =
   (permission: Permission) =>
   async (request: FastifyRequest): Promise<void> => {
     if (!hasPermission(request, permission)) {
-      throw new AdminRequired();
+      throw new PermissionRequired();
     }
   };
 
-// Ownership by id costs no query; only the permission-bypass path fetches, to
-// confirm the id exists and so a caller need not re-read the row it just used.
+// Generic scoping primitive for any owned resource: an owner reaches their own
+// row for free, and every other caller needs a permission to bypass ownership
+// at all. Fetching only on the bypass path means an owner's request costs no
+// query here, and a caller granted the bypass gets the row handed back so it
+// need not be re-read.
 export const resolveScope = async <T>(
   request: FastifyRequest,
   id: string,

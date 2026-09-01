@@ -38,7 +38,6 @@ export const resolveHotelScope = async (request: FastifyRequest): Promise<string
     return request.user.hotelId;
   }
 
-  // Handed on, so a handler need not re-read a row the bypass branch already fetched.
   const resource = await resolveScope(request, hotelId, {
     ownsById: (user, id) => user.hotelId === id,
     bypassPermission: MANAGE_ANY_HOTEL,

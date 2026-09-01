@@ -153,7 +153,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 - Scope MUST be a `WHERE` clause on every statement, including the pagination count, never a check applied after a row is fetched. A missed check reads another hotel's data; a missing clause returns nothing.
 - Another hotel answers **404, not 403**, on every verb. Its existence is not disclosed.
 - The body and query schemas keep `additionalProperties: false`. The hotel id belongs in the **path**, where it is authorized; a hotel id in a body or query is a 400.
-- Only two routes are not hotel-scoped and so need an explicit `requireAdmin`: `GET /v1/hotels` and `GET /v1/users`. Everything else defers to the resolver.
+- Only two routes are not hotel-scoped and so need an explicit `requirePermission`: `GET /v1/hotels` (`MANAGE_ANY_HOTEL`) and `GET /v1/users` (`LIST_ALL_USERS`). Everything else defers to the resolver.
 - The operator owns no hotel, and `me` depends on that. `POST /v1/hotels` MUST refuse an administrator.
 
 ## When adding a mutating route

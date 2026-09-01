@@ -55,9 +55,9 @@ export const InvalidCredentials = createError(
   401,
 );
 
-export const AdminRequired = createError(
-  'ERR_ADMIN_REQUIRED',
-  'Administrator access required',
+export const PermissionRequired = createError(
+  'ERR_PERMISSION_REQUIRED',
+  'You do not have permission to perform this action',
   403,
 );
 

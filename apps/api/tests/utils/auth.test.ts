@@ -1,7 +1,12 @@
 /* oxlint-disable typescript/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { authenticate, MANAGE_ANY_HOTEL, requirePermission, SESSION_COOKIE } from '@api/utils/auth.js';
+import {
+  authenticate,
+  MANAGE_ANY_HOTEL,
+  requirePermission,
+  SESSION_COOKIE,
+} from '@api/utils/auth.js';
 import { createSession } from '@api/utils/session.js';
 import type { AppInstance } from '@api/app.js';
 import { users } from '@api/db/schema/index.js';
