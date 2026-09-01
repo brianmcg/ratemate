@@ -17,7 +17,7 @@ export class ApiError extends Error {
 }
 
 type RequestOptions = {
-  method?: 'GET' | 'POST';
+  method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   body?: unknown;
   csrfToken?: string;
 };
@@ -62,4 +62,8 @@ export const api = {
   get: <T>(path: string): Promise<T> => request<T>(path),
   post: <T>(path: string, body?: unknown, csrfToken?: string): Promise<T> =>
     request<T>(path, { method: 'POST', body, csrfToken }),
+  patch: <T>(path: string, body: unknown, csrfToken: string): Promise<T> =>
+    request<T>(path, { method: 'PATCH', body, csrfToken }),
+  delete: <T>(path: string, csrfToken: string): Promise<T> =>
+    request<T>(path, { method: 'DELETE', csrfToken }),
 };
