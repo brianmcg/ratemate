@@ -5,7 +5,7 @@ the checklist `/build` and similar tooling track against.
 
 ## Phase 1: Foundation
 
-- [ ] Task 1: Rename `LIST_ALL_USERS` to `MANAGE_ANY_USER`
+- [x] Task 1: Rename `LIST_ALL_USERS` to `MANAGE_ANY_USER`
 - [ ] Task 2: Delete Rooms — API code
 - [ ] Task 3: Delete Rooms — tests and documentation
 - [ ] Task 4: Migration 1/2 — add `hotels.owner_id` (nullable) and backfill
