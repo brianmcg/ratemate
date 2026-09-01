@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { Type } from 'typebox';
 import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
-import { env, errorResponse, RoomNotFound } from '@api/utils/index.js';
+import { env, errorResponse, HotelNotFound } from '@api/utils/index.js';
 import type { ErrorResponse } from '@tests/types.js';
 
 describe('error contract', () => {
@@ -21,7 +21,7 @@ describe('error contract', () => {
     // Anonymous probes, so this suite asserts the error shape rather than an
     // application route's authorisation.
     app.get('/__missing', async () => {
-      throw new RoomNotFound();
+      throw new HotelNotFound();
     });
 
     // Carries the 500 declaration every /v1 route does, which is what puts the
@@ -94,7 +94,7 @@ describe('error contract', () => {
   test('a deliberate error carries its own machine-readable code', async () => {
     const response = await app.inject({ url: '/__missing' });
 
-    assert.equal(response.json<ErrorResponse>().code, 'ERR_ROOM_NOT_FOUND');
+    assert.equal(response.json<ErrorResponse>().code, 'ERR_HOTEL_NOT_FOUND');
   });
 
   // Fastify sets this code itself, so the handler MUST pass it through.

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
-import { hotels, rooms } from '@api/db/schema/index.js';
+import { hotels } from '@api/db/schema/index.js';
 import {
   authHeaders,
   jsonHeaders,
@@ -275,19 +275,6 @@ describe('own hotel routes', () => {
       headers: authHeaders(auth),
     });
 
-  // Rooms are scoped to the caller's own hotel, so there is no hotel id to pass.
-  const addRoom = async (auth: TestAuth, number: number) => {
-    const response = await app.inject({
-      method: 'POST',
-      url: '/v1/hotels/me/rooms',
-      headers: jsonHeaders(auth),
-      payload: { number, beds: 2 },
-    });
-    assert.equal(response.statusCode, 201, response.payload);
-
-    return response.json<{ id: string }>();
-  };
-
   test('renames the hotel', async () => {
     const auth = await loginAs(app);
     await createHotel(auth);
@@ -430,37 +417,6 @@ describe('own hotel routes', () => {
 
     assert.equal(response.statusCode, 201);
     assert.equal(response.json<HotelResponse>().name, 'Hillside');
-  });
-
-  // ON DELETE CASCADE: a hotel is owned by one account, so its rooms go with it.
-  test('deleting takes the hotel rooms with it', async () => {
-    const auth = await loginAs(app);
-    await createHotel(auth);
-    await addRoom(auth, 101);
-
-    await remove(auth);
-
-    // Read from the database, not the API: with no hotel, every room route answers
-    // 403 rather than reporting the row gone.
-    const remaining = await app.db.select().from(rooms);
-    assert.equal(remaining.length, 0);
-  });
-
-  test('deleting leaves another hotel rooms alone', async () => {
-    const first = await loginAs(app, 'first@example.com');
-    const second = await loginAs(app, 'second@example.com');
-    await createHotel(first, { name: 'Seaview' });
-    await createHotel(second, { name: 'Hillside' });
-    await addRoom(first, 101);
-    const survivor = await addRoom(second, 101);
-
-    await remove(first);
-
-    const readBack = await app.inject({
-      url: `/v1/hotels/me/rooms/${survivor.id}`,
-      headers: { cookie: second.cookie },
-    });
-    assert.equal(readBack.statusCode, 200);
   });
 
   test('a delete needs a session, a hotel and a csrf token', async () => {

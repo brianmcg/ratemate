@@ -16,7 +16,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 - `src/db/migrate.ts`, `src/db/migrations/` — one-shot migration runner and generated SQL.
 - `src/db/seed.ts` — `pnpm run db:seed`, the only writer of the `admin` role.
 - `src/routes/` — route modules + barrel. `routes/health/` is mounted outside `/v1`.
-- `src/routes/hotels/` — the hotel tree. Everything hotel-scoped mounts beneath `/:hotelId`, including `routes/rooms/`.
+- `src/routes/hotels/` — the hotel tree. Everything hotel-scoped mounts beneath `/:hotelId`.
 - `src/routes/docs/` — `docsPlugin`, which registers the generator and the UI at `/docs`, or nothing. Gated on `DOCS_ENABLED`. This is for external consumers (`/docs`, a future partner integration) — `apps/web` does not read it; see `packages/schemas`.
 - `src/routes/scope.ts` — resolves and authorizes which hotel a request operates on. One file, one decision.
 - `src/routes/auth/`, `routes/users/` — not hotel-scoped: sessions, and the operator's account listing. Both import `roleSchema`/`Role` from `schemas` rather than declaring their own — see the root package's `packages/schemas` entry.
@@ -54,7 +54,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 
 ## When adding a route or resource
 
-- Follow `src/routes/rooms/` as the template: `rooms.schema.ts` (JSON Schema, built with TypeBox; a `Type.Object()` **is** a JSON Schema object, passed straight to each route's `schema` option, and params, body and query are typed from it with no manual generics), `rooms.service.ts` (Drizzle queries), `rooms.routes.ts` (HTTP wiring only), `index.ts` re-exporting the routes.
+- Follow `src/routes/users/` as the template: `users.schema.ts` (JSON Schema, built with TypeBox; a `Type.Object()` **is** a JSON Schema object, passed straight to each route's `schema` option, and params, body and query are typed from it with no manual generics), `users.service.ts` (Drizzle queries), `users.routes.ts` (HTTP wiring only), `index.ts` re-exporting the routes.
 - Type a route module `FastifyPluginAsyncTypebox`, and derive types with `Static<typeof schema>`. Do NOT add a validation library on top of them: `ajv` and `fast-json-stringify` are Fastify's own compilers, and this codebase deliberately does not layer an adapter over them.
 - JSON Schema validates; it does not transform. Normalising a value — trimming a name, splitting a list — belongs in the service or, for config, in `parseEnv`. A schema MAY refuse a value it cannot fix: `hotels.name` carries `pattern: '\\S'` so a blank name is a 400, and `hotels.service.ts` trims what it accepts.
 - A flat file is fine for something with no schema or DB logic.
@@ -96,8 +96,6 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 - `pnpm run db:generate`, then `pnpm run db:migrate`. Migrations are generated files — do NOT hand-edit them.
 - Primary keys use the shared `id()` helper (uuid), not `serial` — so IDs aren't enumerable ahead of auth.
 - Spread the shared `timestamps` object. `updatedAt` uses `$onUpdate()`, so it only refreshes on writes issued through Drizzle, not raw SQL.
-- `rooms.hotel_id` is `NOT NULL` and `ON DELETE CASCADE`. Deleting a hotel deletes its rooms. That is one irreversible statement, and it is deliberate: a hotel is owned by one account.
-- Room numbers are unique per hotel (`rooms_hotel_number_unique`), not globally. Two hotels MAY each have a room 101.
 - `users.email` is unique via a functional index on `lower(email)`, not a column constraint — any lookup by email MUST compare on `lower(email)` to be case-insensitive and hit that index.
 
 ## When accessing the database or Redis
@@ -111,7 +109,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 
 - `src/app.ts` MUST NOT listen, install signal handlers, or run anything on import — that is what lets tests drive it through `inject()`. Side effects belong in `src/index.ts`.
 - `buildApp()` MUST keep `ajv: ajvOptions`, which sets `removeAdditional: false`. Fastify defaults it to `true`, under which `additionalProperties: false` **strips** an unknown key and answers 200 instead of rejecting. Every strict schema here depends on the rejection, and it fails **open**: the route keeps working and silently stops enforcing. `tests/app.test.ts` guards it, and the two strict-body tests in `tests/routes/auth/auth.test.ts` fail with it reverted.
-- `buildApp()` MUST keep `schemaController: createSchemaController()`. It builds two `ajv` instances and picks by `httpPart`, so a query string, path segment and header are coerced — they carry only text — and a **JSON body is not**. Without the split, `{"name": 42}` stores the hotel name `"42"` and `{"number": true}` stores room number 1, instead of answering 400. It is called per `buildApp()`, so apps built and closed independently do not share an `ajv` pool. See `src/schema-compilers.ts`.
+- `buildApp()` MUST keep `schemaController: createSchemaController()`. It builds two `ajv` instances and picks by `httpPart`, so a query string, path segment and header are coerced — they carry only text — and a **JSON body is not**. Without the split, `{"name": 42}` stores the hotel name `"42"` instead of answering 400. It is called per `buildApp()`, so apps built and closed independently do not share an `ajv` pool. See `src/schema-compilers.ts`.
 - `useDefaults` is load-bearing and MUST NOT be disabled: it is what applies a schema's `default`, which `paginationQuerySchema` relies on for `limit`.
 - A test that sends a well-formed body proves nothing about coercion. A guard MUST send a wrong **type** that would coerce into a _valid_ value — a numeric password of eight digits, not `{"email": 42}`, which fails the email format either way and so discriminates nothing.
 - Register `rateLimitPlugin` _after_ `redisPlugin`, whose client it reads, and _after_ `docsPlugin`. The limiter attaches to routes registered after it, and that ordering is the whole of the documentation's exemption.
@@ -164,7 +162,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 
 ## When handling text a user typed
 
-- **`hotels.name` and `users.name` are the only free-text fields in the API.** Room numbers and bed counts are integers. `registerBodySchema` carries `format: 'email'` on `email`, which rejects `<` and `>`, but sets no format on `name` — it is genuinely free text, trimmed but not otherwise restricted, and register is the only writer of both `users.email` and `users.name`. So no stored text except a hotel name or a user's name can carry markup. `loginBodySchema` is deliberately looser and sets no format, so a hostile address does reach the handler. It is never stored and never echoed: login answers one fixed message. A new free-text column widens this surface and MUST be added to this list.
+- **`hotels.name` and `users.name` are the only free-text fields in the API.** Every other field is either format-restricted (`email`) or enum-constrained (`role`). `registerBodySchema` carries `format: 'email'` on `email`, which rejects `<` and `>`, but sets no format on `name` — it is genuinely free text, trimmed but not otherwise restricted, and register is the only writer of both `users.email` and `users.name`. So no stored text except a hotel name or a user's name can carry markup. `loginBodySchema` is deliberately looser and sets no format, so a hostile address does reach the handler. It is never stored and never echoed: login answers one fixed message. A new free-text column widens this surface and MUST be added to this list.
 - Text is stored **raw** and encoded by whatever renders it. Escaping on the way in is the classic mistake: it double-encodes, and the correct escaping depends on the output context — HTML body, attribute, URL, CSS — which an API cannot know.
 - `tests/routes/hotels/hotels.test.ts` asserts a hostile name round-trips byte for byte. That test exists to fail if someone adds input sanitisation, so do NOT "fix" it by escaping on write.
 - `nosniff` plus `application/json` is what stops a browser rendering a response as HTML. Neither MUST be relaxed.
