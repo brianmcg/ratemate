@@ -1,15 +1,6 @@
 import { sql } from 'drizzle-orm';
-import {
-  type AnyPgColumn,
-  check,
-  index,
-  pgTable,
-  uniqueIndex,
-  uuid,
-  varchar,
-} from 'drizzle-orm/pg-core';
+import { check, index, pgTable, uniqueIndex, varchar } from 'drizzle-orm/pg-core';
 import { id, timestamps } from './columns.js';
-import { hotels } from './hotels.js';
 
 export const users = pgTable(
   'users',
@@ -19,9 +10,6 @@ export const users = pgTable(
     name: varchar('name', { length: 256 }).notNull(),
     passwordHash: varchar('password_hash', { length: 256 }).notNull(),
     role: varchar('role', { length: 20 }).notNull().default('user'),
-    // Nullable, and deliberately not unique: one account per hotel is enforced at
-    // registration, so lifting that is a code change rather than a migration.
-    hotelId: uuid('hotel_id').references((): AnyPgColumn => hotels.id, { onDelete: 'set null' }),
     ...timestamps,
   },
   (table) => [

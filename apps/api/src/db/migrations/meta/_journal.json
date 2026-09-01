@@ -92,6 +92,13 @@
       "when": 1788278260480,
       "tag": "0012_backfill_hotels_owner_id",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1788278483907,
+      "tag": "0013_talented_invaders",
+      "breakpoints": true
     }
   ]
 }
