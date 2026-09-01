@@ -125,7 +125,8 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
-      // Nulls the owner's hotel_id, so the account survives.
+      // The FK runs from hotels to users, not the other way, so this touches
+      // no user row: the owner's account survives untouched.
       await deleteOwnHotel(request.db, request.hotelId);
 
       return reply.code(204).send(null);
