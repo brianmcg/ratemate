@@ -137,7 +137,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 - Role and hotel are read from the database on every request, never carried in the cookie, so a change takes effect at once.
 - The rate limiter's `skipOnError` MUST NOT extend to authentication. A Redis outage serves traffic unlimited but MUST fail a login closed.
 - Login answers one message for a wrong password and an unknown address, and spends `verifyDummy()` on the unknown branch so it is not the faster answer.
-- `POST /v1/users` and `PATCH /v1/users/{id}`, both reachable only by an existing admin, are the HTTP paths to the `admin` role. `pnpm run db:seed` remains the only *self-service* path — the one that works with no admin yet to call the API.
+- `POST /v1/users` and `PATCH /v1/users/{id}`, both reachable only by an existing admin, are the HTTP paths to the `admin` role. `pnpm run db:seed` remains the only _self-service_ path — the one that works with no admin yet to call the API.
 
 ## When scoping a route to a hotel
 

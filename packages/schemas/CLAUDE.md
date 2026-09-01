@@ -8,6 +8,8 @@ This package is `packages/schemas` in the pnpm/turbo workspace rooted one level 
 
 - `src/roles.ts` — `ROLES`, `Role`, `roleSchema`. The one place `'admin' | 'user'` is declared; `apps/api`'s CHECK constraint (`users.ts`) is what actually enforces it at the database.
 - `src/session.ts` — `sessionResponseSchema`/`Session`, the shape `apps/api`'s `/v1/auth/*` routes answer with and `apps/web`'s `AuthProvider` expects.
+- `src/hotel.ts` — `hotelResponseSchema`/`Hotel`, the shape `apps/api`'s `/v1/hotels*` routes answer with and `apps/web`'s admin UI renders.
+- `src/account.ts` — `accountSchema`/`Account`, the shape `apps/api`'s `/v1/users*` routes answer with and `apps/web`'s admin UI renders.
 - `src/index.ts` — barrel. A new schema file MUST be re-exported here to be reachable as `import { x } from 'schemas'`.
 
 ## Commands
