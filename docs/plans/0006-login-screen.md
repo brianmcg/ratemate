@@ -202,7 +202,7 @@ other). This is the task that makes the wrong-role and authenticated-redirect be
       not just DOM dumps) — registered a `role: 'user'` account (`user@example.com`) directly
       against the API first, since the registration UI doesn't exist yet:
       - Wrong password → alert reads "Invalid email or password.", stayed on `/login`.
-      - Admin login (`admin@example.com` / `replace-me`) → landed on `/admin`.
+      - Admin login (`admin@dev.com` / `Password1@`) → landed on `/admin`.
       - `user` login → landed on `/dashboard`.
       - Logged in as `user`, navigating to `/admin` directly → redirected back to `/dashboard`.
         Logged in as `admin`, navigating to `/dashboard` → redirected back to `/admin`.
