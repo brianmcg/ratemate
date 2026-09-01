@@ -7,7 +7,7 @@ import { AuthenticationRequired, CsrfTokenInvalid, PermissionRequired } from './
 import { env } from './env.js';
 import { readSession } from './session.js';
 import type { Database } from '@api/db/index.js';
-import { users } from '@api/db/schema/index.js';
+import { hotels, users } from '@api/db/schema/index.js';
 
 export const SESSION_COOKIE = 'sid';
 
@@ -91,15 +91,17 @@ export const authenticate = async (request: FastifyRequest, reply: FastifyReply)
     throw new AuthenticationRequired();
   }
 
+  // Not a column: `hotelId` is the id of the hotel this user owns, if any.
   const [user] = await request.db
     .select({
       id: users.id,
       email: users.email,
       name: users.name,
       role: users.role,
-      hotelId: users.hotelId,
+      hotelId: hotels.id,
     })
     .from(users)
+    .leftJoin(hotels, eq(hotels.ownerId, users.id))
     .where(eq(users.id, session.userId));
 
   // A session can outlive the account it names.

@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { users } from '@api/db/schema/index.js';
-import { loginAs, registerUser, resetState, sessionCookie, startTestApp } from '@tests/helpers.js';
+import {
+  loginAs,
+  postHotel,
+  registerUser,
+  resetState,
+  sessionCookie,
+  startTestApp,
+} from '@tests/helpers.js';
 import { env } from '@api/utils/index.js';
 import type { ErrorResponse, SessionResponse } from '@tests/types.js';
 
@@ -186,6 +193,21 @@ describe('auth routes', () => {
     const body = response.json<SessionResponse>();
     assert.equal(body.email, 'owner@example.com');
     assert.equal(body.name, 'Owner');
+  });
+
+  // Resolved fresh at login: `hotelId` is not carried over from a stored
+  // column, and this is the one path that skips authenticate()'s own join.
+  test('logging back in still reports the hotel owned since the last session', async () => {
+    const registered = await register(valid);
+    const auth = {
+      cookie: sessionCookie(registered),
+      csrfToken: registered.json<SessionResponse>().csrfToken,
+    };
+    const created = await postHotel(app, auth, { name: 'Seaview' });
+
+    const response = await login(credentials);
+
+    assert.equal(response.json<SessionResponse>().hotelId, created.json<{ id: string }>().id);
   });
 
   test('login sets a session cookie that authenticates', async () => {
