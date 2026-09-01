@@ -95,8 +95,8 @@ describe('hotel scope resolution', () => {
     assert.equal(response.json<{ hotelId: string }>().hotelId, owner.hotelId);
   });
 
-  // Without this an unknown hotel would scope to nothing, and a listing would
-  // read as "no rooms" rather than "no hotel".
+  // Without this an unknown hotel would scope to nothing, and the probe would
+  // read as an empty result rather than "no hotel".
   test('the admin naming a hotel that does not exist is refused', async () => {
     const admin = await loginAsAdmin(app);
 

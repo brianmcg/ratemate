@@ -6,7 +6,7 @@ import { createClient } from 'redis';
 import { buildApp, type AppInstance } from '@api/app.js';
 import { createDbClient } from '@api/db/client.js';
 import { seedAdmin } from '@api/db/seed.js';
-import { hotels, rooms, users } from '@api/db/schema/index.js';
+import { hotels, users } from '@api/db/schema/index.js';
 import { env, logger } from '@api/utils/index.js';
 import type { HotelResponse } from '@tests/types.js';
 
@@ -199,7 +199,6 @@ export const readOwnHotel = async (app: AppInstance, auth: TestAuth) =>
 
 // Between tests, so a failing test leaves its rows but cannot leak them.
 export const resetState = async (app: AppInstance) => {
-  await app.db.delete(rooms);
   await app.db.delete(hotels);
   await app.db.delete(users);
   await resetRedis();

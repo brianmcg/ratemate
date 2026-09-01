@@ -1,6 +1,7 @@
 # Spec: Admin foundation — drop Rooms, flip hotel ownership, full admin CRUD
 
-**Status:** draft, awaiting review.
+**Status:** implemented; landed on `feat/admin-foundation` 2026-09-01, awaiting human review before
+merge to `main`. Its plan is archived under `docs/plans/`.
 **Source:** confirmed intent via `interview-me`, 2026-09-01. See project memory
 `ratemate-product-context`, `ratemate-v1-prototype`, `ratemate-admin-and-schema-decisions` for the
 full interview trail.

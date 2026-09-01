@@ -71,6 +71,34 @@
       "when": 1788181663493,
       "tag": "0009_groovy_slayback",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1788277666090,
+      "tag": "0010_sleepy_preak",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1788278252783,
+      "tag": "0011_real_silver_sable",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1788278260480,
+      "tag": "0012_backfill_hotels_owner_id",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1788278483907,
+      "tag": "0013_talented_invaders",
+      "breakpoints": true
     }
   ]
 }

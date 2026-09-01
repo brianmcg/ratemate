@@ -5,7 +5,7 @@ import { Type } from 'typebox';
 import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
 import { hotelResponseSchema, toHotelResponse } from '@api/routes/hotels/hotels.schema.js';
-import { roomResponseSchema, toRoomResponse } from '@api/routes/rooms/rooms.schema.js';
+import { accountSchema, toAccountResponse } from '@api/routes/users/users.schema.js';
 import { env } from '@api/utils/index.js';
 import type {
   ErrorResponse,
@@ -47,16 +47,18 @@ describe('app schema configuration', () => {
     const hotelRow = {
       ...addedLater,
       id: '00000000-0000-4000-8000-000000000001',
+      ownerId: '00000000-0000-4000-8000-000000000002',
       name: 'Seaview',
       createdAt: now,
       updatedAt: now,
     };
-    const roomRow = {
+    const accountRow = {
       ...addedLater,
       id: '00000000-0000-4000-8000-000000000002',
-      hotelId: hotelRow.id,
-      number: 101,
-      beds: 2,
+      email: 'probe@example.com',
+      name: 'Probe',
+      role: 'user',
+      hotelId: null,
       createdAt: now,
       updatedAt: now,
     };
@@ -64,10 +66,10 @@ describe('app schema configuration', () => {
     // Excess-property checking does not apply to a spread, so the serializer is
     // the only thing between a new column and the wire.
     const hotelProbe = { schema: { response: { 200: hotelResponseSchema } } };
-    const roomProbe = { schema: { response: { 200: roomResponseSchema } } };
+    const accountProbe = { schema: { response: { 200: accountSchema } } };
 
     app.get('/__serializes-hotel', hotelProbe, async () => toHotelResponse(hotelRow));
-    app.get('/__serializes-room', roomProbe, async () => toRoomResponse(roomRow));
+    app.get('/__serializes-account', accountProbe, async () => toAccountResponse(accountRow));
   });
 
   beforeEach(async () => {
@@ -125,17 +127,17 @@ describe('app schema configuration', () => {
   // built field by field. These two are the mappers that spread a whole row.
   test('a field the response schema does not declare is dropped', async () => {
     const hotel = await app.inject({ url: '/__serializes-hotel' });
-    const room = await app.inject({ url: '/__serializes-room' });
+    const account = await app.inject({ url: '/__serializes-account' });
 
     assert.equal(hotel.statusCode, 200);
-    assert.equal(room.statusCode, 200);
+    assert.equal(account.statusCode, 200);
     assert.ok(!hotel.payload.includes('internalNote'), 'a hotel column MUST NOT leak');
-    assert.ok(!room.payload.includes('internalNote'), 'a room column MUST NOT leak');
+    assert.ok(!account.payload.includes('internalNote'), 'an account column MUST NOT leak');
 
     // The declared fields still arrive, so the assertions above cannot pass by the
     // response being empty.
     assert.equal(hotel.json<{ name: string }>().name, 'Seaview');
-    assert.equal(room.json<{ number: number }>().number, 101);
+    assert.equal(account.json<{ name: string }>().name, 'Probe');
   });
 });
 
@@ -200,8 +202,8 @@ describe('openapi document', () => {
   });
 
   test('carries every route, and nothing else', () => {
-    assert.equal(Object.keys(document.paths).length, 11);
-    assert.equal(operations().length, 17);
+    assert.equal(Object.keys(document.paths).length, 10);
+    assert.equal(operations().length, 16);
   });
 
   test('reaches every mounted prefix', () => {
@@ -268,7 +270,7 @@ describe('openapi document', () => {
     const declared = document.tags.map(({ name }) => name);
     const used = new Set(operations().flatMap(({ operation }) => operation.tags ?? []));
 
-    assert.deepEqual(declared, ['Health', 'Auth', 'Hotels', 'Rooms', 'Users']);
+    assert.deepEqual(declared, ['Health', 'Auth', 'Hotels', 'Users']);
     assert.deepEqual([...used].toSorted(), declared.toSorted());
   });
 
@@ -363,5 +365,46 @@ describe('openapi document', () => {
     const slashed = Object.keys(document.paths).filter((path) => path.endsWith('/'));
 
     assert.deepEqual(slashed, []);
+  });
+});
+
+// @fastify/cors defaults `methods` to 'GET,HEAD,POST' — apps/web's admin UI
+// found this the hard way: a cross-origin PATCH/DELETE preflights fine but the
+// browser then refuses to send the real request, which never reaches this
+// server at all and so is invisible to every other test here.
+describe('cors', () => {
+  let app: AppInstance;
+
+  before(async () => {
+    app = await startTestApp();
+  });
+
+  beforeEach(async () => {
+    await resetState(app);
+  });
+
+  after(async () => {
+    await app.close();
+  });
+
+  test('preflights a mutating verb from an allowed origin', async () => {
+    const origin = env.CORS_ORIGINS[0] ?? '';
+
+    const response = await app.inject({
+      method: 'OPTIONS',
+      url: '/v1/hotels/00000000-0000-4000-8000-000000000000',
+      headers: {
+        origin,
+        'access-control-request-method': 'PATCH',
+        'access-control-request-headers': 'content-type,x-csrf-token',
+      },
+    });
+
+    const allowed = String(response.headers['access-control-allow-methods'] ?? '')
+      .split(',')
+      .map((method) => method.trim());
+
+    assert.ok(allowed.includes('PATCH'), `PATCH MUST be allowed, got: ${allowed.join(', ')}`);
+    assert.ok(allowed.includes('DELETE'), `DELETE MUST be allowed, got: ${allowed.join(', ')}`);
   });
 });

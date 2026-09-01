@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { eq, sql } from 'drizzle-orm';
 import { seedAdmin } from '@api/db/seed.js';
 import type { AppInstance } from '@api/app.js';
-import { users } from '@api/db/schema/index.js';
+import { hotels, users } from '@api/db/schema/index.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
 import { verifyPassword } from '@api/utils/index.js';
 
@@ -36,9 +36,13 @@ describe('admin seed', () => {
     await seedAdmin(app.db, 'owner@example.com', 'a password');
 
     const admin = await findAdmin('owner@example.com');
+    const owned = await app.db
+      .select()
+      .from(hotels)
+      .where(eq(hotels.ownerId, admin?.id ?? ''));
 
     assert.equal(admin?.role, 'admin');
-    assert.equal(admin?.hotelId, null);
+    assert.equal(owned.length, 0);
     assert.equal(admin?.name, 'Admin');
   });
 

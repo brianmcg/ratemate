@@ -7,7 +7,7 @@ import { AuthenticationRequired, CsrfTokenInvalid, PermissionRequired } from './
 import { env } from './env.js';
 import { readSession } from './session.js';
 import type { Database } from '@api/db/index.js';
-import { users } from '@api/db/schema/index.js';
+import { hotels, users } from '@api/db/schema/index.js';
 
 export const SESSION_COOKIE = 'sid';
 
@@ -91,15 +91,17 @@ export const authenticate = async (request: FastifyRequest, reply: FastifyReply)
     throw new AuthenticationRequired();
   }
 
+  // Not a column: `hotelId` is the id of the hotel this user owns, if any.
   const [user] = await request.db
     .select({
       id: users.id,
       email: users.email,
       name: users.name,
       role: users.role,
-      hotelId: users.hotelId,
+      hotelId: hotels.id,
     })
     .from(users)
+    .leftJoin(hotels, eq(hotels.ownerId, users.id))
     .where(eq(users.id, session.userId));
 
   // A session can outlive the account it names.
@@ -116,14 +118,14 @@ export const authenticate = async (request: FastifyRequest, reply: FastifyReply)
 };
 
 export const MANAGE_ANY_HOTEL = 'manage-any-hotel';
-export const LIST_ALL_USERS = 'list-all-users';
+export const MANAGE_ANY_USER = 'manage-any-user';
 
-export type Permission = typeof MANAGE_ANY_HOTEL | typeof LIST_ALL_USERS;
+export type Permission = typeof MANAGE_ANY_HOTEL | typeof MANAGE_ANY_USER;
 
 // What each role can do lives here, as data. No other function in this file
 // names a role — a check asks for a permission, never for 'admin' by name.
 const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
-  admin: [MANAGE_ANY_HOTEL, LIST_ALL_USERS],
+  admin: [MANAGE_ANY_HOTEL, MANAGE_ANY_USER],
   user: [],
 };
 

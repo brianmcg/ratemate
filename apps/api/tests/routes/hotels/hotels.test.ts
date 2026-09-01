@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
-import { hotels, rooms } from '@api/db/schema/index.js';
+import { hotels } from '@api/db/schema/index.js';
 import {
   authHeaders,
   jsonHeaders,
@@ -66,8 +66,8 @@ describe('own hotel routes', () => {
     assert.equal(stored.length, 1, 'the refused hotel MUST NOT be left behind');
   });
 
-  // The claim is an UPDATE guarded by `hotel_id IS NULL`: a check-then-write would
-  // let both of these through and leave one hotel with no owner.
+  // `hotels.owner_id` is UNIQUE, so the database itself — not a check-then-write
+  // in application code — is what stops both of these succeeding.
   test('two simultaneous creates still leave exactly one hotel', async () => {
     const auth = await loginAs(app);
 
@@ -248,16 +248,49 @@ describe('own hotel routes', () => {
     assert.equal(survivor.json<HotelResponse>().name, 'Hillside', 'the row MUST be untouched');
   });
 
-  // The admin owns no hotel, and `me` depends on that staying true.
-  test('the admin cannot create and claim a hotel', async () => {
+  // Admin's create path is not self-service: it MUST name an owner.
+  test('an admin omitting ownerId is refused, not silently self-owned', async () => {
     const admin = await loginAsAdmin(app);
 
     const response = await createHotel(admin, { name: 'Should not exist' });
 
-    assert.equal(response.statusCode, 403);
+    assert.equal(response.statusCode, 400);
 
     const me = await app.inject({ url: '/v1/auth/me', headers: { cookie: admin.cookie } });
     assert.equal(me.json<SessionResponse>().hotelId, null, 'the admin MUST still own none');
+  });
+
+  // A non-admin has no permission to name an owner, even their own id.
+  test('a non-admin sending ownerId is refused', async () => {
+    const auth = await loginAs(app);
+
+    const response = await createHotel(auth, { name: 'Seaview', ownerId: auth.userId });
+
+    assert.equal(response.statusCode, 403);
+  });
+
+  // The database's own UNIQUE constraint on owner_id, surfaced as the same
+  // 409 the self-service path answers with.
+  test('an admin targeting an already-owned user gets 409', async () => {
+    const owner = await loginAs(app);
+    await createHotel(owner);
+    const admin = await loginAsAdmin(app);
+
+    const response = await createHotel(admin, { name: 'Hillside', ownerId: owner.userId });
+
+    assert.equal(response.statusCode, 409);
+  });
+
+  // The foreign key on owner_id, surfaced as 404 rather than a 500.
+  test('an admin targeting a nonexistent user gets 404', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await createHotel(admin, {
+      name: 'Hillside',
+      ownerId: '00000000-0000-4000-8000-000000000000',
+    });
+
+    assert.equal(response.statusCode, 404);
   });
 
   const rename = async (auth: TestAuth, name: unknown) =>
@@ -274,19 +307,6 @@ describe('own hotel routes', () => {
       url: '/v1/hotels/me',
       headers: authHeaders(auth),
     });
-
-  // Rooms are scoped to the caller's own hotel, so there is no hotel id to pass.
-  const addRoom = async (auth: TestAuth, number: number) => {
-    const response = await app.inject({
-      method: 'POST',
-      url: '/v1/hotels/me/rooms',
-      headers: jsonHeaders(auth),
-      payload: { number, beds: 2 },
-    });
-    assert.equal(response.statusCode, 201, response.payload);
-
-    return response.json<{ id: string }>();
-  };
 
   test('renames the hotel', async () => {
     const auth = await loginAs(app);
@@ -430,37 +450,6 @@ describe('own hotel routes', () => {
 
     assert.equal(response.statusCode, 201);
     assert.equal(response.json<HotelResponse>().name, 'Hillside');
-  });
-
-  // ON DELETE CASCADE: a hotel is owned by one account, so its rooms go with it.
-  test('deleting takes the hotel rooms with it', async () => {
-    const auth = await loginAs(app);
-    await createHotel(auth);
-    await addRoom(auth, 101);
-
-    await remove(auth);
-
-    // Read from the database, not the API: with no hotel, every room route answers
-    // 403 rather than reporting the row gone.
-    const remaining = await app.db.select().from(rooms);
-    assert.equal(remaining.length, 0);
-  });
-
-  test('deleting leaves another hotel rooms alone', async () => {
-    const first = await loginAs(app, 'first@example.com');
-    const second = await loginAs(app, 'second@example.com');
-    await createHotel(first, { name: 'Seaview' });
-    await createHotel(second, { name: 'Hillside' });
-    await addRoom(first, 101);
-    const survivor = await addRoom(second, 101);
-
-    await remove(first);
-
-    const readBack = await app.inject({
-      url: `/v1/hotels/me/rooms/${survivor.id}`,
-      headers: { cookie: second.cookie },
-    });
-    assert.equal(readBack.statusCode, 200);
   });
 
   test('a delete needs a session, a hotel and a csrf token', async () => {

@@ -1,9 +1,8 @@
 /* oxlint-disable typescript/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
-import { eq } from 'drizzle-orm';
 import type { AppInstance } from '@api/app.js';
-import { hotels, users } from '@api/db/schema/index.js';
+import { users } from '@api/db/schema/index.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
 
 // Drizzle's own message carries the query, not the constraint. The name is on
@@ -35,12 +34,6 @@ describe('users schema', () => {
     return user;
   };
 
-  const insertHotel = async (name: string) => {
-    const [hotel] = await app.db.insert(hotels).values({ name }).returning();
-    assert.ok(hotel);
-    return hotel;
-  };
-
   test('a new user is a plain user, not an admin', async () => {
     const user = await insertUser({});
 
@@ -52,36 +45,5 @@ describe('users schema', () => {
       async () => insertUser({ role: 'superuser' }),
       violates('users_role_valid'),
     );
-  });
-
-  test('a user may exist with no hotel', async () => {
-    const user = await insertUser({});
-
-    assert.equal(user?.hotelId, null);
-  });
-
-  // No unique index on hotel_id: one account per hotel is enforced at registration,
-  // so lifting it later is a code change rather than a migration.
-  test('two accounts may point at the same hotel', async () => {
-    const hotel = await insertHotel('Seaview');
-
-    await insertUser({ email: 'first@example.com', hotelId: hotel.id });
-    const second = await insertUser({ email: 'second@example.com', hotelId: hotel.id });
-
-    assert.equal(second?.hotelId, hotel.id);
-  });
-
-  // ON DELETE SET NULL, so deleting a hotel does not delete the account with it.
-  test('deleting a hotel frees its owner instead of deleting them', async () => {
-    const hotel = await insertHotel('Seaview');
-    const owner = await insertUser({ hotelId: hotel.id });
-    assert.ok(owner);
-
-    await app.db.delete(hotels).where(eq(hotels.id, hotel.id));
-
-    const [after_] = await app.db.select().from(users).where(eq(users.id, owner.id));
-
-    assert.ok(after_, 'the account MUST survive its hotel');
-    assert.equal(after_.hotelId, null);
   });
 });

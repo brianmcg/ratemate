@@ -61,10 +61,10 @@ export const PermissionRequired = createError(
   403,
 );
 
-export const AdminCannotOwnHotel = createError(
-  'ERR_ADMIN_CANNOT_OWN_HOTEL',
-  'An administrator cannot own a hotel',
-  403,
+export const OwnerRequired = createError(
+  'ERR_OWNER_REQUIRED',
+  'ownerId is required when creating or reassigning a hotel as an administrator',
+  400,
 );
 
 export const CsrfTokenInvalid = createError(
@@ -83,7 +83,7 @@ export const InvalidCursor = createError(
 
 export const HotelNotFound = createError('ERR_HOTEL_NOT_FOUND', 'Hotel not found', 404);
 
-export const RoomNotFound = createError('ERR_ROOM_NOT_FOUND', 'Room not found', 404);
+export const UserNotFound = createError('ERR_USER_NOT_FOUND', 'User not found', 404);
 
 export const RouteNotFound = createError('ERR_ROUTE_NOT_FOUND', 'Route %s:%s not found', 404);
 
@@ -96,12 +96,6 @@ export const EmailAlreadyRegistered = createError(
 export const HotelAlreadyOwned = createError(
   'ERR_HOTEL_ALREADY_OWNED',
   'This account already has a hotel',
-  409,
-);
-
-export const RoomNumberTaken = createError(
-  'ERR_ROOM_NUMBER_TAKEN',
-  'Room number %s already exists in this hotel',
   409,
 );
 

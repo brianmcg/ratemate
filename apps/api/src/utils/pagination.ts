@@ -13,7 +13,7 @@ export type Cursor = {
 // another, rather than decoding cleanly into a page from the wrong place.
 const cursorPayloadSchema = Type.Object(
   {
-    c: Type.Enum(['hotels', 'rooms', 'users']),
+    c: Type.Enum(['hotels', 'users']),
     t: Type.String({ format: 'date-time' }),
     i: Type.String({ format: 'uuid' }),
   },

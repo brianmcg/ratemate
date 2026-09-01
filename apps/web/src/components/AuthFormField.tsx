@@ -4,7 +4,8 @@ import { Translate } from '@/i18n/Translate';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-// Shared label+input+error layout for LoginPage and RegisterPage's credential fields.
+// Shared label+input+error layout for a single form field, used by the auth
+// pages and the admin dialogs alike.
 function AuthFormField({
   id,
   type,

@@ -3,7 +3,14 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
 import { users } from '@api/db/schema/index.js';
-import { loginAs, registerUser, resetState, sessionCookie, startTestApp } from '@tests/helpers.js';
+import {
+  loginAs,
+  postHotel,
+  registerUser,
+  resetState,
+  sessionCookie,
+  startTestApp,
+} from '@tests/helpers.js';
 import { env } from '@api/utils/index.js';
 import type { ErrorResponse, SessionResponse } from '@tests/types.js';
 
@@ -188,6 +195,21 @@ describe('auth routes', () => {
     assert.equal(body.name, 'Owner');
   });
 
+  // Resolved fresh at login: `hotelId` is not carried over from a stored
+  // column, and this is the one path that skips authenticate()'s own join.
+  test('logging back in still reports the hotel owned since the last session', async () => {
+    const registered = await register(valid);
+    const auth = {
+      cookie: sessionCookie(registered),
+      csrfToken: registered.json<SessionResponse>().csrfToken,
+    };
+    const created = await postHotel(app, auth, { name: 'Seaview' });
+
+    const response = await login(credentials);
+
+    assert.equal(response.json<SessionResponse>().hotelId, created.json<{ id: string }>().id);
+  });
+
   test('login sets a session cookie that authenticates', async () => {
     await register(valid);
     const response = await login(credentials);
@@ -310,7 +332,7 @@ describe('auth routes', () => {
 
     // Not /health, which is exempt and would pass whether counters were shared.
     // This answers 401 without a session; what matters is that it is not 429.
-    const elsewhere = await app.inject({ url: '/v1/hotels/me/rooms' });
+    const elsewhere = await app.inject({ url: '/v1/hotels/me' });
 
     assert.notEqual(elsewhere.statusCode, 429, 'login MUST NOT spend another route allowance');
   });

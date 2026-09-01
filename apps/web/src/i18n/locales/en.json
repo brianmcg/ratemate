@@ -47,6 +47,84 @@
     "title": "Dashboard"
   },
   "admin": {
-    "title": "Admin"
+    "title": "Admin",
+    "nav": {
+      "hotelsDescription": "Create, view, edit, and delete hotels.",
+      "usersDescription": "Create, view, edit, and delete user accounts."
+    },
+    "common": {
+      "cancel": "Cancel",
+      "save": "Save",
+      "saving": "Saving…",
+      "edit": "Edit",
+      "delete": "Delete",
+      "deleting": "Deleting…",
+      "columns": {
+        "actions": "Actions"
+      },
+      "errors": {
+        "loadFailed": "Couldn't load this list. Try reloading the page.",
+        "invalidRequest": "Check the highlighted fields.",
+        "generic": "Something went wrong. Try again."
+      }
+    },
+    "hotels": {
+      "title": "Hotels",
+      "create": "Add hotel",
+      "deleteTitle": "Delete hotel",
+      "deleteDescription": "Delete \"{{name}}\"? This cannot be undone.",
+      "columns": {
+        "name": "Name",
+        "owner": "Owner"
+      },
+      "form": {
+        "createTitle": "Add hotel",
+        "editTitle": "Edit hotel",
+        "nameLabel": "Name",
+        "ownerLabel": "Owner",
+        "ownerPlaceholder": "Select an owner",
+        "validation": {
+          "nameRequired": "Name is required",
+          "ownerRequired": "Owner is required"
+        },
+        "errors": {
+          "ownerNotFound": "That owner no longer exists.",
+          "alreadyOwned": "That account already owns a hotel."
+        }
+      }
+    },
+    "users": {
+      "title": "Users",
+      "create": "Add user",
+      "deleteTitle": "Delete user",
+      "deleteDescription": "Delete \"{{name}}\"? This cannot be undone, and any hotel they own is deleted with them.",
+      "roles": {
+        "admin": "Admin",
+        "user": "User"
+      },
+      "columns": {
+        "name": "Name",
+        "email": "Email",
+        "role": "Role",
+        "hotel": "Hotel"
+      },
+      "form": {
+        "createTitle": "Add user",
+        "editTitle": "Edit user",
+        "nameLabel": "Name",
+        "emailLabel": "Email",
+        "roleLabel": "Role",
+        "passwordLabel": "Password",
+        "newPasswordLabel": "New password (leave blank to keep unchanged)",
+        "validation": {
+          "nameRequired": "Name is required",
+          "emailRequired": "Email is required",
+          "passwordTooShort": "Password must be at least 8 characters"
+        },
+        "errors": {
+          "emailTaken": "That email is already registered."
+        }
+      }
+    }
   }
 }

@@ -4,9 +4,9 @@ import type { Role } from 'schemas';
 import { loginBodySchema, sessionResponseSchema, registerBodySchema } from './auth.schema.js';
 import { authenticateUser, registerUser } from './auth.service.js';
 import { anonymous, sessionAndCsrf } from '@api/openapi.js';
+import { findHotelByOwnerId } from '@api/routes/hotels/hotels.service.js';
 import {
   authenticate,
-  type AuthenticatedUser,
   clearSessionCookie,
   createSession,
   destroySession,
@@ -17,9 +17,12 @@ import {
 } from '@api/utils/index.js';
 
 // Built field by field rather than by deleting the hash, so a column added to
-// users later cannot leak by being forgotten.
+// users later cannot leak by being forgotten. hotelId is resolved by the
+// caller, not read off `user`: it is not a column on the users table.
 const toSessionResponse = (
-  user: AuthenticatedUser,
+  user: { id: string; email: string; name: string; role: string },
+  // oxlint-disable-next-line typescript/no-restricted-types -- the wire carries JSON null when the caller owns no hotel
+  hotelId: string | null,
   csrfToken: string,
 ): Static<typeof sessionResponseSchema> => ({
   id: user.id,
@@ -28,7 +31,7 @@ const toSessionResponse = (
   // AuthenticatedUser.role mirrors Drizzle's plain-string column; users.ts's
   // CHECK constraint is what actually guarantees these two values.
   role: user.role as Role,
-  hotelId: user.hotelId,
+  hotelId,
   csrfToken,
 });
 
@@ -64,7 +67,10 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       // Registering signs the caller in, so the client posts credentials once.
       const { id, session } = await createSession(request.redis, user.id);
 
-      return setSessionCookie(reply, id).code(201).send(toSessionResponse(user, session.csrfToken));
+      // A brand-new account owns no hotel yet; no query needed to know that.
+      return setSessionCookie(reply, id)
+        .code(201)
+        .send(toSessionResponse(user, null, session.csrfToken));
     },
   );
 
@@ -94,11 +100,14 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request, reply) => {
       const user = await authenticateUser(request.db, request.body);
+      const hotel = await findHotelByOwnerId(request.db, user.id);
 
       // A fresh id: reusing one would let a stolen cookie survive a password change.
       const { id, session } = await createSession(request.redis, user.id);
 
-      return setSessionCookie(reply, id).code(200).send(toSessionResponse(user, session.csrfToken));
+      return setSessionCookie(reply, id)
+        .code(200)
+        .send(toSessionResponse(user, hotel?.id ?? null, session.csrfToken));
     },
   );
 
@@ -117,7 +126,8 @@ export const authRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         },
       },
     },
-    async (request) => toSessionResponse(request.user, request.session.csrfToken),
+    async (request) =>
+      toSessionResponse(request.user, request.user.hotelId, request.session.csrfToken),
   );
 
   fastify.post(

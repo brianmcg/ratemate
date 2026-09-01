@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
-import { rooms, users } from '@api/db/schema/index.js';
+import { users } from '@api/db/schema/index.js';
 import {
   authHeaders,
   createHotel,
@@ -13,13 +13,7 @@ import {
   resetState,
   startTestApp,
 } from '@tests/helpers.js';
-import type {
-  ErrorResponse,
-  HotelListResponse,
-  HotelResponse,
-  RoomListResponse,
-  RoomResponse,
-} from '@tests/types.js';
+import type { ErrorResponse, HotelListResponse, HotelResponse } from '@tests/types.js';
 
 // There is no separate admin surface, so a resource added to the hotels tree
 // SHOULD gain its operator cases here rather than in a new file.
@@ -38,18 +32,10 @@ describe('the operator traversing the hotels tree', () => {
     await app.close();
   });
 
-  // An ordinary account that owns a hotel with one room.
+  // An ordinary account that owns a hotel.
   const tenant = async (email: string, name: string) => {
     const auth = await loginAs(app, email);
     const hotel = await createHotel(app, auth, name);
-
-    const room = await app.inject({
-      method: 'POST',
-      url: '/v1/hotels/me/rooms',
-      headers: jsonHeaders(auth),
-      payload: { number: 101, beds: 2 },
-    });
-    assert.equal(room.statusCode, 201);
 
     return { ...auth, hotelId: hotel.id };
   };
@@ -109,7 +95,8 @@ describe('the operator traversing the hotels tree', () => {
     assert.notEqual(body.nextCursor, null, 'a next page MUST be reachable');
   });
 
-  // Proven here rather than assumed from the rooms suite: it is its own query.
+  // Proven here rather than assumed from the generic cursor suite: the hotel
+  // listing's pagination is its own query.
   test('pages the hotel listing with a cursor, seeing each hotel once', async () => {
     await tenant('first@example.com', 'Seaview');
     await tenant('second@example.com', 'Hillside');
@@ -134,24 +121,6 @@ describe('the operator traversing the hotels tree', () => {
 
     assert.deepEqual(seen.toSorted(), ['Hillside', 'Lakeside', 'Seaview']);
     assert.equal(cursor, null, 'the walk MUST terminate');
-  });
-
-  test('a cursor issued for rooms is refused by the hotel listing', async () => {
-    const owner = await tenant('first@example.com', 'Seaview');
-    const admin = await loginAsAdmin(app);
-    const roomPage = await app.inject({
-      url: `${roomsUrl(owner.hotelId)}?limit=1`,
-      headers: { cookie: admin.cookie },
-    });
-    const roomCursor = roomPage.json<RoomListResponse>().nextCursor ?? '';
-
-    const response = await app.inject({
-      url: `/v1/hotels?cursor=${encodeURIComponent(roomCursor)}`,
-      headers: { cookie: admin.cookie },
-    });
-
-    assert.equal(response.statusCode, 400);
-    assert.equal(response.json<ErrorResponse>().code, 'ERR_INVALID_CURSOR');
   });
 
   test('reads any hotel by id', async () => {
@@ -184,7 +153,7 @@ describe('the operator traversing the hotels tree', () => {
     assert.equal(asOwner.json<HotelResponse>().name, 'Renamed by the operator');
   });
 
-  test('deletes a hotel, cascading its rooms and freeing its owner', async () => {
+  test('deletes a hotel, freeing its owner', async () => {
     const owner = await tenant('first@example.com', 'Seaview');
     const admin = await loginAsAdmin(app);
 
@@ -194,11 +163,9 @@ describe('the operator traversing the hotels tree', () => {
       headers: authHeaders(admin),
     });
 
-    const remainingRooms = await app.db.select().from(rooms);
     const stillThere = await app.db.select().from(users);
 
     assert.equal(response.statusCode, 204);
-    assert.equal(remainingRooms.length, 0, 'rooms MUST cascade');
     assert.equal(stillThere.length, 2, 'the owner and the admin MUST both survive');
   });
 
@@ -245,134 +212,6 @@ describe('the operator traversing the hotels tree', () => {
       responses.map((response) => response.statusCode),
       [401, 401],
     );
-  });
-
-  const roomsUrl = (hotelId: string) => `/v1/hotels/${hotelId}/rooms`;
-
-  test('lists the rooms of a hotel it does not own', async () => {
-    const owner = await tenant('first@example.com', 'Seaview');
-    const admin = await loginAsAdmin(app);
-
-    const response = await app.inject({
-      url: roomsUrl(owner.hotelId),
-      headers: { cookie: admin.cookie },
-    });
-
-    assert.equal(response.statusCode, 200);
-
-    const body = response.json<RoomListResponse>();
-    assert.deepEqual(
-      body.items.map((room) => room.number),
-      [101],
-    );
-    assert.equal(body.hasMore, false);
-    assert.equal(body.nextCursor, null);
-  });
-
-  test('creates a room in a hotel it does not own', async () => {
-    const owner = await tenant('first@example.com', 'Seaview');
-    const admin = await loginAsAdmin(app);
-
-    const response = await app.inject({
-      method: 'POST',
-      url: roomsUrl(owner.hotelId),
-      headers: jsonHeaders(admin),
-      payload: { number: 202, beds: 1 },
-    });
-
-    const asOwner = await app.inject({
-      url: '/v1/hotels/me/rooms',
-      headers: { cookie: owner.cookie },
-    });
-
-    assert.equal(response.statusCode, 201);
-    assert.deepEqual(
-      asOwner.json<RoomListResponse>().items.map((room) => room.number),
-      [101, 202],
-      'the owner MUST see the room the operator added',
-    );
-  });
-
-  test('reads, patches and deletes a room it does not own', async () => {
-    const owner = await tenant('first@example.com', 'Seaview');
-    const admin = await loginAsAdmin(app);
-    const listed = await app.inject({
-      url: roomsUrl(owner.hotelId),
-      headers: { cookie: admin.cookie },
-    });
-    const roomId = listed.json<RoomListResponse>().items[0]?.id ?? '';
-
-    const read = await app.inject({
-      url: `${roomsUrl(owner.hotelId)}/${roomId}`,
-      headers: { cookie: admin.cookie },
-    });
-    const patched = await app.inject({
-      method: 'PATCH',
-      url: `${roomsUrl(owner.hotelId)}/${roomId}`,
-      headers: jsonHeaders(admin),
-      payload: { beds: 6 },
-    });
-    const deleted = await app.inject({
-      method: 'DELETE',
-      url: `${roomsUrl(owner.hotelId)}/${roomId}`,
-      headers: authHeaders(admin),
-    });
-
-    assert.equal(read.statusCode, 200);
-    assert.equal(patched.statusCode, 200);
-    assert.equal(patched.json<RoomResponse>().beds, 6);
-    assert.equal(deleted.statusCode, 204);
-  });
-
-  // The room exists, but not in the hotel the path names. Answering 200 would
-  // let the operator edit a room through the wrong hotel.
-  test('a room that belongs to another hotel answers 404', async () => {
-    const first = await tenant('first@example.com', 'Seaview');
-    const second = await tenant('second@example.com', 'Hillside');
-    const admin = await loginAsAdmin(app);
-
-    const listed = await app.inject({
-      url: roomsUrl(second.hotelId),
-      headers: { cookie: admin.cookie },
-    });
-    const theirRoomId = listed.json<RoomListResponse>().items[0]?.id ?? '';
-
-    const response = await app.inject({
-      url: `${roomsUrl(first.hotelId)}/${theirRoomId}`,
-      headers: { cookie: admin.cookie },
-    });
-
-    assert.equal(response.statusCode, 404);
-  });
-
-  test('rooms of a hotel that does not exist answer 404', async () => {
-    const admin = await loginAsAdmin(app);
-
-    const response = await app.inject({
-      url: roomsUrl('00000000-0000-4000-8000-000000000000'),
-      headers: { cookie: admin.cookie },
-    });
-
-    assert.equal(response.statusCode, 404);
-  });
-
-  // An owner MAY reach their own hotel by id. Naming someone else's is 404, so
-  // its existence is not disclosed.
-  test('an ordinary account reaching another hotel rooms is refused', async () => {
-    const mine = await tenant('first@example.com', 'Seaview');
-    const theirs = await tenant('second@example.com', 'Hillside');
-
-    const own = await app.inject({
-      url: roomsUrl(mine.hotelId),
-      headers: { cookie: mine.cookie },
-    });
-    const foreign = await app.inject({
-      url: roomsUrl(theirs.hotelId),
-      headers: { cookie: mine.cookie },
-    });
-
-    assert.equal(own.statusCode, 200, 'a tenant MAY name their own hotel');
-    assert.equal(foreign.statusCode, 404, 'and MUST NOT name another');
   });
 
   test('an admin mutation still needs a csrf token', async () => {
