@@ -47,6 +47,7 @@ describe('app schema configuration', () => {
     const hotelRow = {
       ...addedLater,
       id: '00000000-0000-4000-8000-000000000001',
+      ownerId: null,
       name: 'Seaview',
       createdAt: now,
       updatedAt: now,
