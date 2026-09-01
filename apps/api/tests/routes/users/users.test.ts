@@ -10,10 +10,17 @@ import {
   jsonHeaders,
   loginAs,
   loginAsAdmin,
+  postHotel,
   resetState,
   startTestApp,
 } from '@tests/helpers.js';
-import type { AccountListResponse, AccountResponse, ErrorResponse } from '@tests/types.js';
+import type {
+  AccountListResponse,
+  AccountResponse,
+  ErrorResponse,
+  HotelResponse,
+  SessionResponse,
+} from '@tests/types.js';
 
 describe('account listing', () => {
   let app: AppInstance;
@@ -180,6 +187,27 @@ describe('account CRUD', () => {
 
     assert.equal(response.statusCode, 201);
     assert.equal(response.json<AccountResponse>().role, 'admin');
+  });
+
+  // Success criterion 3 of 0013-admin-foundation: an admin-created account is
+  // a real account, indistinguishable from a self-registered one.
+  test('an admin-created user can log in, and the admin can then create a hotel for them', async () => {
+    const admin = await loginAsAdmin(app);
+    const created = await createAccount(admin, { ...validBody, role: 'user' });
+    const { id } = created.json<AccountResponse>();
+
+    const login = await app.inject({
+      method: 'POST',
+      url: '/v1/auth/login',
+      headers: { 'content-type': 'application/json' },
+      payload: { email: validBody.email, password: validBody.password },
+    });
+    assert.equal(login.statusCode, 200);
+    assert.equal(login.json<SessionResponse>().id, id);
+
+    const hotel = await postHotel(app, admin, { name: 'Seaview', ownerId: id });
+    assert.equal(hotel.statusCode, 201);
+    assert.equal(hotel.json<HotelResponse>().ownerId, id);
   });
 
   test('a non-admin cannot create an account', async () => {

@@ -11,6 +11,7 @@ type Page<T> = {
 // dropped field silently compares undefined.
 export type HotelResponse = {
   id: string;
+  ownerId: string;
   name: string;
   createdAt: string;
   updatedAt: string;
