@@ -7,23 +7,24 @@ import {
   toHotelResponse,
 } from './hotels.schema.js';
 import {
-  createOwnHotel,
+  createHotelForOwner,
   deleteOwnHotel,
   findAllHotels,
   findHotelById,
-  renameOwnHotel,
+  updateHotel,
 } from './hotels.service.js';
 import { sessionAndCsrf } from '@api/openapi.js';
 import { hotelScopeParametersSchema, resolveHotelScope } from '@api/routes/scope.js';
 import {
-  AdminCannotOwnHotel,
   authenticate,
   errorResponse,
   hasPermission,
   mapPage,
   HotelNotFound,
   MANAGE_ANY_HOTEL,
+  OwnerRequired,
   paginationQuerySchema,
+  PermissionRequired,
   requirePermission,
   requireCsrf,
 } from '@api/utils/index.js';
@@ -70,7 +71,8 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     {
       schema: {
         tags: ['Hotels'],
-        summary: 'Rename a hotel',
+        summary: 'Rename a hotel, or reassign its owner',
+        description: 'ownerId MAY be set only by a caller with MANAGE_ANY_HOTEL.',
         security: sessionAndCsrf,
         params: hotelScopeParametersSchema,
         body: hotelBodySchema,
@@ -80,13 +82,18 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           401: errorResponse[401],
           403: errorResponse[403],
           404: errorResponse[404],
+          409: errorResponse[409],
           429: errorResponse[429],
           500: errorResponse[500],
         },
       },
     },
     async (request) => {
-      const hotel = await renameOwnHotel(request.db, request.hotelId, request.body);
+      if (request.body.ownerId !== undefined && !hasPermission(request, MANAGE_ANY_HOTEL)) {
+        throw new PermissionRequired();
+      }
+
+      const hotel = await updateHotel(request.db, request.hotelId, request.body);
 
       if (!hotel) {
         throw new HotelNotFound();
@@ -163,15 +170,18 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     {
       schema: {
         tags: ['Hotels'],
-        summary: 'Create a hotel for the caller',
+        summary: 'Create a hotel',
         security: sessionAndCsrf,
-        description: 'An administrator owns no hotel, and `me` depends on that staying true.',
+        description:
+          'A caller with no hotel creates their own. A caller with MANAGE_ANY_HOTEL instead' +
+          ' MUST supply ownerId, creating a hotel for that account.',
         body: hotelBodySchema,
         response: {
           201: hotelResponseSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
+          404: errorResponse[404],
           409: errorResponse[409],
           429: errorResponse[429],
           500: errorResponse[500],
@@ -179,12 +189,21 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
-      // The operator owns no hotel, and `me` depends on that staying true.
       if (hasPermission(request, MANAGE_ANY_HOTEL)) {
-        throw new AdminCannotOwnHotel();
+        if (request.body.ownerId === undefined) {
+          throw new OwnerRequired();
+        }
+
+        const hotel = await createHotelForOwner(request.db, request.body.ownerId, request.body);
+
+        return reply.code(201).send(toHotelResponse(hotel));
       }
 
-      const hotel = await createOwnHotel(request.db, request.user.id, request.body);
+      if (request.body.ownerId !== undefined) {
+        throw new PermissionRequired();
+      }
+
+      const hotel = await createHotelForOwner(request.db, request.user.id, request.body);
 
       return reply.code(201).send(toHotelResponse(hotel));
     },

@@ -248,16 +248,25 @@ describe('own hotel routes', () => {
     assert.equal(survivor.json<HotelResponse>().name, 'Hillside', 'the row MUST be untouched');
   });
 
-  // The admin owns no hotel, and `me` depends on that staying true.
-  test('the admin cannot create and claim a hotel', async () => {
+  // Admin's create path is not self-service: it MUST name an owner.
+  test('an admin omitting ownerId is refused, not silently self-owned', async () => {
     const admin = await loginAsAdmin(app);
 
     const response = await createHotel(admin, { name: 'Should not exist' });
 
-    assert.equal(response.statusCode, 403);
+    assert.equal(response.statusCode, 400);
 
     const me = await app.inject({ url: '/v1/auth/me', headers: { cookie: admin.cookie } });
     assert.equal(me.json<SessionResponse>().hotelId, null, 'the admin MUST still own none');
+  });
+
+  // A non-admin has no permission to name an owner, even their own id.
+  test('a non-admin sending ownerId is refused', async () => {
+    const auth = await loginAs(app);
+
+    const response = await createHotel(auth, { name: 'Seaview', ownerId: auth.userId });
+
+    assert.equal(response.statusCode, 403);
   });
 
   const rename = async (auth: TestAuth, name: unknown) =>

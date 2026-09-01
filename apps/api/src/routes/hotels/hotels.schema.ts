@@ -4,9 +4,11 @@ import { pageResponseSchema } from '@api/utils/index.js';
 
 // Carries no id: the caller's hotel is addressed by who they are. `pattern`
 // refuses an all-whitespace name, which is all a schema can do; the service trims.
+// `ownerId` is only ever read for a caller with MANAGE_ANY_HOTEL — see hotels.routes.ts.
 export const hotelBodySchema = Type.Object(
   {
     name: Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` }),
+    ownerId: Type.Optional(Type.String({ format: 'uuid' })),
   },
   { additionalProperties: false },
 );
@@ -14,6 +16,7 @@ export const hotelBodySchema = Type.Object(
 export const hotelResponseSchema = Type.Object(
   {
     id: Type.String({ format: 'uuid' }),
+    ownerId: Type.String({ format: 'uuid' }),
     name: Type.String(),
     createdAt: Type.String({ format: 'date-time' }),
     updatedAt: Type.String({ format: 'date-time' }),
