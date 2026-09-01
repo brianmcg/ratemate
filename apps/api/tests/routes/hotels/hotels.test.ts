@@ -66,8 +66,8 @@ describe('own hotel routes', () => {
     assert.equal(stored.length, 1, 'the refused hotel MUST NOT be left behind');
   });
 
-  // The claim is an UPDATE guarded by `hotel_id IS NULL`: a check-then-write would
-  // let both of these through and leave one hotel with no owner.
+  // `hotels.owner_id` is UNIQUE, so the database itself — not a check-then-write
+  // in application code — is what stops both of these succeeding.
   test('two simultaneous creates still leave exactly one hotel', async () => {
     const auth = await loginAs(app);
 
@@ -267,6 +267,30 @@ describe('own hotel routes', () => {
     const response = await createHotel(auth, { name: 'Seaview', ownerId: auth.userId });
 
     assert.equal(response.statusCode, 403);
+  });
+
+  // The database's own UNIQUE constraint on owner_id, surfaced as the same
+  // 409 the self-service path answers with.
+  test('an admin targeting an already-owned user gets 409', async () => {
+    const owner = await loginAs(app);
+    await createHotel(owner);
+    const admin = await loginAsAdmin(app);
+
+    const response = await createHotel(admin, { name: 'Hillside', ownerId: owner.userId });
+
+    assert.equal(response.statusCode, 409);
+  });
+
+  // The foreign key on owner_id, surfaced as 404 rather than a 500.
+  test('an admin targeting a nonexistent user gets 404', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await createHotel(admin, {
+      name: 'Hillside',
+      ownerId: '00000000-0000-4000-8000-000000000000',
+    });
+
+    assert.equal(response.statusCode, 404);
   });
 
   const rename = async (auth: TestAuth, name: unknown) =>
