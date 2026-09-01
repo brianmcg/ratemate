@@ -144,7 +144,7 @@ function UserForm({ user, csrfToken, onDone }: UserFormProps) {
           name="role"
           render={({ field }) => (
             <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger id="user-role">
+              <SelectTrigger id="user-role" className="w-full">
                 {/* Same base-ui quirk as HotelFormDialog's owner picker: Select.Value
                     renders the raw value unless told how to format it. */}
                 <SelectValue>

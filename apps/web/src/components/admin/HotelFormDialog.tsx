@@ -116,7 +116,11 @@ function HotelForm({ hotel, users, csrfToken, onDone }: HotelFormProps) {
           name="ownerId"
           render={({ field }) => (
             <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger id="hotel-owner" aria-invalid={errors.ownerId !== undefined}>
+              <SelectTrigger
+                id="hotel-owner"
+                className="w-full"
+                aria-invalid={errors.ownerId !== undefined}
+              >
                 {/* base-ui's Select.Value renders the raw value unless told how to
                     format it — it has no way to read a SelectItem's own children.
                     A `children` function also overrides the placeholder outright,
