@@ -13,6 +13,7 @@ import {
   type UserUpdateInput,
 } from '@/lib/admin-api';
 import { Translate } from '@/i18n/Translate';
+import { AuthFormField } from '@/components/AuthFormField';
 import {
   Dialog,
   DialogContent,
@@ -21,7 +22,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -119,30 +119,22 @@ function UserForm({ user, csrfToken, onDone }: UserFormProps) {
           <AlertDescription>{formError}</AlertDescription>
         </Alert>
       )}
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="user-name">
-          <Translate i18nKey="admin.users.form.nameLabel" />
-        </Label>
-        <Input
-          id="user-name"
-          type="text"
-          aria-invalid={errors.name !== undefined}
-          {...register('name')}
-        />
-        {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
-      </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="user-email">
-          <Translate i18nKey="admin.users.form.emailLabel" />
-        </Label>
-        <Input
-          id="user-email"
-          type="email"
-          aria-invalid={errors.email !== undefined}
-          {...register('email')}
-        />
-        {errors.email && <p className="text-sm text-destructive">{errors.email.message}</p>}
-      </div>
+      <AuthFormField
+        id="user-name"
+        type="text"
+        autoComplete="name"
+        labelKey="admin.users.form.nameLabel"
+        error={errors.name?.message}
+        registration={register('name')}
+      />
+      <AuthFormField
+        id="user-email"
+        type="email"
+        autoComplete="email"
+        labelKey="admin.users.form.emailLabel"
+        error={errors.email?.message}
+        registration={register('email')}
+      />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="user-role">
           <Translate i18nKey="admin.users.form.roleLabel" />
@@ -167,25 +159,16 @@ function UserForm({ user, csrfToken, onDone }: UserFormProps) {
           )}
         />
       </div>
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="user-password">
-          <Translate
-            i18nKey={
-              mode === 'create'
-                ? 'admin.users.form.passwordLabel'
-                : 'admin.users.form.newPasswordLabel'
-            }
-          />
-        </Label>
-        <Input
-          id="user-password"
-          type="password"
-          autoComplete="new-password"
-          aria-invalid={errors.password !== undefined}
-          {...register('password')}
-        />
-        {errors.password && <p className="text-sm text-destructive">{errors.password.message}</p>}
-      </div>
+      <AuthFormField
+        id="user-password"
+        type="password"
+        autoComplete="new-password"
+        labelKey={
+          mode === 'create' ? 'admin.users.form.passwordLabel' : 'admin.users.form.newPasswordLabel'
+        }
+        error={errors.password?.message}
+        registration={register('password')}
+      />
       <DialogFooter>
         <Button type="button" variant="outline" onClick={onDone}>
           <Translate i18nKey="admin.common.cancel" />

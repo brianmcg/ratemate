@@ -9,6 +9,7 @@ import { ApiError } from '@/lib/api';
 import { useCreateHotel, useUpdateHotel, type HotelInput } from '@/lib/admin-api';
 import { ownerLabel } from '@/lib/admin-format';
 import { Translate } from '@/i18n/Translate';
+import { AuthFormField } from '@/components/AuthFormField';
 import {
   Dialog,
   DialogContent,
@@ -17,7 +18,6 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import {
@@ -99,18 +99,14 @@ function HotelForm({ hotel, users, csrfToken, onDone }: HotelFormProps) {
           <AlertDescription>{formError}</AlertDescription>
         </Alert>
       )}
-      <div className="flex flex-col gap-1.5">
-        <Label htmlFor="hotel-name">
-          <Translate i18nKey="admin.hotels.form.nameLabel" />
-        </Label>
-        <Input
-          id="hotel-name"
-          type="text"
-          aria-invalid={errors.name !== undefined}
-          {...register('name')}
-        />
-        {errors.name && <p className="text-sm text-destructive">{errors.name.message}</p>}
-      </div>
+      <AuthFormField
+        id="hotel-name"
+        type="text"
+        autoComplete="off"
+        labelKey="admin.hotels.form.nameLabel"
+        error={errors.name?.message}
+        registration={register('name')}
+      />
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="hotel-owner">
           <Translate i18nKey="admin.hotels.form.ownerLabel" />
