@@ -17,9 +17,28 @@ import {
 // duplicate address. Mirrors auth.service.ts's own copy of this string.
 const EMAIL_CONSTRAINT = 'users_email_lower_unique';
 
+const translateEmailConstraintViolation = (error: unknown): never => {
+  if (isConstraintViolation(error, 'uniqueViolation', EMAIL_CONSTRAINT)) {
+    throw new EmailAlreadyRegistered();
+  }
+
+  throw error;
+};
+
 // Selected field by field, never `select()`, so a column added later cannot reach
-// this response by being forgotten. hotelId is not a column: it's the id of
-// the hotel this account owns, if any.
+// a response by being forgotten. hotelId is not a column: it's the id of the
+// hotel this account owns, if any. Shared by findAllUsers and findUserById,
+// both of which need the same join to resolve it.
+const accountColumns = {
+  id: users.id,
+  email: users.email,
+  name: users.name,
+  role: users.role,
+  hotelId: hotels.id,
+  createdAt: users.createdAt,
+  updatedAt: users.updatedAt,
+};
+
 export const findAllUsers = async (
   database: Database,
   { limit, cursor, includeTotal }: PaginationQuery,
@@ -27,15 +46,7 @@ export const findAllUsers = async (
   const seek = afterCursor(users.createdAt, users.id, decodeCursor('users', cursor));
 
   const rowsQuery = database
-    .select({
-      id: users.id,
-      email: users.email,
-      name: users.name,
-      role: users.role,
-      hotelId: hotels.id,
-      createdAt: users.createdAt,
-      updatedAt: users.updatedAt,
-    })
+    .select(accountColumns)
     .from(users)
     .leftJoin(hotels, eq(hotels.ownerId, users.id))
     .where(seek)
@@ -52,15 +63,7 @@ export const findUserById = async (
   id: string,
 ): Promise<AccountSummary | undefined> => {
   const [row] = await database
-    .select({
-      id: users.id,
-      email: users.email,
-      name: users.name,
-      role: users.role,
-      hotelId: hotels.id,
-      createdAt: users.createdAt,
-      updatedAt: users.updatedAt,
-    })
+    .select(accountColumns)
     .from(users)
     .leftJoin(hotels, eq(hotels.ownerId, users.id))
     .where(eq(users.id, id));
@@ -90,11 +93,7 @@ export const createUser = async (
     // A brand-new account owns no hotel yet; no query needed to know that.
     return { ...user, hotelId: null };
   } catch (error: unknown) {
-    if (isConstraintViolation(error, 'uniqueViolation', EMAIL_CONSTRAINT)) {
-      throw new EmailAlreadyRegistered();
-    }
-
-    throw error;
+    return translateEmailConstraintViolation(error);
   }
 };
 
@@ -130,11 +129,7 @@ export const updateUser = async (
 
     return findUserById(database, user.id);
   } catch (error: unknown) {
-    if (isConstraintViolation(error, 'uniqueViolation', EMAIL_CONSTRAINT)) {
-      throw new EmailAlreadyRegistered();
-    }
-
-    throw error;
+    return translateEmailConstraintViolation(error);
   }
 };
 

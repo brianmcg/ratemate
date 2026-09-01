@@ -19,6 +19,20 @@ import {
 const OWNER_UNIQUE_CONSTRAINT = 'hotels_owner_id_unique';
 const OWNER_FK_CONSTRAINT = 'hotels_owner_id_users_id_fk';
 
+// Shared by insert and update, both of which write owner_id and so can hit
+// either constraint.
+const translateOwnerConstraintViolation = (error: unknown): never => {
+  if (isConstraintViolation(error, 'uniqueViolation', OWNER_UNIQUE_CONSTRAINT)) {
+    throw new HotelAlreadyOwned();
+  }
+
+  if (isConstraintViolation(error, 'foreignKeyViolation', OWNER_FK_CONSTRAINT)) {
+    throw new UserNotFound();
+  }
+
+  throw error;
+};
+
 // JSON Schema refuses an all-whitespace name but cannot rewrite one, so every
 // write of `hotels.name` MUST pass through this.
 const normalise = ({ name }: HotelBody): { name: string } => ({ name: name.trim() });
@@ -42,15 +56,7 @@ export const createHotelForOwner = async (
 
     return hotel;
   } catch (error: unknown) {
-    if (isConstraintViolation(error, 'uniqueViolation', OWNER_UNIQUE_CONSTRAINT)) {
-      throw new HotelAlreadyOwned();
-    }
-
-    if (isConstraintViolation(error, 'foreignKeyViolation', OWNER_FK_CONSTRAINT)) {
-      throw new UserNotFound();
-    }
-
-    throw error;
+    return translateOwnerConstraintViolation(error);
   }
 };
 
@@ -86,15 +92,7 @@ export const updateHotel = async (
 
     return hotel;
   } catch (error: unknown) {
-    if (isConstraintViolation(error, 'uniqueViolation', OWNER_UNIQUE_CONSTRAINT)) {
-      throw new HotelAlreadyOwned();
-    }
-
-    if (isConstraintViolation(error, 'foreignKeyViolation', OWNER_FK_CONSTRAINT)) {
-      throw new UserNotFound();
-    }
-
-    throw error;
+    return translateOwnerConstraintViolation(error);
   }
 };
 
