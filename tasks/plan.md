@@ -68,12 +68,12 @@ Restated from the spec, since they drive task ordering:
 ### Phase 4: Admin pages
 
 - [x] Task 4: `AdminHotelsPage` folder (absorbing `HotelsSection`, which absorbs `HotelFormDialog`)
-- [ ] Task 5: `AdminUsersPage` folder (absorbing `UsersSection`, which absorbs `UserFormDialog`)
+- [x] Task 5: `AdminUsersPage` folder (absorbing `UsersSection`, which absorbs `UserFormDialog`)
 
 ### Checkpoint: Phase 4
 
-- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
-- [ ] `components/admin/` contains no `.tsx` files (only present if something was missed)
+- [x] `pnpm --filter web run {lint,format:check,test,build}` passes
+- [x] `components/admin/` contains no `.tsx` files (directory itself still present, empty; deleted in Task 6)
 
 ### Phase 5: Cleanup and final verification
 

@@ -213,4 +213,4 @@ function UserFormDialog({ open, onOpenChange, user, csrfToken }: UserFormDialogP
   );
 }
 
-export { UserFormDialog };
+export default UserFormDialog;

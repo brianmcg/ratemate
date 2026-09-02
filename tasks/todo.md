@@ -168,7 +168,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
 
   **Estimated scope:** Medium (3 moved files, 2 nesting levels)
 
-- [ ] Task 5: `AdminUsersPage` folder (absorbing `UsersSection`, which absorbs `UserFormDialog`)
+- [x] Task 5: `AdminUsersPage` folder (absorbing `UsersSection`, which absorbs `UserFormDialog`)
 
   **Description:** Symmetric to Task 4. Leaf-first: move `UserFormDialog.tsx` to
   `pages/AdminUsersPage/components/UsersSection/components/UserFormDialog.tsx`, default-exported,
@@ -178,17 +178,17 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   `AdminUsersPage.tsx` into `pages/AdminUsersPage/index.tsx`, updating its `UsersSection` import.
 
   **Acceptance criteria:**
-  - [ ] `pages/AdminUsersPage/index.tsx`, `.../components/UsersSection/index.tsx`, and
+  - [x] `pages/AdminUsersPage/index.tsx`, `.../components/UsersSection/index.tsx`, and
         `.../UsersSection/components/UserFormDialog.tsx` exist; none of the three old
         `components/admin/*` paths do
-  - [ ] Every moved file is default-exported; every import of it uses default-import syntax
-  - [ ] No JSX/props/logic differs from before the move
+  - [x] Every moved file is default-exported; every import of it uses default-import syntax
+  - [x] No JSX/props/logic differs from before the move
 
   **Verification:**
-  - [ ] `pnpm --filter web run {lint,format:check,test,build}` all pass
-  - [ ] `grep -rn "admin/UsersSection\|admin/UserFormDialog" apps/web/src apps/web/tests` returns nothing
+  - [x] `pnpm --filter web run {lint,format:check,test,build}` all pass
+  - [x] `grep -rn "admin/UsersSection\|admin/UserFormDialog" apps/web/src apps/web/tests` returns nothing
   - [ ] Manual check: `pnpm --filter web run dev`, confirm `/admin/users` — list, create, edit,
-        delete a user — still all work
+        delete a user — still all work (deferred to Task 6's full smoke pass)
 
   **Dependencies:** Task 1 (needs `AuthFormField` and `ConfirmDeleteDialog` already in `common/`)
 

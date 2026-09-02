@@ -1,5 +1,5 @@
 import { useAuth } from '@/lib/auth-context';
-import { UsersSection } from '@/components/admin/UsersSection';
+import UsersSection from './components/UsersSection';
 
 function AdminUsersPage() {
   const auth = useAuth();

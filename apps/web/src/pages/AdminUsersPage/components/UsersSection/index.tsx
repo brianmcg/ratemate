@@ -13,7 +13,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { UserFormDialog } from './UserFormDialog';
+import UserFormDialog from './components/UserFormDialog';
 import ConfirmDeleteDialog from '@/components/common/ConfirmDeleteDialog';
 
 function UsersSection({ csrfToken }: { csrfToken: string }) {
@@ -112,4 +112,4 @@ function UsersSection({ csrfToken }: { csrfToken: string }) {
   );
 }
 
-export { UsersSection };
+export default UsersSection;
