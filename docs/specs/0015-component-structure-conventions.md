@@ -47,7 +47,7 @@ Full current → target mapping, derived by tracing every import in `apps/web/sr
 | `pages/RegisterPage.tsx` | unchanged (flat) | no private-only children |
 | `pages/AdminPage.tsx` | unchanged (flat) | no private-only children |
 | `pages/DashboardPage.tsx` | `pages/DashboardPage/index.tsx` | gains a private child |
-| `components/CreateHotelForm.tsx` | `pages/DashboardPage/components/CreateHotelForm.tsx` | used only by `DashboardPage` |
+| `components/RoleLandingPage.tsx` | `pages/DashboardPage/components/RoleLandingPage.tsx` | used only by `DashboardPage` |
 | `pages/AdminHotelsPage.tsx` | `pages/AdminHotelsPage/index.tsx` | gains a private child |
 | `components/admin/HotelsSection.tsx` | `pages/AdminHotelsPage/components/HotelsSection/index.tsx` | used only by `AdminHotelsPage`; itself has a private child |
 | `components/admin/HotelFormDialog.tsx` | `pages/AdminHotelsPage/components/HotelsSection/components/HotelFormDialog.tsx` | used only by `HotelsSection` |
@@ -59,7 +59,7 @@ Full current → target mapping, derived by tracing every import in `apps/web/sr
 
 | Current | Target | Why |
 | --- | --- | --- |
-| `components/AuthFormField.tsx` | `components/common/AuthFormField.tsx` | used by `LoginPage`, `RegisterPage`, `HotelFormDialog`, `UserFormDialog`, `CreateHotelForm` — no shared parent |
+| `components/AuthFormField.tsx` | `components/common/AuthFormField.tsx` | used by `LoginPage`, `RegisterPage`, `HotelFormDialog`, `UserFormDialog` — no shared parent |
 | `components/LoadingScreen.tsx` | `components/common/LoadingScreen.tsx` | used by `RequireAuth`, `AppRoutes`, `DashboardPage`, `LoginPage`, `RegisterPage` |
 | `components/RequireRole.tsx` | `components/common/RequireRole.tsx` | used by `AppRoutes`, `LoginPage`, `RegisterPage` (its `dashboardPathForRole` export stays alongside as a named export — rule 1 only governs the component itself) |
 | `components/admin/ConfirmDeleteDialog.tsx` | `components/common/ConfirmDeleteDialog.tsx` | used by both `HotelsSection` and `UsersSection`, which share no component parent (mutually-exclusive routes) |
@@ -80,14 +80,14 @@ tests/components/admin/UsersSection.test.tsx  → tests/pages/AdminUsersPage/com
 tests/components/Header.test.tsx              → tests/components/AppShell/components/Header.test.tsx
 tests/components/Breadcrumbs.test.tsx         → tests/components/AppShell/components/Breadcrumbs.test.tsx
 tests/components/RequireRole.test.tsx         → tests/components/common/RequireRole.test.tsx
-tests/pages/DashboardPage.test.tsx            → tests/pages/DashboardPage/index.test.tsx
+tests/components/RoleLandingPage.test.tsx     → tests/pages/DashboardPage/components/RoleLandingPage.test.tsx
 tests/components/RequireAuth.test.tsx         → unchanged
 tests/pages/AdminPage.test.tsx                → unchanged
 tests/pages/LoginPage.test.tsx                → unchanged
 tests/pages/RegisterPage.test.tsx             → unchanged
 ```
 
-No test currently exists for `AuthFormField`, `LoadingScreen`, `ConfirmDeleteDialog`, `CreateHotelForm`, `HotelFormDialog`, `UserFormDialog`, `AdminHotelsPage`, `AdminUsersPage`, or `AppShell` — nothing to move for those; they simply land at their new path if a test is ever added.
+No test currently exists for `AuthFormField`, `LoadingScreen`, `ConfirmDeleteDialog`, `HotelFormDialog`, `UserFormDialog`, `DashboardPage` itself, `AdminHotelsPage`, `AdminUsersPage`, or `AppShell` — nothing to move for those; they simply land at their new path if a test is ever added.
 
 ## Code Style
 
