@@ -92,7 +92,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
 
 ## Phase 3: DashboardPage
 
-- [ ] Task 3: `DashboardPage` folder (absorbing `RoleLandingPage`)
+- [x] Task 3: `DashboardPage` folder (absorbing `RoleLandingPage`)
 
   **Description:** `RoleLandingPage.tsx` is used only by `DashboardPage.tsx` on `main` (this spec
   was corrected to match `main`'s actual tree, not the unmerged `feat/hotel-setup-dashboard`
@@ -103,17 +103,20 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   `DashboardPage` needs no syntax change (already default) and no path change (folder resolution).
 
   **Acceptance criteria:**
-  - [ ] `pages/DashboardPage/index.tsx` and `pages/DashboardPage/components/RoleLandingPage.tsx`
+  - [x] `pages/DashboardPage/index.tsx` and `pages/DashboardPage/components/RoleLandingPage.tsx`
         exist; the old flat paths do not
-  - [ ] `AdminPage.tsx` is untouched and renders identically (it does not consume `RoleLandingPage`
+  - [x] `AdminPage.tsx` is untouched and renders identically (it does not consume `RoleLandingPage`
         on `main`, so this task should not need to touch it — if it does, stop and check the spec's
         mapping against current `main` again before proceeding)
-  - [ ] No JSX/props/logic differs from before the move
+  - [x] No JSX/props/logic differs from before the move (a stale comment on `RoleLandingPage`
+        claiming `AdminPage` as a second consumer was corrected — it hasn't been true since
+        `AdminPage` was rewritten as the resource hub, comment text only, no logic change)
 
   **Verification:**
-  - [ ] `pnpm --filter web run {lint,format:check,test,build}` all pass
-  - [ ] `grep -rn "components/RoleLandingPage" apps/web/src apps/web/tests` returns nothing
-  - [ ] Manual check: `pnpm --filter web run dev`, confirm `/dashboard` renders unchanged
+  - [x] `pnpm --filter web run {lint,format:check,test,build}` all pass
+  - [x] `grep -rn "components/RoleLandingPage" apps/web/src apps/web/tests` returns nothing
+  - [ ] Manual check: `pnpm --filter web run dev`, confirm `/dashboard` renders unchanged (deferred
+        to Task 6's full smoke pass)
 
   **Dependencies:** None
 

@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { AuthProvider } from '@/lib/auth-context';
-import { RoleLandingPage } from '@/components/RoleLandingPage';
+import RoleLandingPage from '@/pages/DashboardPage/components/RoleLandingPage';
 
 describe('RoleLandingPage', () => {
   it('renders the given title', () => {

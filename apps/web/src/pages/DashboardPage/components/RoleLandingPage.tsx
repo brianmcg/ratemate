@@ -5,8 +5,8 @@ type RoleLandingPageProps = {
   title: ReactNode;
 };
 
-// Shared body for the two placeholder role landing pages (DashboardPage, AdminPage) — each
-// stays its own file/route so real, role-specific content can replace this independently.
+// Placeholder body for DashboardPage, its only consumer — real content
+// replaces this once the dashboard has something to show.
 function RoleLandingPage({ title }: RoleLandingPageProps) {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center">
@@ -19,4 +19,4 @@ function RoleLandingPage({ title }: RoleLandingPageProps) {
   );
 }
 
-export { RoleLandingPage };
+export default RoleLandingPage;

@@ -1,4 +1,4 @@
-import { RoleLandingPage } from '@/components/RoleLandingPage';
+import RoleLandingPage from './components/RoleLandingPage';
 import { Translate } from '@/i18n/Translate';
 
 function DashboardPage() {

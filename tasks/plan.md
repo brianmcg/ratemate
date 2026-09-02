@@ -57,13 +57,13 @@ Restated from the spec, since they drive task ordering:
 
 ### Phase 3: DashboardPage
 
-- [ ] Task 3: `DashboardPage` folder (absorbing `RoleLandingPage`)
+- [x] Task 3: `DashboardPage` folder (absorbing `RoleLandingPage`)
 
 ### Checkpoint: Phase 3
 
-- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
-- [ ] `/dashboard` and `/admin` both still render exactly as before (manual check — `RoleLandingPage`
-      is shared logic, `AdminPage` must be visually unaffected)
+- [x] `pnpm --filter web run {lint,format:check,test,build}` passes
+- [x] `/dashboard` still renders exactly as before (manual dev-server check pending in Task 6's
+      full smoke pass; `AdminPage` is untouched since it doesn't consume `RoleLandingPage` on `main`)
 
 ### Phase 4: Admin pages
 
