@@ -4,9 +4,9 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import type { Account, Hotel } from 'schemas';
+import type { Account, Hotel, HotelBody } from 'schemas';
 import { ApiError } from '@/lib/api';
-import { useCreateHotel, useUpdateHotel, type HotelInput } from '@/lib/admin-api';
+import { useCreateHotel, useUpdateHotel } from '@/lib/admin-api';
 import { ownerLabel } from '@/lib/admin-format';
 import Translate from '@/components/common/Translate';
 import AuthFormField from '@/components/common/AuthFormField';
@@ -74,7 +74,7 @@ function HotelForm({ hotel, users, csrfToken, onDone }: HotelFormProps) {
 
   const onSubmit = async (values: HotelFormValues) => {
     setFormError(null);
-    const body: HotelInput = { name: values.name, ownerId: values.ownerId };
+    const body: HotelBody = { name: values.name, ownerId: values.ownerId };
 
     try {
       if (hotel) {

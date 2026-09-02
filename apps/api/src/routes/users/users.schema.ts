@@ -1,41 +1,16 @@
 import { type Static, Type } from 'typebox';
-import { accountSchema, emailSchema, type Role, roleSchema } from 'schemas';
+import { accountSchema, type Role, userCreateBodySchema, userUpdateBodySchema } from 'schemas';
 import { pageResponseSchema } from '@api/utils/index.js';
 
-export { accountSchema };
+export { accountSchema, userCreateBodySchema, userUpdateBodySchema };
 
 export const accountListResponseSchema = pageResponseSchema(accountSchema);
-
-// Strict, like registerBodySchema, plus the one field only an admin may set:
-// there is no HTTP path to 'admin' outside this and PATCH /v1/users/{id}.
-export const userCreateBodySchema = Type.Object(
-  {
-    email: emailSchema,
-    name: Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` }),
-    password: Type.String({ minLength: 8, maxLength: 200 }),
-    role: roleSchema,
-  },
-  { additionalProperties: false },
-);
-
-// Every field optional, but at least one MUST be present — an empty body is a
-// no-op the caller almost certainly did not intend.
-export const userUpdateBodySchema = Type.Object(
-  {
-    email: Type.Optional(emailSchema),
-    name: Type.Optional(Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` })),
-    password: Type.Optional(Type.String({ minLength: 8, maxLength: 200 })),
-    role: Type.Optional(roleSchema),
-  },
-  { additionalProperties: false, minProperties: 1 },
-);
 
 export const userParametersSchema = Type.Object({
   userId: Type.String({ format: 'uuid' }),
 });
 
-export type UserCreateBody = Static<typeof userCreateBodySchema>;
-export type UserUpdateBody = Static<typeof userUpdateBodySchema>;
+export type { UserCreateBody, UserUpdateBody } from 'schemas';
 
 export type AccountSummary = {
   id: string;

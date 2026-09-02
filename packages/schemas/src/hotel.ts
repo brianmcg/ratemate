@@ -14,3 +14,16 @@ export const hotelResponseSchema = Type.Object(
 );
 
 export type Hotel = Static<typeof hotelResponseSchema>;
+
+// What both the owner's and the operator's forms send. Carries no id: a hotel
+// is addressed by the path. `ownerId` is read only for a caller with
+// MANAGE_ANY_HOTEL — see apps/api's hotels.routes.ts.
+export const hotelBodySchema = Type.Object(
+  {
+    name: Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` }),
+    ownerId: Type.Optional(Type.String({ format: 'uuid' })),
+  },
+  { additionalProperties: false },
+);
+
+export type HotelBody = Static<typeof hotelBodySchema>;

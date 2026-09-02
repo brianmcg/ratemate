@@ -4,14 +4,15 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { EMAIL_MAX_LENGTH, EMAIL_PATTERN, type Account } from 'schemas';
-import { ApiError } from '@/lib/api';
 import {
-  useCreateUser,
-  useUpdateUser,
-  type UserCreateInput,
-  type UserUpdateInput,
-} from '@/lib/admin-api';
+  EMAIL_MAX_LENGTH,
+  EMAIL_PATTERN,
+  type Account,
+  type UserCreateBody,
+  type UserUpdateBody,
+} from 'schemas';
+import { ApiError } from '@/lib/api';
+import { useCreateUser, useUpdateUser } from '@/lib/admin-api';
 import Translate from '@/components/common/Translate';
 import AuthFormField from '@/components/common/AuthFormField';
 import {
@@ -102,11 +103,11 @@ function UserForm({ user, csrfToken, onDone }: UserFormProps) {
 
     try {
       if (user) {
-        const body: UserUpdateInput = { email: values.email, name: values.name, role: values.role };
+        const body: UserUpdateBody = { email: values.email, name: values.name, role: values.role };
         if (values.password.length > 0) body.password = values.password;
         await updateUser.mutateAsync({ id: user.id, body });
       } else {
-        const body: UserCreateInput = { ...values };
+        const body: UserCreateBody = { ...values };
         await createUser.mutateAsync(body);
       }
       onDone();

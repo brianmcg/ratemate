@@ -1,6 +1,6 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Session } from 'schemas';
+import type { LoginBody, RegisterBody, Session } from 'schemas';
 import { api } from '@/lib/api';
 
 export type { Session };
@@ -41,14 +41,12 @@ function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const loginMutation = useMutation({
-    mutationFn: (credentials: { email: string; password: string }) =>
-      api.post<Session>('/auth/login', credentials),
+    mutationFn: (credentials: LoginBody) => api.post<Session>('/auth/login', credentials),
     onSuccess: (loggedIn) => queryClient.setQueryData(sessionKey, loggedIn),
   });
 
   const registerMutation = useMutation({
-    mutationFn: (payload: { email: string; name: string; password: string }) =>
-      api.post<Session>('/auth/register', payload),
+    mutationFn: (payload: RegisterBody) => api.post<Session>('/auth/register', payload),
     onSuccess: (registered) => queryClient.setQueryData(sessionKey, registered),
   });
 

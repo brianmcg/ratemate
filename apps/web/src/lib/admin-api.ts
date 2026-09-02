@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Account, Hotel, Role } from 'schemas';
+import type { Account, Hotel, HotelBody, UserCreateBody, UserUpdateBody } from 'schemas';
 import { api } from '@/lib/api';
 
 export type Page<T> = {
@@ -32,13 +32,11 @@ export function useUsers() {
   });
 }
 
-export type HotelInput = { name: string; ownerId?: string };
-
 export function useCreateHotel(csrfToken: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (body: HotelInput) => api.post<Hotel>('/hotels', body, csrfToken),
+    mutationFn: (body: HotelBody) => api.post<Hotel>('/hotels', body, csrfToken),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: hotelsKey }),
   });
 }
@@ -47,7 +45,7 @@ export function useUpdateHotel(csrfToken: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: HotelInput }) =>
+    mutationFn: ({ id, body }: { id: string; body: HotelBody }) =>
       api.patch<Hotel>(`/hotels/${id}`, body, csrfToken),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: hotelsKey }),
   });
@@ -62,14 +60,11 @@ export function useDeleteHotel(csrfToken: string) {
   });
 }
 
-export type UserCreateInput = { email: string; name: string; password: string; role: Role };
-export type UserUpdateInput = Partial<UserCreateInput>;
-
 export function useCreateUser(csrfToken: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (body: UserCreateInput) => api.post<Account>('/users', body, csrfToken),
+    mutationFn: (body: UserCreateBody) => api.post<Account>('/users', body, csrfToken),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: usersKey }),
   });
 }
@@ -78,7 +73,7 @@ export function useUpdateUser(csrfToken: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: UserUpdateInput }) =>
+    mutationFn: ({ id, body }: { id: string; body: UserUpdateBody }) =>
       api.patch<Account>(`/users/${id}`, body, csrfToken),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: usersKey });
