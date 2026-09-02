@@ -1,6 +1,7 @@
 # Spec: Component Directory Structure and Export Conventions
 
-**Status:** draft, awaiting plan.
+**Status:** implemented; landed on `feat/component-structure-conventions` 2026-09-02, awaiting human
+review before merge to `main`. Its plan is archived under `docs/plans/`.
 
 ## Objective
 
