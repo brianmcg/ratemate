@@ -1,5 +1,5 @@
 import { type Static, Type } from 'typebox';
-import { accountSchema, type Role, roleSchema } from 'schemas';
+import { accountSchema, emailSchema, type Role, roleSchema } from 'schemas';
 import { pageResponseSchema } from '@api/utils/index.js';
 
 export { accountSchema };
@@ -10,7 +10,7 @@ export const accountListResponseSchema = pageResponseSchema(accountSchema);
 // there is no HTTP path to 'admin' outside this and PATCH /v1/users/{id}.
 export const userCreateBodySchema = Type.Object(
   {
-    email: Type.String({ format: 'email', maxLength: 256 }),
+    email: emailSchema,
     name: Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` }),
     password: Type.String({ minLength: 8, maxLength: 200 }),
     role: roleSchema,
@@ -22,7 +22,7 @@ export const userCreateBodySchema = Type.Object(
 // no-op the caller almost certainly did not intend.
 export const userUpdateBodySchema = Type.Object(
   {
-    email: Type.Optional(Type.String({ format: 'email', maxLength: 256 })),
+    email: Type.Optional(emailSchema),
     name: Type.Optional(Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` })),
     password: Type.Optional(Type.String({ minLength: 8, maxLength: 200 })),
     role: Type.Optional(roleSchema),

@@ -47,6 +47,83 @@ describe('seed configuration', () => {
     assert.throws(() => seedConfig({ ...complete, USER_PASSWORD: '   ' }), refusal);
   });
 
+  // This script writes users.email without passing a route, so it MUST restate
+  // the rule those routes carry rather than storing what they would refuse.
+  test('refuses an address the API would refuse from anyone else', () => {
+    const refusal = /USER_EMAIL MUST be an email address/v;
+
+    assert.throws(() => seedConfig({ ...complete, USER_EMAIL: 'not-an-email' }), refusal);
+    assert.throws(() => seedConfig({ ...complete, USER_EMAIL: 'two@@at.com' }), refusal);
+    assert.throws(
+      () => seedConfig({ ...complete, USER_EMAIL: `${'x'.repeat(250)}@corp.com` }),
+      refusal,
+      'over 256 characters MUST NOT reach the varchar and fail as a driver error',
+    );
+  });
+
+  // Padding produced an account nobody could log into: login compares
+  // lower(email) and trims nothing, so the address never matches what is typed.
+  test('refuses a padded address rather than storing it unusable', () => {
+    assert.throws(
+      () => seedConfig({ ...complete, USER_EMAIL: '  real@corp.com  ' }),
+      /USER_EMAIL MUST be an email address/v,
+    );
+  });
+
+  test('takes an address the routes would accept', () => {
+    assert.equal(seedConfig({ ...complete, USER_EMAIL: 'a@b.co' }).email, 'a@b.co');
+  });
+
+  // Sharing a schema object is not the same as sharing a rule: while the rule
+  // was `format: 'email'`, this script and the routes ran it through different
+  // validators and answered differently for a@b, a@localhost and a@[127.0.0.1].
+  // Only a comparison against the real route can catch that returning.
+  test('answers exactly as POST /v1/auth/register does', async () => {
+    const app = await startTestApp();
+    const corpus = [
+      'a@b',
+      'a@b.c',
+      'a@localhost',
+      'a@b-.com',
+      'a@[127.0.0.1]',
+      'not-an-email',
+      '  ada@example.com  ',
+      'user+tag@corp.com',
+      'user.name@corp.co.uk',
+      'a@b..com',
+      '.a@b.com',
+      'manager@hotel.co.uk',
+    ];
+
+    try {
+      for (const email of corpus) {
+        await resetState(app);
+
+        const response = await app.inject({
+          method: 'POST',
+          url: '/v1/auth/register',
+          headers: { 'content-type': 'application/json' },
+          payload: { email, name: 'Probe', password: 'password123' },
+        });
+
+        let seedAccepts = true;
+        try {
+          seedConfig({ ...complete, USER_EMAIL: email });
+        } catch {
+          seedAccepts = false;
+        }
+
+        assert.equal(
+          response.statusCode !== 400,
+          seedAccepts,
+          `${email}: the register route and db:seed MUST answer alike`,
+        );
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
   // The message reaches a shell history and a CI log alike.
   test('names the variables without printing a password', () => {
     const password = 'a-password-that-must-never-be-logged';

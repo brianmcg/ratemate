@@ -1,4 +1,5 @@
 import { type Static, Type } from 'typebox';
+import { emailSchema } from 'schemas';
 // Shared with apps/web, which needs the same session shape for its own
 // request/response types — see packages/schemas.
 export { sessionResponseSchema } from 'schemas';
@@ -6,7 +7,7 @@ export { sessionResponseSchema } from 'schemas';
 // Strict, so a caller cannot smuggle a role or a hotel into a new account.
 export const registerBodySchema = Type.Object(
   {
-    email: Type.String({ format: 'email', maxLength: 256 }),
+    email: emailSchema,
     // `pattern` refuses an all-whitespace name, which is all a schema can do;
     // the service trims. Mirrors hotels.name's own non-blank rule.
     name: Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` }),

@@ -1,6 +1,7 @@
 import { pathToFileURL } from 'node:url';
 import { eq, sql } from 'drizzle-orm';
-import type { Role } from 'schemas';
+import { Value } from 'typebox/value';
+import { EMAIL_MAX_LENGTH, emailSchema, type Role } from 'schemas';
 import { env, hashPassword, logger } from '@api/utils/index.js';
 import { createDbClient } from '@api/db/client.js';
 import type { Database } from '@api/db/index.js';
@@ -58,6 +59,16 @@ export const seedConfig = (source: {
     // history and a CI log can both see it.
     throw new Error(
       'USER_EMAIL, USER_PASSWORD and USER_ROLE MUST all be set: production carries no defaults for them',
+    );
+  }
+
+  // The very schema the routes enforce. Reading it here through TypeBox and
+  // there through ajv is only safe because the rule is a pattern rather than a
+  // format; tests/db/seed.test.ts compares the two to keep it that way.
+  if (!Value.Check(emailSchema, email)) {
+    // The rule, never the value, for the same reason parseEnv reports one that way.
+    throw new Error(
+      `USER_EMAIL MUST be an email address of at most ${EMAIL_MAX_LENGTH} characters`,
     );
   }
 
