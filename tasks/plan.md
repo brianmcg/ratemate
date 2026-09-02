@@ -1,65 +1,99 @@
-# Implementation Plan: Hotel Setup on the Dashboard (spec 0014)
+# Implementation Plan: Component Structure and Export Conventions (spec 0015)
 
 ## Overview
 
-Implements `docs/specs/0014-hotel-setup-dashboard.md`: `DashboardPage.tsx` stops rendering a static
-placeholder for every `user`-role account and instead branches on `session.hotelId` — a first-login
-account with no hotel gets a one-field "name your hotel" form; an account that already owns one goes
-straight to a placeholder titled with the hotel's name. No `apps/api` changes; `POST /v1/hotels` and
-`GET /v1/hotels/me` already do everything this needs. Branch: `feat/hotel-setup-dashboard`, cut from
-the commit that added the spec, created right before Task 1 starts.
+Implements `docs/specs/0015-component-structure-conventions.md`: a pure file-move and export-style
+refactor of `apps/web/src/components`, `apps/web/src/pages`, and their mirrored `tests/`. No
+behavior, props, JSX output, i18n keys, or API calls change anywhere — every task's success
+criterion is "identical behavior, new file layout." Branch: `feat/component-structure-conventions`,
+cut from the commit that finalized `docs/specs/0015-component-structure-conventions.md` on `main`
+(`e4b15f3`), created right before Task 1 starts.
 
 ## Architecture decisions
 
 Restated from the spec, since they drive task ordering:
 
-- **Returning-user path before first-login path.** The returning-user branch (`RoleLandingPage` gains
-  an optional body, `DashboardPage` fetches `GET /hotels/me` when `hotelId` is set) touches less
-  surface and has no form/mutation/cache-write risk. Building it first means `DashboardPage`'s
-  branching structure exists before the riskier mutation path is added to it.
-- **Session cache is written directly, not invalidated.** `useCreateMyHotel`'s `onSuccess` merges the
-  new `hotelId` into the cached `['session']` query via `setQueryData` rather than
-  `invalidateQueries`, because `auth-context.tsx` sets that query's `staleTime: Infinity` — nothing
-  else will ever refetch it, so an invalidate would leave `hotelId` stale until next login.
-- **No API work.** Both endpoints this needs already exist and behave correctly
-  (`apps/api/src/routes/hotels/hotels.routes.ts`); verified by reading the route/scope code during
-  spec-writing, not assumed.
+- **Leaf-first.** Every task moves the deepest-nested file(s) in a dependency chain before the
+  parent that will eventually contain them. A parent's own move (folder + `index.tsx`) always
+  happens in the same task as, or after, its children's — never before, so no task leaves an import
+  pointing at a file that no longer exists at that path.
+- **`components/common` moves are independent of everything else** and have no chain — they can
+  safely go first, which also unblocks `HotelsSection`/`UsersSection` (Tasks 4-5), both of which
+  import `ConfirmDeleteDialog` and (via their dialogs) `AuthFormField`, now living in `common`.
+- **`AppShell`'s chain and `DashboardPage`'s chain are independent of the admin pages and of each
+  other** — ordered here by ascending complexity (fewest files moved first), not by any real
+  dependency.
+- **The admin pages (`AdminHotelsPage`, `AdminUsersPage`) are the deepest chains** (three levels:
+  page → section → dialog) and depend on Task 1 having already relocated `ConfirmDeleteDialog` and
+  `AuthFormField` — they run last, after everything they touch already exists at its new address.
+- **`components/admin/` is deleted only once it's provably empty** — a dedicated final task, not
+  folded into Task 4 or 5, so a mistake in either doesn't silently leave a stray file behind
+  uncaught.
 
 ## Branch
 
-`feat/hotel-setup-dashboard`, from the commit that adds `docs/specs/0014-hotel-setup-dashboard.md`.
-Create it immediately before Task 1's implementation begins.
+`feat/component-structure-conventions`, from `e4b15f3` (the commit that corrected and finalized the
+0015 spec on `main`). Create it immediately before Task 1's implementation begins.
 
 ## Task List
 
-### Phase 1: Returning-user path
+### Phase 1: Common components
 
-- [ ] Task 1: `RoleLandingPage` body prop + `useMyHotel` + wire the "has a hotel" branch
+- [ ] Task 1: Promote `AuthFormField`, `LoadingScreen`, `RequireRole`, `ConfirmDeleteDialog` to `components/common/`
 
 ### Checkpoint: Phase 1
+
 - [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
-- [ ] A seeded `user`-role account with a hotel sees the placeholder titled with that hotel's name,
-      body "Under construction", when visiting `/dashboard`
-- [ ] `AdminPage.tsx` renders unchanged (still title-only, no body)
+- [ ] `grep -rn "components/AuthFormField\|components/LoadingScreen\|components/RequireRole\|admin/ConfirmDeleteDialog" apps/web/src apps/web/tests` returns nothing
 
-### Phase 2: First-login path
+### Phase 2: Top-level infra-consumed components
 
-- [ ] Task 2: `CreateHotelForm` + `useCreateMyHotel` + wire the "no hotel" branch
+- [ ] Task 2: `AppShell` folder (absorbing `Header`, `Breadcrumbs`) + `RequireAuth` export conversion
+
+### Checkpoint: Phase 2
+
+- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] `AppRoutes.tsx` imports `AppShell` and `RequireAuth` as default imports
+
+### Phase 3: DashboardPage
+
+- [ ] Task 3: `DashboardPage` folder (absorbing `RoleLandingPage`)
+
+### Checkpoint: Phase 3
+
+- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] `/dashboard` and `/admin` both still render exactly as before (manual check — `RoleLandingPage`
+      is shared logic, `AdminPage` must be visually unaffected)
+
+### Phase 4: Admin pages
+
+- [ ] Task 4: `AdminHotelsPage` folder (absorbing `HotelsSection`, which absorbs `HotelFormDialog`)
+- [ ] Task 5: `AdminUsersPage` folder (absorbing `UsersSection`, which absorbs `UserFormDialog`)
+
+### Checkpoint: Phase 4
+
+- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] `components/admin/` contains no `.tsx` files (only present if something was missed)
+
+### Phase 5: Cleanup and final verification
+
+- [ ] Task 6: Delete `components/admin/`, full-repo sweep for stale paths, full verification
 
 ### Checkpoint: Complete
+
 - [ ] `pnpm --filter web run {lint,typecheck,format:check,test,build}` passes
-- [ ] A seeded `user`-role account with no hotel sees the one-field form, submits a name, and lands
-      on the placeholder with that name as the title — no reload, no second login
-- [ ] Every success criterion in `docs/specs/0014-hotel-setup-dashboard.md` is met
+- [ ] Every file listed in spec 0015's "Project Structure" tables sits at its target path
+- [ ] Every success criterion in `docs/specs/0015-component-structure-conventions.md` is met
 - [ ] Ready for the human to review the branch
 
 ## Risks and Mitigations
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| `setQueryData` on `['session']` drifts from the real `Session` shape (e.g. a future field added to `Session` that this merge doesn't preserve) | Low — a spread merge preserves unknown fields | Use `{ ...old, hotelId: hotel.id }`, never reconstruct the object field-by-field |
-| Two tabs both create a hotel for the same account (unique constraint on `hotels.owner_id`) | Low | `apps/api` already answers `ERR_HOTEL_ALREADY_OWNED`; Task 2's error handling surfaces it inline rather than crashing |
+| An import site is missed (named→default mismatch compiles fine as a runtime `undefined` in some cases, but typecheck should still catch a genuine default-vs-named error) | Medium — a missed site either fails typecheck immediately or, worse, silently renders nothing | Grep for the old import path/name as part of every task's verification, not just typecheck |
+| A test's relative import (`@tests/*` or `../../`) breaks silently if Vitest still finds and passes an emptied-out test file | Low | Confirm each moved test file's assertion count/describe blocks are unchanged, not just that `pnpm run test` exits 0 |
+| `components/admin/` isn't actually empty before Task 6 deletes it (a file this plan didn't account for landed there since the spec was written) | Low | Task 6 lists the directory's contents before deleting, not just runs `rm -rf` blind |
 
 ## Open Questions
 
-None — spec 0014 has none outstanding.
+None — spec 0015 has none outstanding.

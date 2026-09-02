@@ -1,99 +1,239 @@
-# Todo: Hotel setup on the dashboard (spec 0014)
+# Todo: Component structure and export conventions (spec 0015)
 
 Full context and architecture decisions live in `tasks/plan.md`. This file is the checklist
 `/build` and similar tooling track against.
 
-## Phase 1: Returning-user path
+## Phase 1: Common components
 
-- [ ] Task 1: `RoleLandingPage` body prop + `useMyHotel` + wire the "has a hotel" branch
+- [ ] Task 1: Promote `AuthFormField`, `LoadingScreen`, `RequireRole`, `ConfirmDeleteDialog` to `components/common/`
 
-  **Description:** Add an optional body/description slot to `RoleLandingPage` (default: nothing
-  rendered, so `AdminPage` is unaffected). Add `useMyHotel(enabled)` to a new `lib/hotel-api.ts`,
-  calling `GET /hotels/me`. Update `DashboardPage` to read `session.hotelId` from `useAuth()`: when
-  it is non-null, fetch the hotel and render `RoleLandingPage` with `title` = hotel name and body =
-  the new "Under construction" i18n string, showing `LoadingScreen` while the fetch is in flight.
+  **Description:** Move all four files into a new `apps/web/src/components/common/` directory,
+  unchanged in content except: (a) their component's export switches from `export { Foo }` to a
+  default export, (b) `RequireRole.tsx`'s `dashboardPathForRole` stays a named export alongside the
+  new default export, (c) every import site updates both the path (`@/components/Foo` →
+  `@/components/common/Foo`) and the import syntax (`import { Foo }` → `import Foo`). Consumers to
+  update: `AppRoutes.tsx` (`RequireRole`, `LoadingScreen`), `RequireAuth.tsx` (`LoadingScreen`),
+  `LoginPage.tsx`/`RegisterPage.tsx` (`AuthFormField`, `LoadingScreen`, `RequireRole`),
+  `AdminPage.tsx`/`AdminHotelsPage.tsx`/`AdminUsersPage.tsx` (`RequireRole`, via
+  `dashboardPathForRole` or the guard component — check both), `components/admin/HotelFormDialog.tsx`
+  and `UserFormDialog.tsx` (`AuthFormField`), `components/admin/HotelsSection.tsx` and
+  `UsersSection.tsx` (`ConfirmDeleteDialog`).
 
   **Acceptance criteria:**
-  - [ ] `RoleLandingPage` accepts an optional body prop; `AdminPage.tsx` (which passes only `title`)
-        renders identically to before
-  - [ ] With `session.hotelId` set, `DashboardPage` shows a loading state, then the placeholder
-        titled with the fetched hotel's name and "Under construction" body
-  - [ ] New i18n keys added to `en.json` (e.g. `dashboard.placeholder.underConstruction`), no
-        hardcoded strings
+  - [ ] `components/common/AuthFormField.tsx`, `LoadingScreen.tsx`, `RequireRole.tsx`,
+        `ConfirmDeleteDialog.tsx` exist; the old `components/*.tsx` and `components/admin/
+        ConfirmDeleteDialog.tsx` paths do not
+  - [ ] Each file's component is a default export
+  - [ ] Every consumer imports from the new path with default-import syntax
+  - [ ] No JSX/props/logic differs from before the move
 
   **Verification:**
-  - [ ] `pnpm --filter web run test` — new/updated tests in `tests/pages/DashboardPage.test.tsx`
-        cover the hotel-exists path (loading → resolved title/body) via an MSW handler for
-        `GET /hotels/me`
-  - [ ] `pnpm --filter web run {lint,typecheck,format:check}` pass
-  - [ ] Manual check: `pnpm --filter web run dev`, log in as a seeded user-role account that already
-        owns a hotel, confirm `/dashboard` shows that hotel's name as the title
+  - [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` all pass
+  - [ ] `grep -rn "components/AuthFormField\|components/LoadingScreen\|components/RequireRole\|admin/ConfirmDeleteDialog" apps/web/src apps/web/tests` returns nothing
+  - [ ] `grep -rn "import { *\(AuthFormField\|LoadingScreen\|RequireRole\|ConfirmDeleteDialog\)" apps/web/src` returns nothing (no leftover named imports)
 
   **Dependencies:** None
 
   **Files likely touched:**
-  - `apps/web/src/lib/hotel-api.ts` (new)
-  - `apps/web/src/components/RoleLandingPage.tsx`
-  - `apps/web/src/pages/DashboardPage.tsx`
-  - `apps/web/src/i18n/locales/en.json`
-  - `apps/web/tests/msw/handlers.ts`
-  - `apps/web/tests/pages/DashboardPage.test.tsx` (new)
+  - `apps/web/src/components/{AuthFormField,LoadingScreen,RequireRole}.tsx` → `apps/web/src/components/common/`
+  - `apps/web/src/components/admin/ConfirmDeleteDialog.tsx` → `apps/web/src/components/common/`
+  - `apps/web/src/AppRoutes.tsx`, `apps/web/src/components/RequireAuth.tsx`
+  - `apps/web/src/pages/{LoginPage,RegisterPage,AdminPage,AdminHotelsPage,AdminUsersPage}.tsx`
+  - `apps/web/src/components/admin/{HotelFormDialog,UserFormDialog,HotelsSection,UsersSection}.tsx`
+  - `apps/web/tests/components/{RequireRole}.test.tsx` → `apps/web/tests/components/common/`
+    (`AuthFormField`, `LoadingScreen`, `ConfirmDeleteDialog` have no existing test to move)
 
-  **Estimated scope:** Medium (5 files)
+  **Estimated scope:** Medium (4 moved files + ~9 consumer files)
 
 ### Checkpoint: Phase 1
 - [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
-- [ ] A seeded `user`-role account with a hotel sees the placeholder titled with that hotel's name,
-      body "Under construction", when visiting `/dashboard`
-- [ ] `AdminPage.tsx` renders unchanged (still title-only, no body)
+- [ ] `grep -rn "components/AuthFormField\|components/LoadingScreen\|components/RequireRole\|admin/ConfirmDeleteDialog" apps/web/src apps/web/tests` returns nothing
 - [ ] Review with human before proceeding
 
-## Phase 2: First-login path
+## Phase 2: Top-level infra-consumed components
 
-- [ ] Task 2: `CreateHotelForm` + `useCreateMyHotel` + wire the "no hotel" branch
+- [ ] Task 2: `AppShell` folder (absorbing `Header`, `Breadcrumbs`) + `RequireAuth` export conversion
 
-  **Description:** Add `useCreateMyHotel(csrfToken)` to `lib/hotel-api.ts` — `POST /hotels` with
-  `{ name }`, `onSuccess` merges `hotelId` into the cached `['session']` query via `setQueryData`
-  (never `invalidateQueries` — see `tasks/plan.md`). Add `CreateHotelForm.tsx`: a single `name`
-  field via `AuthFormField` + zod (`min(1)`, `max(256)`, trimmed), reusing the validation/error
-  pattern from `HotelFormDialog.tsx`'s `HotelForm` minus `ownerId`. Wire it into `DashboardPage`:
-  when `session.hotelId` is null, render the form instead of the loading/placeholder branch from
-  Task 1; on successful create, the component re-renders into the placeholder with no navigation.
+  **Description:** `Header.tsx` and `Breadcrumbs.tsx` are used only by `AppShell` — move both to
+  `components/AppShell/components/`, converting each to a default export. Fold `AppShell.tsx` into
+  `components/AppShell/index.tsx`, updating its two imports to the new relative paths and switching
+  its own export to default. Separately (no folder involved — `RequireAuth`'s only consumer is
+  `AppRoutes.tsx`, routing infra, per spec rule 9), convert `RequireAuth.tsx` from a named to a
+  default export in place. Update `AppRoutes.tsx`'s imports of both `AppShell` and `RequireAuth` to
+  default-import syntax (the path segment itself is unchanged for both — folder resolution and no
+  move, respectively).
 
   **Acceptance criteria:**
-  - [ ] With `session.hotelId === null`, `DashboardPage` renders only the form — no placeholder, no
-        `GET /hotels/me` request
-  - [ ] Submitting an empty name is blocked client-side (no network call); submitting a valid name
-        calls `POST /hotels` with `{ name }`
-  - [ ] On success, the same page transitions to the placeholder (title = the name just submitted)
-        without a reload or route change
-  - [ ] On failure (e.g. `ERR_HOTEL_ALREADY_OWNED`), an inline error shows and the form stays usable
-  - [ ] New i18n keys added for the form's label/validation/errors, no hardcoded strings
+  - [ ] `components/AppShell/index.tsx`, `components/AppShell/components/Header.tsx`,
+        `components/AppShell/components/Breadcrumbs.tsx` exist; the old flat paths do not
+  - [ ] `components/RequireAuth.tsx` is unchanged in location, default-exported
+  - [ ] `AppRoutes.tsx` imports both as default imports
+  - [ ] No JSX/props/logic differs from before the move
 
   **Verification:**
-  - [ ] `pnpm --filter web run test` — new `tests/components/CreateHotelForm.test.tsx` plus the
-        no-hotel branch added to `tests/pages/DashboardPage.test.tsx`; MSW handler for
-        `POST /hotels` (success and `ERR_HOTEL_ALREADY_OWNED` cases)
-  - [ ] `pnpm --filter web run {lint,typecheck,format:check,build}` pass
-  - [ ] Manual check: `pnpm --filter web run dev`, register a brand-new account, confirm `/dashboard`
-        shows the form, submitting a name lands on the placeholder titled with that name
+  - [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` all pass
+  - [ ] `grep -rn "^import { *\(AppShell\|RequireAuth\|Header\|Breadcrumbs\)" apps/web/src` returns nothing
 
-  **Dependencies:** Task 1 (shares `DashboardPage`'s branching structure and `hotel-api.ts`)
+  **Dependencies:** None
 
   **Files likely touched:**
-  - `apps/web/src/lib/hotel-api.ts`
-  - `apps/web/src/components/CreateHotelForm.tsx` (new)
-  - `apps/web/src/pages/DashboardPage.tsx`
-  - `apps/web/src/i18n/locales/en.json`
-  - `apps/web/tests/msw/handlers.ts`
-  - `apps/web/tests/components/CreateHotelForm.test.tsx` (new)
-  - `apps/web/tests/pages/DashboardPage.test.tsx`
+  - `apps/web/src/components/AppShell.tsx` → `apps/web/src/components/AppShell/index.tsx`
+  - `apps/web/src/components/Header.tsx` → `apps/web/src/components/AppShell/components/Header.tsx`
+  - `apps/web/src/components/Breadcrumbs.tsx` → `apps/web/src/components/AppShell/components/Breadcrumbs.tsx`
+  - `apps/web/src/components/RequireAuth.tsx` (export style only, no move)
+  - `apps/web/src/AppRoutes.tsx`
+  - `apps/web/tests/components/{Header,Breadcrumbs}.test.tsx` → `apps/web/tests/components/AppShell/components/`
 
-  **Estimated scope:** Medium (5 files)
+  **Estimated scope:** Medium (4 moved/changed files + 1 consumer)
+
+### Checkpoint: Phase 2
+- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] Review with human before proceeding
+
+## Phase 3: DashboardPage
+
+- [ ] Task 3: `DashboardPage` folder (absorbing `RoleLandingPage`)
+
+  **Description:** `RoleLandingPage.tsx` is used only by `DashboardPage.tsx` on `main` (this spec
+  was corrected to match `main`'s actual tree, not the unmerged `feat/hotel-setup-dashboard`
+  branch — see spec 0015's note). Move it to `pages/DashboardPage/components/RoleLandingPage.tsx`,
+  default-exported. Fold `DashboardPage.tsx` into `pages/DashboardPage/index.tsx`, updating its
+  import of `RoleLandingPage` to the new relative path and to default-import syntax (it's already a
+  default export itself, per existing `pages/` convention). `AppRoutes.tsx`'s import of
+  `DashboardPage` needs no syntax change (already default) and no path change (folder resolution).
+
+  **Acceptance criteria:**
+  - [ ] `pages/DashboardPage/index.tsx` and `pages/DashboardPage/components/RoleLandingPage.tsx`
+        exist; the old flat paths do not
+  - [ ] `AdminPage.tsx` is untouched and renders identically (it does not consume `RoleLandingPage`
+        on `main`, so this task should not need to touch it — if it does, stop and check the spec's
+        mapping against current `main` again before proceeding)
+  - [ ] No JSX/props/logic differs from before the move
+
+  **Verification:**
+  - [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` all pass
+  - [ ] `grep -rn "components/RoleLandingPage" apps/web/src apps/web/tests` returns nothing
+  - [ ] Manual check: `pnpm --filter web run dev`, confirm `/dashboard` renders unchanged
+
+  **Dependencies:** None
+
+  **Files likely touched:**
+  - `apps/web/src/pages/DashboardPage.tsx` → `apps/web/src/pages/DashboardPage/index.tsx`
+  - `apps/web/src/components/RoleLandingPage.tsx` → `apps/web/src/pages/DashboardPage/components/RoleLandingPage.tsx`
+  - `apps/web/tests/components/RoleLandingPage.test.tsx` → `apps/web/tests/pages/DashboardPage/components/RoleLandingPage.test.tsx`
+
+  **Estimated scope:** Small (2 moved files, no consumer changes beyond `DashboardPage` itself)
+
+### Checkpoint: Phase 3
+- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] Review with human before proceeding
+
+## Phase 4: Admin pages
+
+- [ ] Task 4: `AdminHotelsPage` folder (absorbing `HotelsSection`, which absorbs `HotelFormDialog`)
+
+  **Description:** Leaf-first: move `HotelFormDialog.tsx` to
+  `pages/AdminHotelsPage/components/HotelsSection/components/HotelFormDialog.tsx` first, default-
+  exported, updating its own `AuthFormField` import to `@/components/common/AuthFormField` (moved in
+  Task 1) with default-import syntax. Then fold `HotelsSection.tsx` into
+  `pages/AdminHotelsPage/components/HotelsSection/index.tsx`, default-exported, updating its imports
+  of `HotelFormDialog` (new relative path) and `ConfirmDeleteDialog` (now `components/common/`).
+  Then fold `AdminHotelsPage.tsx` into `pages/AdminHotelsPage/index.tsx`, updating its `HotelsSection`
+  import to the new relative path and default-import syntax. `AppRoutes.tsx`'s import of
+  `AdminHotelsPage` needs no change (already default, path resolves via the new folder's `index.tsx`).
+
+  **Acceptance criteria:**
+  - [ ] `pages/AdminHotelsPage/index.tsx`, `.../components/HotelsSection/index.tsx`, and
+        `.../HotelsSection/components/HotelFormDialog.tsx` exist; none of the three old
+        `components/admin/*` paths do
+  - [ ] Every moved file is default-exported; every import of it uses default-import syntax
+  - [ ] No JSX/props/logic differs from before the move
+
+  **Verification:**
+  - [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` all pass
+  - [ ] `grep -rn "admin/HotelsSection\|admin/HotelFormDialog" apps/web/src apps/web/tests` returns nothing
+  - [ ] Manual check: `pnpm --filter web run dev`, confirm `/admin/hotels` — list, create, edit,
+        delete a hotel — still all work
+
+  **Dependencies:** Task 1 (needs `AuthFormField` and `ConfirmDeleteDialog` already in `common/`)
+
+  **Files likely touched:**
+  - `apps/web/src/components/admin/HotelsSection.tsx` → `apps/web/src/pages/AdminHotelsPage/components/HotelsSection/index.tsx`
+  - `apps/web/src/components/admin/HotelFormDialog.tsx` → `.../HotelsSection/components/HotelFormDialog.tsx`
+  - `apps/web/src/pages/AdminHotelsPage.tsx` → `apps/web/src/pages/AdminHotelsPage/index.tsx`
+  - `apps/web/tests/components/admin/HotelsSection.test.tsx` → `apps/web/tests/pages/AdminHotelsPage/components/HotelsSection/index.test.tsx`
+
+  **Estimated scope:** Medium (3 moved files, 2 nesting levels)
+
+- [ ] Task 5: `AdminUsersPage` folder (absorbing `UsersSection`, which absorbs `UserFormDialog`)
+
+  **Description:** Symmetric to Task 4. Leaf-first: move `UserFormDialog.tsx` to
+  `pages/AdminUsersPage/components/UsersSection/components/UserFormDialog.tsx`, default-exported,
+  updating its `AuthFormField` import to `@/components/common/AuthFormField`. Fold
+  `UsersSection.tsx` into `pages/AdminUsersPage/components/UsersSection/index.tsx`, default-
+  exported, updating its `UserFormDialog` and `ConfirmDeleteDialog` imports. Fold
+  `AdminUsersPage.tsx` into `pages/AdminUsersPage/index.tsx`, updating its `UsersSection` import.
+
+  **Acceptance criteria:**
+  - [ ] `pages/AdminUsersPage/index.tsx`, `.../components/UsersSection/index.tsx`, and
+        `.../UsersSection/components/UserFormDialog.tsx` exist; none of the three old
+        `components/admin/*` paths do
+  - [ ] Every moved file is default-exported; every import of it uses default-import syntax
+  - [ ] No JSX/props/logic differs from before the move
+
+  **Verification:**
+  - [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` all pass
+  - [ ] `grep -rn "admin/UsersSection\|admin/UserFormDialog" apps/web/src apps/web/tests` returns nothing
+  - [ ] Manual check: `pnpm --filter web run dev`, confirm `/admin/users` — list, create, edit,
+        delete a user — still all work
+
+  **Dependencies:** Task 1 (needs `AuthFormField` and `ConfirmDeleteDialog` already in `common/`)
+
+  **Files likely touched:**
+  - `apps/web/src/components/admin/UsersSection.tsx` → `apps/web/src/pages/AdminUsersPage/components/UsersSection/index.tsx`
+  - `apps/web/src/components/admin/UserFormDialog.tsx` → `.../UsersSection/components/UserFormDialog.tsx`
+  - `apps/web/src/pages/AdminUsersPage.tsx` → `apps/web/src/pages/AdminUsersPage/index.tsx`
+  - `apps/web/tests/components/admin/UsersSection.test.tsx` → `apps/web/tests/pages/AdminUsersPage/components/UsersSection/index.test.tsx`
+
+  **Estimated scope:** Medium (3 moved files, 2 nesting levels)
+
+### Checkpoint: Phase 4
+- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] `components/admin/` contains no `.tsx` files
+- [ ] Review with human before proceeding
+
+## Phase 5: Cleanup and final verification
+
+- [ ] Task 6: Delete `components/admin/`, full-repo sweep, final verification
+
+  **Description:** List `apps/web/src/components/admin/`'s contents; if empty (expected — Tasks 1,
+  4, and 5 moved everything out of it), delete the directory. Then sweep the whole of `apps/web/src`
+  and `apps/web/tests` for any remaining reference to an old path or named-import pattern this plan
+  covered, and confirm `pages/`, `components/`, and `tests/` each match spec 0015's target tree
+  exactly, file for file.
+
+  **Acceptance criteria:**
+  - [ ] `apps/web/src/components/admin/` no longer exists
+  - [ ] No file anywhere in `apps/web/src` or `apps/web/tests` imports from any of the pre-migration
+        paths listed in spec 0015's "Project Structure" tables
+  - [ ] `apps/web/src/pages`, `apps/web/src/components`, and `apps/web/tests` match spec 0015's
+        target tree exactly
+
+  **Verification:**
+  - [ ] `pnpm --filter web run {lint,typecheck,format:check,test,build}` all pass
+  - [ ] `find apps/web/src/components apps/web/src/pages -type f -name "*.tsx" | sort` matches the
+        spec's target file list exactly
+  - [ ] Full manual smoke pass: `pnpm --filter web run dev` — log in, visit `/dashboard`, `/admin`,
+        `/admin/hotels` (create/edit/delete a hotel), `/admin/users` (create/edit/delete a user), log
+        out — every screen behaves exactly as before this refactor
+
+  **Dependencies:** Tasks 1-5
+
+  **Files likely touched:** none new — deletion and verification only
+
+  **Estimated scope:** Small (verification pass)
 
 ### Checkpoint: Complete
 - [ ] `pnpm --filter web run {lint,typecheck,format:check,test,build}` passes
-- [ ] A seeded `user`-role account with no hotel sees the one-field form, submits a name, and lands
-      on the placeholder with that name as the title — no reload, no second login
-- [ ] Every success criterion in `docs/specs/0014-hotel-setup-dashboard.md` is met
+- [ ] Every success criterion in `docs/specs/0015-component-structure-conventions.md` is met
 - [ ] Ready for the human to review the branch
