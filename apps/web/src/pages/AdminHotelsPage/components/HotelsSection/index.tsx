@@ -40,7 +40,12 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
         {hotels.isError && (
           <p className="text-destructive">{t('admin.common.errors.loadFailed')}</p>
         )}
-        {hotels.data && (
+        {hotels.data && hotels.data.items.length === 0 && (
+          <p className="text-muted-foreground">
+            <Translate i18nKey="admin.hotels.empty" />
+          </p>
+        )}
+        {hotels.data && hotels.data.items.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>

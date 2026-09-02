@@ -148,4 +148,12 @@ describe('UsersSection', () => {
 
     await waitFor(() => expect(deleteCalled).toBe(true));
   });
+
+  it('shows an empty message instead of the table when there are no users', async () => {
+    mockLists([]);
+    renderSection();
+
+    expect(await screen.findByText('No users yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
 });

@@ -128,4 +128,12 @@ describe('HotelsSection', () => {
 
     await waitFor(() => expect(deleteCalled).toBe(true));
   });
+
+  it('shows an empty message instead of the table when there are no hotels', async () => {
+    mockLists([], []);
+    renderSection();
+
+    expect(await screen.findByText('No hotels yet.')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
 });

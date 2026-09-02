@@ -73,6 +73,7 @@
       "create": "Add hotel",
       "deleteTitle": "Delete hotel",
       "deleteDescription": "Delete \"{{name}}\"? This cannot be undone.",
+      "empty": "No hotels yet.",
       "columns": {
         "name": "Name",
         "owner": "Owner"
@@ -98,6 +99,7 @@
       "create": "Add user",
       "deleteTitle": "Delete user",
       "deleteDescription": "Delete \"{{name}}\"? This cannot be undone, and any hotel they own is deleted with them.",
+      "empty": "No users yet.",
       "roles": {
         "admin": "Admin",
         "user": "User"

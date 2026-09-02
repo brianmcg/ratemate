@@ -43,7 +43,12 @@ function UsersSection({ csrfToken }: { csrfToken: string }) {
       <CardContent>
         {users.isPending && <p>{t('common.loading')}</p>}
         {users.isError && <p className="text-destructive">{t('admin.common.errors.loadFailed')}</p>}
-        {users.data && (
+        {users.data && users.data.items.length === 0 && (
+          <p className="text-muted-foreground">
+            <Translate i18nKey="admin.users.empty" />
+          </p>
+        )}
+        {users.data && users.data.items.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
