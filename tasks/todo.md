@@ -133,7 +133,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
 
 ## Phase 4: Admin pages
 
-- [ ] Task 4: `AdminHotelsPage` folder (absorbing `HotelsSection`, which absorbs `HotelFormDialog`)
+- [x] Task 4: `AdminHotelsPage` folder (absorbing `HotelsSection`, which absorbs `HotelFormDialog`)
 
   **Description:** Leaf-first: move `HotelFormDialog.tsx` to
   `pages/AdminHotelsPage/components/HotelsSection/components/HotelFormDialog.tsx` first, default-
@@ -146,17 +146,17 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   `AdminHotelsPage` needs no change (already default, path resolves via the new folder's `index.tsx`).
 
   **Acceptance criteria:**
-  - [ ] `pages/AdminHotelsPage/index.tsx`, `.../components/HotelsSection/index.tsx`, and
+  - [x] `pages/AdminHotelsPage/index.tsx`, `.../components/HotelsSection/index.tsx`, and
         `.../HotelsSection/components/HotelFormDialog.tsx` exist; none of the three old
         `components/admin/*` paths do
-  - [ ] Every moved file is default-exported; every import of it uses default-import syntax
-  - [ ] No JSX/props/logic differs from before the move
+  - [x] Every moved file is default-exported; every import of it uses default-import syntax
+  - [x] No JSX/props/logic differs from before the move
 
   **Verification:**
-  - [ ] `pnpm --filter web run {lint,format:check,test,build}` all pass
-  - [ ] `grep -rn "admin/HotelsSection\|admin/HotelFormDialog" apps/web/src apps/web/tests` returns nothing
+  - [x] `pnpm --filter web run {lint,format:check,test,build}` all pass
+  - [x] `grep -rn "admin/HotelsSection\|admin/HotelFormDialog" apps/web/src apps/web/tests` returns nothing
   - [ ] Manual check: `pnpm --filter web run dev`, confirm `/admin/hotels` — list, create, edit,
-        delete a hotel — still all work
+        delete a hotel — still all work (deferred to Task 6's full smoke pass)
 
   **Dependencies:** Task 1 (needs `AuthFormField` and `ConfirmDeleteDialog` already in `common/`)
 

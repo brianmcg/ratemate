@@ -67,7 +67,7 @@ Restated from the spec, since they drive task ordering:
 
 ### Phase 4: Admin pages
 
-- [ ] Task 4: `AdminHotelsPage` folder (absorbing `HotelsSection`, which absorbs `HotelFormDialog`)
+- [x] Task 4: `AdminHotelsPage` folder (absorbing `HotelsSection`, which absorbs `HotelFormDialog`)
 - [ ] Task 5: `AdminUsersPage` folder (absorbing `UsersSection`, which absorbs `UserFormDialog`)
 
 ### Checkpoint: Phase 4

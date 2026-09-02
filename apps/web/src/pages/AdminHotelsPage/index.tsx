@@ -1,5 +1,5 @@
 import { useAuth } from '@/lib/auth-context';
-import { HotelsSection } from '@/components/admin/HotelsSection';
+import HotelsSection from './components/HotelsSection';
 
 function AdminHotelsPage() {
   const auth = useAuth();

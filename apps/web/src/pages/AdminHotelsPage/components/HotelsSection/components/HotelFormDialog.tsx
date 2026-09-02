@@ -189,4 +189,4 @@ function HotelFormDialog({ open, onOpenChange, hotel, users, csrfToken }: HotelF
   );
 }
 
-export { HotelFormDialog };
+export default HotelFormDialog;

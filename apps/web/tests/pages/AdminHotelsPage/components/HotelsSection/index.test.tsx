@@ -3,7 +3,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import { HotelsSection } from '@/components/admin/HotelsSection';
+import HotelsSection from '@/pages/AdminHotelsPage/components/HotelsSection';
 import { server } from '@tests/msw/server';
 
 const apiUrl = 'http://localhost:8080/v1';

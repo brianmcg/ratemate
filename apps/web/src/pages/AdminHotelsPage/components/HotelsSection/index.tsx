@@ -14,7 +14,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { HotelFormDialog } from './HotelFormDialog';
+import HotelFormDialog from './components/HotelFormDialog';
 import ConfirmDeleteDialog from '@/components/common/ConfirmDeleteDialog';
 
 function HotelsSection({ csrfToken }: { csrfToken: string }) {
@@ -102,4 +102,4 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
   );
 }
 
-export { HotelsSection };
+export default HotelsSection;
