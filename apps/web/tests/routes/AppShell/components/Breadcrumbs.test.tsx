@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { AuthProvider } from '@/lib/auth-context';
-import Breadcrumbs from '@/components/AppShell/components/Breadcrumbs';
+import Breadcrumbs from '@/routes/AppShell/components/Breadcrumbs';
 import { server } from '@tests/msw/server';
 
 const meUrl = 'http://localhost:8080/v1/auth/me';

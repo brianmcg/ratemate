@@ -1,7 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router';
 import { useAuth } from '@/lib/auth-context';
-import RequireAuth from '@/components/RequireAuth';
-import AppShell from '@/components/AppShell';
+import RequireAuth from '@/routes/RequireAuth';
+import AppShell from '@/routes/AppShell';
 import RequireRole, { dashboardPathForRole } from '@/components/common/RequireRole';
 import LoadingScreen from '@/components/common/LoadingScreen';
 import LoginPage from '@/pages/LoginPage';
