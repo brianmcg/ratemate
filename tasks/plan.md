@@ -48,12 +48,12 @@ Restated from the spec, since they drive task ordering:
 
 ### Phase 2: Top-level infra-consumed components
 
-- [ ] Task 2: `AppShell` folder (absorbing `Header`, `Breadcrumbs`) + `RequireAuth` export conversion
+- [x] Task 2: `AppShell` folder (absorbing `Header`, `Breadcrumbs`) + `RequireAuth` export conversion
 
 ### Checkpoint: Phase 2
 
-- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
-- [ ] `AppRoutes.tsx` imports `AppShell` and `RequireAuth` as default imports
+- [x] `pnpm --filter web run {lint,format:check,test,build}` passes
+- [x] `AppRoutes.tsx` imports `AppShell` and `RequireAuth` as default imports
 
 ### Phase 3: DashboardPage
 

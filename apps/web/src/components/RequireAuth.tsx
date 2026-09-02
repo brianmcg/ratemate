@@ -13,4 +13,4 @@ function RequireAuth() {
   return <Outlet />;
 }
 
-export { RequireAuth };
+export default RequireAuth;

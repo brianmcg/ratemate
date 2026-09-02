@@ -52,7 +52,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
 
 ## Phase 2: Top-level infra-consumed components
 
-- [ ] Task 2: `AppShell` folder (absorbing `Header`, `Breadcrumbs`) + `RequireAuth` export conversion
+- [x] Task 2: `AppShell` folder (absorbing `Header`, `Breadcrumbs`) + `RequireAuth` export conversion
 
   **Description:** `Header.tsx` and `Breadcrumbs.tsx` are used only by `AppShell` — move both to
   `components/AppShell/components/`, converting each to a default export. Fold `AppShell.tsx` into
@@ -64,15 +64,15 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   move, respectively).
 
   **Acceptance criteria:**
-  - [ ] `components/AppShell/index.tsx`, `components/AppShell/components/Header.tsx`,
+  - [x] `components/AppShell/index.tsx`, `components/AppShell/components/Header.tsx`,
         `components/AppShell/components/Breadcrumbs.tsx` exist; the old flat paths do not
-  - [ ] `components/RequireAuth.tsx` is unchanged in location, default-exported
-  - [ ] `AppRoutes.tsx` imports both as default imports
-  - [ ] No JSX/props/logic differs from before the move
+  - [x] `components/RequireAuth.tsx` is unchanged in location, default-exported
+  - [x] `AppRoutes.tsx` imports both as default imports
+  - [x] No JSX/props/logic differs from before the move
 
   **Verification:**
-  - [ ] `pnpm --filter web run {lint,format:check,test,build}` all pass
-  - [ ] `grep -rn "^import { *\(AppShell\|RequireAuth\|Header\|Breadcrumbs\)" apps/web/src` returns nothing
+  - [x] `pnpm --filter web run {lint,format:check,test,build}` all pass
+  - [x] `grep -rn "^import { *\(AppShell\|RequireAuth\|Header\|Breadcrumbs\)" apps/web/src` returns nothing
 
   **Dependencies:** None
 
