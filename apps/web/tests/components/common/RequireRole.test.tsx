@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { AuthProvider, type Role } from '@/lib/auth-context';
-import { RequireRole } from '@/components/RequireRole';
+import RequireRole from '@/components/common/RequireRole';
 import { server } from '@tests/msw/server';
 
 const meUrl = 'http://localhost:8080/v1/auth/me';

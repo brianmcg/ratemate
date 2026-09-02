@@ -9,7 +9,7 @@ import { ApiError } from '@/lib/api';
 import { useCreateHotel, useUpdateHotel, type HotelInput } from '@/lib/admin-api';
 import { ownerLabel } from '@/lib/admin-format';
 import { Translate } from '@/i18n/Translate';
-import { AuthFormField } from '@/components/AuthFormField';
+import AuthFormField from '@/components/common/AuthFormField';
 import {
   Dialog,
   DialogContent,

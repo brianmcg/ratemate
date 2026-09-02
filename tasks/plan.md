@@ -39,12 +39,12 @@ Restated from the spec, since they drive task ordering:
 
 ### Phase 1: Common components
 
-- [ ] Task 1: Promote `AuthFormField`, `LoadingScreen`, `RequireRole`, `ConfirmDeleteDialog` to `components/common/`
+- [x] Task 1: Promote `AuthFormField`, `LoadingScreen`, `RequireRole`, `ConfirmDeleteDialog` to `components/common/`
 
 ### Checkpoint: Phase 1
 
-- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
-- [ ] `grep -rn "components/AuthFormField\|components/LoadingScreen\|components/RequireRole\|admin/ConfirmDeleteDialog" apps/web/src apps/web/tests` returns nothing
+- [x] `pnpm --filter web run {lint,format:check,test,build}` passes
+- [x] `grep -rn "components/AuthFormField\|components/LoadingScreen\|components/RequireRole\|admin/ConfirmDeleteDialog" apps/web/src apps/web/tests` returns nothing
 
 ### Phase 2: Top-level infra-consumed components
 
@@ -52,7 +52,7 @@ Restated from the spec, since they drive task ordering:
 
 ### Checkpoint: Phase 2
 
-- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
 - [ ] `AppRoutes.tsx` imports `AppShell` and `RequireAuth` as default imports
 
 ### Phase 3: DashboardPage
@@ -61,7 +61,7 @@ Restated from the spec, since they drive task ordering:
 
 ### Checkpoint: Phase 3
 
-- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
 - [ ] `/dashboard` and `/admin` both still render exactly as before (manual check — `RoleLandingPage`
       is shared logic, `AdminPage` must be visually unaffected)
 
@@ -72,7 +72,7 @@ Restated from the spec, since they drive task ordering:
 
 ### Checkpoint: Phase 4
 
-- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
 - [ ] `components/admin/` contains no `.tsx` files (only present if something was missed)
 
 ### Phase 5: Cleanup and final verification
@@ -81,7 +81,7 @@ Restated from the spec, since they drive task ordering:
 
 ### Checkpoint: Complete
 
-- [ ] `pnpm --filter web run {lint,typecheck,format:check,test,build}` passes
+- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
 - [ ] Every file listed in spec 0015's "Project Structure" tables sits at its target path
 - [ ] Every success criterion in `docs/specs/0015-component-structure-conventions.md` is met
 - [ ] Ready for the human to review the branch

@@ -1,6 +1,6 @@
 import { Navigate, Outlet } from 'react-router';
 import { useAuth } from '@/lib/auth-context';
-import { LoadingScreen } from '@/components/LoadingScreen';
+import LoadingScreen from '@/components/common/LoadingScreen';
 
 // Layout route: is anyone logged in? AppShell and RequireRole, nested beneath
 // this in the route tree, both rely on that already being settled.

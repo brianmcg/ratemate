@@ -5,7 +5,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
 
 ## Phase 1: Common components
 
-- [ ] Task 1: Promote `AuthFormField`, `LoadingScreen`, `RequireRole`, `ConfirmDeleteDialog` to `components/common/`
+- [x] Task 1: Promote `AuthFormField`, `LoadingScreen`, `RequireRole`, `ConfirmDeleteDialog` to `components/common/`
 
   **Description:** Move all four files into a new `apps/web/src/components/common/` directory,
   unchanged in content except: (a) their component's export switches from `export { Foo }` to a
@@ -20,17 +20,17 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   `UsersSection.tsx` (`ConfirmDeleteDialog`).
 
   **Acceptance criteria:**
-  - [ ] `components/common/AuthFormField.tsx`, `LoadingScreen.tsx`, `RequireRole.tsx`,
+  - [x] `components/common/AuthFormField.tsx`, `LoadingScreen.tsx`, `RequireRole.tsx`,
         `ConfirmDeleteDialog.tsx` exist; the old `components/*.tsx` and `components/admin/
         ConfirmDeleteDialog.tsx` paths do not
-  - [ ] Each file's component is a default export
-  - [ ] Every consumer imports from the new path with default-import syntax
-  - [ ] No JSX/props/logic differs from before the move
+  - [x] Each file's component is a default export
+  - [x] Every consumer imports from the new path with default-import syntax
+  - [x] No JSX/props/logic differs from before the move
 
   **Verification:**
-  - [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` all pass
-  - [ ] `grep -rn "components/AuthFormField\|components/LoadingScreen\|components/RequireRole\|admin/ConfirmDeleteDialog" apps/web/src apps/web/tests` returns nothing
-  - [ ] `grep -rn "import { *\(AuthFormField\|LoadingScreen\|RequireRole\|ConfirmDeleteDialog\)" apps/web/src` returns nothing (no leftover named imports)
+  - [x] `pnpm --filter web run {lint,format:check,test,build}` all pass
+  - [x] `grep -rn "components/AuthFormField\|components/LoadingScreen\|components/RequireRole\|admin/ConfirmDeleteDialog" apps/web/src apps/web/tests` returns nothing
+  - [x] `grep -rn "import { *\(AuthFormField\|LoadingScreen\|RequireRole\|ConfirmDeleteDialog\)" apps/web/src` returns nothing (no leftover named imports)
 
   **Dependencies:** None
 
@@ -46,7 +46,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   **Estimated scope:** Medium (4 moved files + ~9 consumer files)
 
 ### Checkpoint: Phase 1
-- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
 - [ ] `grep -rn "components/AuthFormField\|components/LoadingScreen\|components/RequireRole\|admin/ConfirmDeleteDialog" apps/web/src apps/web/tests` returns nothing
 - [ ] Review with human before proceeding
 
@@ -71,7 +71,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   - [ ] No JSX/props/logic differs from before the move
 
   **Verification:**
-  - [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` all pass
+  - [ ] `pnpm --filter web run {lint,format:check,test,build}` all pass
   - [ ] `grep -rn "^import { *\(AppShell\|RequireAuth\|Header\|Breadcrumbs\)" apps/web/src` returns nothing
 
   **Dependencies:** None
@@ -87,7 +87,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   **Estimated scope:** Medium (4 moved/changed files + 1 consumer)
 
 ### Checkpoint: Phase 2
-- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
 - [ ] Review with human before proceeding
 
 ## Phase 3: DashboardPage
@@ -111,7 +111,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   - [ ] No JSX/props/logic differs from before the move
 
   **Verification:**
-  - [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` all pass
+  - [ ] `pnpm --filter web run {lint,format:check,test,build}` all pass
   - [ ] `grep -rn "components/RoleLandingPage" apps/web/src apps/web/tests` returns nothing
   - [ ] Manual check: `pnpm --filter web run dev`, confirm `/dashboard` renders unchanged
 
@@ -125,7 +125,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   **Estimated scope:** Small (2 moved files, no consumer changes beyond `DashboardPage` itself)
 
 ### Checkpoint: Phase 3
-- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
 - [ ] Review with human before proceeding
 
 ## Phase 4: Admin pages
@@ -150,7 +150,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   - [ ] No JSX/props/logic differs from before the move
 
   **Verification:**
-  - [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` all pass
+  - [ ] `pnpm --filter web run {lint,format:check,test,build}` all pass
   - [ ] `grep -rn "admin/HotelsSection\|admin/HotelFormDialog" apps/web/src apps/web/tests` returns nothing
   - [ ] Manual check: `pnpm --filter web run dev`, confirm `/admin/hotels` — list, create, edit,
         delete a hotel — still all work
@@ -182,7 +182,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   - [ ] No JSX/props/logic differs from before the move
 
   **Verification:**
-  - [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` all pass
+  - [ ] `pnpm --filter web run {lint,format:check,test,build}` all pass
   - [ ] `grep -rn "admin/UsersSection\|admin/UserFormDialog" apps/web/src apps/web/tests` returns nothing
   - [ ] Manual check: `pnpm --filter web run dev`, confirm `/admin/users` — list, create, edit,
         delete a user — still all work
@@ -198,7 +198,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   **Estimated scope:** Medium (3 moved files, 2 nesting levels)
 
 ### Checkpoint: Phase 4
-- [ ] `pnpm --filter web run {lint,typecheck,format:check,test}` passes
+- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
 - [ ] `components/admin/` contains no `.tsx` files
 - [ ] Review with human before proceeding
 
@@ -220,7 +220,7 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
         target tree exactly
 
   **Verification:**
-  - [ ] `pnpm --filter web run {lint,typecheck,format:check,test,build}` all pass
+  - [ ] `pnpm --filter web run {lint,format:check,test,build}` all pass
   - [ ] `find apps/web/src/components apps/web/src/pages -type f -name "*.tsx" | sort` matches the
         spec's target file list exactly
   - [ ] Full manual smoke pass: `pnpm --filter web run dev` — log in, visit `/dashboard`, `/admin`,
@@ -234,6 +234,6 @@ Full context and architecture decisions live in `tasks/plan.md`. This file is th
   **Estimated scope:** Small (verification pass)
 
 ### Checkpoint: Complete
-- [ ] `pnpm --filter web run {lint,typecheck,format:check,test,build}` passes
+- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
 - [ ] Every success criterion in `docs/specs/0015-component-structure-conventions.md` is met
 - [ ] Ready for the human to review the branch

@@ -14,7 +14,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { UserFormDialog } from './UserFormDialog';
-import { ConfirmDeleteDialog } from './ConfirmDeleteDialog';
+import ConfirmDeleteDialog from '@/components/common/ConfirmDeleteDialog';
 
 function UsersSection({ csrfToken }: { csrfToken: string }) {
   const { t } = useTranslation();

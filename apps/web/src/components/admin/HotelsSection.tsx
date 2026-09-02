@@ -15,7 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { HotelFormDialog } from './HotelFormDialog';
-import { ConfirmDeleteDialog } from './ConfirmDeleteDialog';
+import ConfirmDeleteDialog from '@/components/common/ConfirmDeleteDialog';
 
 function HotelsSection({ csrfToken }: { csrfToken: string }) {
   const { t } = useTranslation();

@@ -38,4 +38,4 @@ function AuthFormField({
   );
 }
 
-export { AuthFormField };
+export default AuthFormField;

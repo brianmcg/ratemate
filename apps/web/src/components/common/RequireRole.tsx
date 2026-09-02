@@ -24,4 +24,5 @@ function RequireRole({ role, children }: RequireRoleProps) {
   return children;
 }
 
-export { RequireRole, dashboardPathForRole };
+export default RequireRole;
+export { dashboardPathForRole };
