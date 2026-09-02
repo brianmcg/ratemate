@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { EMAIL_MAX_LENGTH, EMAIL_PATTERN } from 'schemas';
 import { Navigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -19,8 +20,15 @@ function makeRegisterSchema(t: TFunction) {
   return z
     .object({
       name: z.string().trim().min(1, t('register.validation.nameRequired')).max(256),
-      // Matches apps/api's own registerBodySchema: format 'email', maxLength 256.
-      email: z.string().trim().min(1, t('register.validation.emailRequired')).max(256),
+      // apps/api's own pattern, not zod's opinion of a rule: `.email()` accepted
+      // addresses the API answers 400 to. noValidate below leaves type="email"
+      // a keyboard hint, so this is the only thing catching one before it posts.
+      email: z
+        .string()
+        .trim()
+        .min(1, t('register.validation.emailRequired'))
+        .max(EMAIL_MAX_LENGTH)
+        .regex(EMAIL_PATTERN, t('register.validation.emailInvalid')),
       password: z.string().min(8, t('register.validation.passwordTooShort')).max(200),
       confirmPassword: z.string().min(1, t('register.validation.confirmPasswordRequired')),
     })

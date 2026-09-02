@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import type { Account } from 'schemas';
+import { EMAIL_MAX_LENGTH, EMAIL_PATTERN, type Account } from 'schemas';
 import { ApiError } from '@/lib/api';
 import {
   useCreateUser,
@@ -38,7 +38,14 @@ function makeUserSchema(t: TFunction, mode: 'create' | 'edit') {
   const passwordRule = z.string().max(200, t('admin.users.form.validation.passwordTooShort'));
 
   return z.object({
-    email: z.string().trim().min(1, t('admin.users.form.validation.emailRequired')).max(256),
+    // apps/api's own pattern, so the dialog refuses exactly what the route would
+    // rather than posting it and showing the 400 as a banner.
+    email: z
+      .string()
+      .trim()
+      .min(1, t('admin.users.form.validation.emailRequired'))
+      .max(EMAIL_MAX_LENGTH)
+      .regex(EMAIL_PATTERN, t('admin.users.form.validation.emailInvalid')),
     name: z.string().trim().min(1, t('admin.users.form.validation.nameRequired')).max(256),
     role: z.enum(['user', 'admin']),
     password:

@@ -24,11 +24,11 @@ function renderRegisterPage() {
   );
 }
 
-async function submitRegister(confirmPassword = 'password123') {
+async function submitRegister(confirmPassword = 'password123', email = 'ada@example.com') {
   const user = userEvent.setup();
   // findBy waits out AuthProvider's initial GET /auth/me before the form exists.
   await user.type(await screen.findByLabelText('Name'), 'Ada Lovelace');
-  await user.type(screen.getByLabelText('Email'), 'ada@example.com');
+  await user.type(screen.getByLabelText('Email'), email);
   await user.type(screen.getByLabelText('Password'), 'password123');
   await user.type(screen.getByLabelText('Confirm password'), confirmPassword);
   await user.click(screen.getByRole('button', { name: 'Create account' }));
@@ -81,6 +81,47 @@ describe('RegisterPage error mapping', () => {
     renderRegisterPage();
     await submitRegister();
     expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument();
+  });
+
+  // The form sets noValidate, so type="email" reports nothing: without the
+  // schema's own rule this would post and come back as an unhelpful 400.
+  it('refuses a malformed email with no request sent', async () => {
+    server.use(
+      http.post(registerUrl, () => {
+        throw new Error('should not be called: a malformed email must be caught client-side');
+      }),
+    );
+    renderRegisterPage();
+    await submitRegister('password123', 'not-an-email');
+    expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument();
+  });
+
+  // zod's own .email() accepted this one where apps/api answers 400, which is
+  // why the rule is shared from `schemas` rather than restated per library.
+  it('refuses an address the API would refuse, with no request sent', async () => {
+    server.use(
+      http.post(registerUrl, () => {
+        throw new Error('should not be called: the API would refuse a@b-.com');
+      }),
+    );
+    renderRegisterPage();
+    await submitRegister('password123', 'a@b-.com');
+    expect(await screen.findByText('Enter a valid email address')).toBeInTheDocument();
+  });
+
+  // Padding is cleaned rather than refused, which is why the rule trims first.
+  it('accepts a padded email, sending it trimmed', async () => {
+    let sent: { email?: string } | undefined;
+    server.use(
+      http.post(registerUrl, async ({ request }) => {
+        sent = (await request.json()) as { email?: string };
+        return HttpResponse.json({ code: 'ERR_INTERNAL', message: 'boom' }, { status: 500 });
+      }),
+    );
+    renderRegisterPage();
+    await submitRegister('password123', '  ada@example.com  ');
+    await screen.findByText('Something went wrong. Try again.');
+    expect(sent?.email).toBe('ada@example.com');
   });
 
   it('refuses a mismatched confirm-password with no request sent', async () => {

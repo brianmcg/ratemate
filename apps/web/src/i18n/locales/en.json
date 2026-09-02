@@ -32,6 +32,7 @@
     "validation": {
       "nameRequired": "Name is required",
       "emailRequired": "Email is required",
+      "emailInvalid": "Enter a valid email address",
       "passwordTooShort": "Password must be at least 8 characters",
       "confirmPasswordRequired": "Confirm your password",
       "passwordsDontMatch": "Passwords don't match"
@@ -121,6 +122,7 @@
         "validation": {
           "nameRequired": "Name is required",
           "emailRequired": "Email is required",
+          "emailInvalid": "Enter a valid email address",
           "passwordTooShort": "Password must be at least 8 characters"
         },
         "errors": {
