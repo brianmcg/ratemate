@@ -77,13 +77,15 @@ Restated from the spec, since they drive task ordering:
 
 ### Phase 5: Cleanup and final verification
 
-- [ ] Task 6: Delete `components/admin/`, full-repo sweep for stale paths, full verification
+- [x] Task 6: Delete `components/admin/`, full-repo sweep for stale paths, full verification
 
 ### Checkpoint: Complete
 
-- [ ] `pnpm --filter web run {lint,format:check,test,build}` passes
-- [ ] Every file listed in spec 0015's "Project Structure" tables sits at its target path
-- [ ] Every success criterion in `docs/specs/0015-component-structure-conventions.md` is met
+- [x] `pnpm --filter web run {lint,format:check,test,build}` passes
+- [x] Every file listed in spec 0015's "Project Structure" tables sits at its target path
+- [x] Every success criterion in `docs/specs/0015-component-structure-conventions.md` is met
+- [ ] Manual browser click-through (`pnpm --filter web run dev`) — deferred to the human; not run
+      automatically per standing preference against unprompted browser automation
 - [ ] Ready for the human to review the branch
 
 ## Risks and Mitigations
