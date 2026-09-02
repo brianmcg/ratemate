@@ -14,7 +14,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 - `src/db/client.ts` — `createDbClient()` factory.
 - `src/db/index.ts` — `dbPlugin`, decorates `fastify.db`/`request.db`.
 - `src/db/migrate.ts`, `src/db/migrations/` — one-shot migration runner and generated SQL.
-- `src/db/seed.ts` — `pnpm run db:seed`, the only writer of the `admin` role.
+- `src/db/seed.ts` — `pnpm run db:seed`, which creates one account with the role in `USER_ROLE` (`USER_EMAIL`/`USER_PASSWORD`/`USER_ROLE`, defaulted to a development admin outside production and undefaulted under it). The only self-service writer of the `admin` role.
 - `src/routes/` — route modules + barrel. `routes/health/` is mounted outside `/v1`.
 - `src/routes/hotels/` — the hotel tree. Everything hotel-scoped mounts beneath `/:hotelId`.
 - `src/routes/docs/` — `docsPlugin`, which registers the generator and the UI at `/docs`, or nothing. Gated on `DOCS_ENABLED`. This is for external consumers (`/docs`, a future partner integration) — `apps/web` does not read it; see `packages/schemas`.
@@ -137,7 +137,7 @@ This package is `apps/api` in the pnpm/turbo workspace rooted one level up — s
 - Role and hotel are read from the database on every request, never carried in the cookie, so a change takes effect at once.
 - The rate limiter's `skipOnError` MUST NOT extend to authentication. A Redis outage serves traffic unlimited but MUST fail a login closed.
 - Login answers one message for a wrong password and an unknown address, and spends `verifyDummy()` on the unknown branch so it is not the faster answer.
-- `POST /v1/users` and `PATCH /v1/users/{id}`, both reachable only by an existing admin, are the HTTP paths to the `admin` role. `pnpm run db:seed` remains the only _self-service_ path — the one that works with no admin yet to call the API.
+- `POST /v1/users` and `PATCH /v1/users/{id}`, both reachable only by an existing admin, are the HTTP paths to the `admin` role. `pnpm run db:seed` (with `USER_ROLE=admin`, the default) remains the only _self-service_ path — the one that works with no admin yet to call the API.
 
 ## When scoping a route to a hotel
 
@@ -182,9 +182,10 @@ The real risk is on the operator's screen: a tenant names their hotel or themsel
 - A new variable goes in the TypeBox schema in `src/utils/env.ts` _and_ in `.env.example`. A variable needing more than validation — a list, a boolean-or-list — is validated as the string it arrives as and parsed in `parseEnv`.
 - `DATABASE_URL`/`REDIS_URL` are required under `NODE_ENV=production`, so a typo fails at boot instead of falling back to localhost.
 - `parseEnv` builds its schema from the `NODE_ENV` of the source it is handed, never from the live `process.env`. The production shape drops every development default, and reading a module-level flag instead would put that branch beyond any test — it would then be exercised for the first time by a real production boot. `tests/utils/env.test.ts` covers it.
-- A configuration failure MUST report the path and the rule, never the value. `parseEnv` validates with `Value.Check` and `Value.Errors`, **not** `Value.Assert`: `Assert` throws carrying the whole parsed object as `cause.value`, and `env` is parsed at import, so the error escapes uncaught and Node prints a `cause` in full. One bad variable would put `COOKIE_SECRET`, `ADMIN_PASSWORD` and the database password in `DATABASE_URL` into the crash log. This is the boot-time form of the rule that a 5xx never returns a driver error's message.
+- A configuration failure MUST report the path and the rule, never the value. `parseEnv` validates with `Value.Check` and `Value.Errors`, **not** `Value.Assert`: `Assert` throws carrying the whole parsed object as `cause.value`, and `env` is parsed at import, so the error escapes uncaught and Node prints a `cause` in full. One bad variable would put `COOKIE_SECRET`, `USER_PASSWORD` and the database password in `DATABASE_URL` into the crash log. This is the boot-time form of the rule that a 5xx never returns a driver error's message.
 - `CORS_ORIGINS` is a comma-separated allowlist of origins allowed to send credentialed cross-origin requests.
 - `DOCS_ENABLED` defaults to `'true'` outside production and `'false'` under it, because the document publishes every path, parameter and error code. It is a `Type.Enum` of exactly `'true'` and `'false'`, so a typo fails the boot rather than reading as false. Disabled means the routes are never registered: a 403 would report that a document exists.
+- `USER_EMAIL`/`USER_PASSWORD`/`USER_ROLE` are `Type.Optional` in **every** environment, and carry their development defaults outside production only. A variable no route reads MUST NOT be made required here: `env` is parsed at import by every entry point, so requiring one would fail `src/index.ts`'s boot — and `db:migrate`'s — over configuration only `pnpm run db:seed` ever looks at. Losing the default does not lose the validation: an unknown `USER_ROLE` is still refused. The requirement belongs to the script instead — `seedConfig` in `src/db/seed.ts` refuses to seed until all three are set, which under production is the only way they can be missing.
 - `API_PUBLIC_URL` is read only by the document, as the base URL it advertises. A wrong value misleads whoever reads the docs and cannot change what the API serves, which is why it keeps a development default in production rather than being required there.
 - `TRUST_PROXY` defaults to `'false'`. Leave it unless a proxy you control always fronts the app — a blanket `'true'` lets any client choose its own apparent IP, which is the identity both the logs and the rate limiter key on.
 

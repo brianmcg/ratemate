@@ -58,9 +58,22 @@ const buildEnvSchema = (isProduction: boolean) =>
     COOKIE_SECRET: isProduction
       ? Type.String({ minLength: 32 })
       : Type.String({ minLength: 32, default: 'development-cookie-secret-not-for-production' }),
-    // Read only by `pnpm run db:seed`. Optional, so the app boots without them.
-    ADMIN_EMAIL: Type.Optional(Type.String()),
-    ADMIN_PASSWORD: Type.Optional(Type.String()),
+    // Read only by `pnpm run db:seed`; nothing in the running server reads them.
+    // Optional, so a boot cannot fail over a variable the server never reads, and
+    // undefaulted under production, so seeding there MUST be given real values
+    // rather than quietly creating the public development account. seed.ts is
+    // what refuses to run without them.
+    USER_EMAIL: Type.Optional(
+      isProduction ? Type.String() : Type.String({ default: 'admin@dev.com' }),
+    ),
+    USER_PASSWORD: Type.Optional(
+      isProduction ? Type.String() : Type.String({ default: 'Password1@' }),
+    ),
+    USER_ROLE: Type.Optional(
+      isProduction
+        ? Type.Enum(['admin', 'user'])
+        : Type.Enum(['admin', 'user'], { default: 'admin' }),
+    ),
     // Refreshed on every read, so this bounds idle time, not total session age.
     SESSION_TTL_S: Type.Integer({ exclusiveMinimum: 0, default: 604_800 }),
     // SHOULD stay below the orchestrator's grace period (Kubernetes: 30s).

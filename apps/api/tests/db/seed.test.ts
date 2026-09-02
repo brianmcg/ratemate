@@ -1,14 +1,64 @@
 /* oxlint-disable typescript/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
+import { inspect } from 'node:util';
 import { eq, sql } from 'drizzle-orm';
-import { seedAdmin } from '@api/db/seed.js';
+import { seedConfig, seedUser } from '@api/db/seed.js';
 import type { AppInstance } from '@api/app.js';
 import { hotels, users } from '@api/db/schema/index.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
 import { verifyPassword } from '@api/utils/index.js';
 
-describe('admin seed', () => {
+// Driven with an explicit source rather than the parsed environment, so the
+// production case is reachable without a production process. Only production
+// can reach the refusal at all: every other environment defaults all three.
+describe('seed configuration', () => {
+  const complete = {
+    USER_EMAIL: 'real@corp.com',
+    USER_PASSWORD: 'a real password',
+    USER_ROLE: 'admin',
+  } as const;
+
+  test('takes the account it is given', () => {
+    assert.deepEqual(seedConfig(complete), {
+      email: 'real@corp.com',
+      password: 'a real password',
+      role: 'admin',
+    });
+  });
+
+  // Refusing here is what stops production seeding a half-configured account.
+  // Each case omits one variable, which is how an unset one actually arrives.
+  test('refuses when any one of the three is unset', () => {
+    const refusal = /MUST all be set/v;
+
+    assert.throws(() => seedConfig({ USER_PASSWORD: 'p', USER_ROLE: 'admin' }), refusal);
+    assert.throws(() => seedConfig({ USER_EMAIL: 'a@b.com', USER_ROLE: 'admin' }), refusal);
+    assert.throws(() => seedConfig({ USER_EMAIL: 'a@b.com', USER_PASSWORD: 'p' }), refusal);
+  });
+
+  // `USER_EMAIL=` in a .env file, or a deployment secret that resolved to
+  // nothing, arrives set but empty. Seeding an account with no address then
+  // reports success while leaving nobody able to log in.
+  test('refuses a blank value as firmly as a missing one', () => {
+    const refusal = /MUST all be set/v;
+
+    assert.throws(() => seedConfig({ ...complete, USER_EMAIL: '' }), refusal);
+    assert.throws(() => seedConfig({ ...complete, USER_PASSWORD: '   ' }), refusal);
+  });
+
+  // The message reaches a shell history and a CI log alike.
+  test('names the variables without printing a password', () => {
+    const password = 'a-password-that-must-never-be-logged';
+
+    assert.throws(
+      () => seedConfig({ USER_PASSWORD: password }),
+      (error: Error) => !inspect(error, { depth: null }).includes(password),
+    );
+  });
+});
+
+describe('user seed', () => {
   let app: AppInstance;
 
   before(async () => {
@@ -23,7 +73,7 @@ describe('admin seed', () => {
     await app.close();
   });
 
-  const findAdmin = async (email: string) => {
+  const findUser = async (email: string) => {
     const [user] = await app.db
       .select()
       .from(users)
@@ -33,9 +83,9 @@ describe('admin seed', () => {
   };
 
   test('creates an admin with no hotel', async () => {
-    await seedAdmin(app.db, 'owner@example.com', 'a password');
+    await seedUser(app.db, 'owner@example.com', 'a password', 'admin');
 
-    const admin = await findAdmin('owner@example.com');
+    const admin = await findUser('owner@example.com');
     const owned = await app.db
       .select()
       .from(hotels)
@@ -46,55 +96,64 @@ describe('admin seed', () => {
     assert.equal(admin?.name, 'Admin');
   });
 
-  test('stores the password hashed, never in the clear', async () => {
-    await seedAdmin(app.db, 'owner@example.com', 'a password');
+  test('creates a plain user', async () => {
+    await seedUser(app.db, 'owner@example.com', 'a password', 'user');
 
-    const admin = await findAdmin('owner@example.com');
+    const user = await findUser('owner@example.com');
+
+    assert.equal(user?.role, 'user');
+    assert.equal(user?.name, 'User');
+  });
+
+  test('stores the password hashed, never in the clear', async () => {
+    await seedUser(app.db, 'owner@example.com', 'a password', 'admin');
+
+    const admin = await findUser('owner@example.com');
 
     assert.notEqual(admin?.passwordHash, 'a password');
     assert.equal(await verifyPassword(admin?.passwordHash ?? '', 'a password'), true);
   });
 
   // Setup scripts get run twice. The second run MUST be inert.
-  test('a second run creates no second admin', async () => {
-    await seedAdmin(app.db, 'owner@example.com', 'a password');
-    await seedAdmin(app.db, 'owner@example.com', 'a password');
+  test('a second run creates no second user', async () => {
+    await seedUser(app.db, 'owner@example.com', 'a password', 'admin');
+    await seedUser(app.db, 'owner@example.com', 'a password', 'admin');
 
-    const admins = await app.db.select().from(users);
+    const seeded = await app.db.select().from(users);
 
-    assert.equal(admins.length, 1);
+    assert.equal(seeded.length, 1);
   });
 
   // Re-running setup MUST NOT quietly revert a password the operator changed.
   test('a second run leaves an existing password alone', async () => {
-    await seedAdmin(app.db, 'owner@example.com', 'the original');
-    const before_ = await findAdmin('owner@example.com');
+    await seedUser(app.db, 'owner@example.com', 'the original', 'admin');
+    const before_ = await findUser('owner@example.com');
 
-    await seedAdmin(app.db, 'owner@example.com', 'a different password');
-    const after_ = await findAdmin('owner@example.com');
+    await seedUser(app.db, 'owner@example.com', 'a different password', 'admin');
+    const after_ = await findUser('owner@example.com');
 
     assert.equal(after_?.passwordHash, before_?.passwordHash);
   });
 
   // Casing MUST NOT create a second account: the unique index is on lower(email).
-  test('a second run under different casing is still the same admin', async () => {
-    await seedAdmin(app.db, 'Owner@Example.com', 'a password');
-    await seedAdmin(app.db, 'owner@example.com', 'a password');
+  test('a second run under different casing is still the same user', async () => {
+    await seedUser(app.db, 'Owner@Example.com', 'a password', 'admin');
+    await seedUser(app.db, 'owner@example.com', 'a password', 'admin');
 
-    const admins = await app.db.select().from(users);
+    const seeded = await app.db.select().from(users);
 
-    assert.equal(admins.length, 1);
+    assert.equal(seeded.length, 1);
   });
 
-  // Silently doing nothing would look like success while leaving no admin.
-  test('refuses when the address is already held by a non-admin', async () => {
+  // Silently doing nothing would look like success while leaving no such user.
+  test('refuses when the address is already held by a different role', async () => {
     await app.db
       .insert(users)
       .values({ email: 'owner@example.com', name: 'Owner', passwordHash: 'x', role: 'user' });
 
     await assert.rejects(
-      async () => seedAdmin(app.db, 'owner@example.com', 'a password'),
-      /not an admin/iv,
+      async () => seedUser(app.db, 'owner@example.com', 'a password', 'admin'),
+      /already exists as 'user', not 'admin'/iv,
     );
   });
 });

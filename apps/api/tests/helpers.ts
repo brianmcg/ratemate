@@ -5,7 +5,7 @@ import postgres from 'postgres';
 import { createClient } from 'redis';
 import { buildApp, type AppInstance } from '@api/app.js';
 import { createDbClient } from '@api/db/client.js';
-import { seedAdmin } from '@api/db/seed.js';
+import { seedUser } from '@api/db/seed.js';
 import { hotels, users } from '@api/db/schema/index.js';
 import { env, logger } from '@api/utils/index.js';
 import type { HotelResponse } from '@tests/types.js';
@@ -132,7 +132,7 @@ export const loginAsAdmin = async (
   email = 'admin@example.com',
   password = 'a good password',
 ): Promise<{ cookie: string; csrfToken: string }> => {
-  await seedAdmin(app.db, email, password);
+  await seedUser(app.db, email, password, 'admin');
 
   const response = await app.inject({
     method: 'POST',

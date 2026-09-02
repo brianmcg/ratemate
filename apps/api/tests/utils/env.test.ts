@@ -123,7 +123,7 @@ describe('env parsing', () => {
     let thrown: unknown;
 
     try {
-      parseEnv({ DATABASE_URL: 'nope', COOKIE_SECRET: secret, ADMIN_PASSWORD: password });
+      parseEnv({ DATABASE_URL: 'nope', COOKIE_SECRET: secret, USER_PASSWORD: password });
     } catch (error) {
       thrown = error;
     }
@@ -133,7 +133,7 @@ describe('env parsing', () => {
     const printed = inspect(thrown, { depth: null });
 
     assert.match(printed, /\/DATABASE_URL must match format "uri"/v);
-    assert.ok(!printed.includes(password), 'ADMIN_PASSWORD MUST NOT reach the crash log');
+    assert.ok(!printed.includes(password), 'USER_PASSWORD MUST NOT reach the crash log');
     assert.ok(!printed.includes(secret), 'COOKIE_SECRET MUST NOT reach the crash log');
   });
 
@@ -147,10 +147,18 @@ describe('env parsing', () => {
     );
   });
 
-  // Optional, so the app boots without them; only `pnpm run db:seed` reads them.
-  test('admin credentials stay optional', () => {
-    assert.equal(parseEnv({}).ADMIN_EMAIL, undefined);
-    assert.equal(parseEnv({ ADMIN_EMAIL: 'a@b.com' }).ADMIN_EMAIL, 'a@b.com');
+  // Only `pnpm run db:seed` reads these; defaulted, so the script runs with no
+  // configuration at all against a fresh clone.
+  test('the seed account defaults to a dev admin', () => {
+    const env = parseEnv({});
+
+    assert.equal(env.USER_EMAIL, 'admin@dev.com');
+    assert.equal(env.USER_PASSWORD, 'Password1@');
+    assert.equal(env.USER_ROLE, 'admin');
+  });
+
+  test('refuses a USER_ROLE that is not a real role', () => {
+    assert.deepEqual(refusedFor({ USER_ROLE: 'owner' }, /allowed values/v), ['/USER_ROLE']);
   });
 
   // The document publishes every path and parameter, so the default has to
@@ -188,7 +196,7 @@ describe('env parsing', () => {
       let thrown: unknown;
 
       try {
-        parseEnv({ NODE_ENV: 'production', ADMIN_PASSWORD: password });
+        parseEnv({ NODE_ENV: 'production', USER_PASSWORD: password });
       } catch (error) {
         thrown = error;
       }
@@ -200,7 +208,31 @@ describe('env parsing', () => {
         /must have required properties DATABASE_URL, REDIS_URL, COOKIE_SECRET/v,
         'all three MUST lose their development default',
       );
-      assert.ok(!printed.includes(password), 'ADMIN_PASSWORD MUST NOT reach the crash log');
+      assert.ok(!printed.includes(password), 'USER_PASSWORD MUST NOT reach the crash log');
+    });
+
+    // The server reads none of the three, so requiring them here would fail a
+    // boot over configuration only `pnpm run db:seed` ever looks at.
+    test('boots with no seed account configured at all', () => {
+      const env = parseEnv(complete);
+
+      assert.equal(env.USER_EMAIL, undefined, 'the public development default MUST NOT apply here');
+      assert.equal(env.USER_PASSWORD, undefined);
+      assert.equal(env.USER_ROLE, undefined);
+    });
+
+    test('takes a seed account when one is given', () => {
+      const env = parseEnv({ ...complete, USER_EMAIL: 'real@corp.com', USER_ROLE: 'user' });
+
+      assert.equal(env.USER_EMAIL, 'real@corp.com');
+      assert.equal(env.USER_ROLE, 'user');
+    });
+
+    // Losing the default MUST NOT lose the validation with it.
+    test('still refuses a USER_ROLE that is not a real role', () => {
+      const refused = refusedFor({ ...complete, USER_ROLE: 'owner' }, /allowed values/v);
+
+      assert.deepEqual(refused, ['/USER_ROLE']);
     });
 
     test('leaves the document unserved unless asked for', () => {
