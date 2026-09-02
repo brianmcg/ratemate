@@ -1,4 +1,4 @@
-import { Translate } from '@/i18n/Translate';
+import Translate from '@/components/common/Translate';
 
 function LoadingScreen() {
   return (

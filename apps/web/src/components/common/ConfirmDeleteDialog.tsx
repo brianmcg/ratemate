@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Translate } from '@/i18n/Translate';
+import Translate from '@/components/common/Translate';
 
 type ConfirmDeleteDialogProps = {
   open: boolean;

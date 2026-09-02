@@ -12,7 +12,7 @@ import {
   type UserCreateInput,
   type UserUpdateInput,
 } from '@/lib/admin-api';
-import { Translate } from '@/i18n/Translate';
+import Translate from '@/components/common/Translate';
 import AuthFormField from '@/components/common/AuthFormField';
 import {
   Dialog,

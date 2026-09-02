@@ -1,6 +1,6 @@
 import { useNavigate } from 'react-router';
 import { useAuth } from '@/lib/auth-context';
-import { Translate } from '@/i18n/Translate';
+import Translate from '@/components/common/Translate';
 import { buttonVariants } from '@/components/ui/button';
 import {
   DropdownMenu,

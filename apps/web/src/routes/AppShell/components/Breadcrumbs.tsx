@@ -1,7 +1,7 @@
 import { Fragment } from 'react';
 import { Link, useLocation } from 'react-router';
 import type { ParseKeys } from 'i18next';
-import { Translate } from '@/i18n/Translate';
+import Translate from '@/components/common/Translate';
 import {
   Breadcrumb,
   BreadcrumbItem,

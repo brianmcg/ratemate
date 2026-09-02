@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Account } from 'schemas';
 import { useDeleteUser, useHotels, useUsers } from '@/lib/admin-api';
-import { Translate } from '@/i18n/Translate';
+import Translate from '@/components/common/Translate';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {

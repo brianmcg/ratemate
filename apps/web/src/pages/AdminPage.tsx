@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import type { ParseKeys } from 'i18next';
 import { useAuth } from '@/lib/auth-context';
-import { Translate } from '@/i18n/Translate';
+import Translate from '@/components/common/Translate';
 
 // Each admin resource gets its own route (/admin/hotels, /admin/users) rather
 // than piling every section onto this page — this hub just picks one.

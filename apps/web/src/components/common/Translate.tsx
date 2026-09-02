@@ -14,4 +14,4 @@ function Translate({ i18nKey, values }: TranslateProps) {
   return t(i18nKey, values);
 }
 
-export { Translate };
+export default Translate;

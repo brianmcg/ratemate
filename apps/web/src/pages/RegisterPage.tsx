@@ -9,7 +9,7 @@ import { useAuth } from '@/lib/auth-context';
 import { dashboardPathForRole } from '@/components/common/RequireRole';
 import LoadingScreen from '@/components/common/LoadingScreen';
 import AuthFormField from '@/components/common/AuthFormField';
-import { Translate } from '@/i18n/Translate';
+import Translate from '@/components/common/Translate';
 import { ApiError } from '@/lib/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';

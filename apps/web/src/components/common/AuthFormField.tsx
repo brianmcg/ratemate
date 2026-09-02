@@ -1,6 +1,6 @@
 import type { UseFormRegisterReturn } from 'react-hook-form';
 import type { ParseKeys } from 'i18next';
-import { Translate } from '@/i18n/Translate';
+import Translate from '@/components/common/Translate';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
