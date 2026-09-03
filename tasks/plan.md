@@ -86,7 +86,7 @@ Branch: `feat/json-api`, cut from `fc0961c` — the commit that adds spec 0020 t
 
 ### Phase 3: Request documents
 
-- [ ] Task 3: `POST` and `PATCH` take documents, with the identity rules
+- [x] Task 3: `POST` and `PATCH` take documents, with the identity rules
   - `packages/schemas`: the existing body schemas become the `data` of a request document, keeping
     their field rules — the non-blank `pattern`, the password length. `minProperties: 1` becomes
     "at least one attribute or relationship".
