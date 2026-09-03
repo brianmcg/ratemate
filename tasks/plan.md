@@ -82,17 +82,22 @@ Branch: `feat/complete-admin-lists`, cut from `12faf80`, the commit that adds sp
 
 ### Phase 3: Remove the dead machinery
 
-- [ ] Task 3: delete what nothing calls
-  - `apps/api/src/utils/keyset.ts`, the cursor half of `utils/pagination.ts`, `ERR_INVALID_CURSOR`
-    and the barrel lines that export them
+- [x] Task 3: delete what nothing calls
+  - `apps/api/src/utils/keyset.ts` and `utils/pagination.ts` — the whole of the latter, not half:
+    Task 2 took the query schema and the envelope, leaving only the cursor
+  - `ERR_INVALID_CURSOR` and the barrel lines that exported them
   - `apps/api/tests/utils/pagination.test.ts`
+  - `openapi.ts`'s justification for OpenAPI 3.1 cited `nextCursor` as its example of a nullable
+    field. The rule stands — an account's `hotelId` is still one — so only the example changed
   - git keeps all of it; `bookings` is where it comes back
 
 ### Checkpoint: Phase 3
 
-- [ ] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
-- [ ] The diff is deletion only — no file gains a line of behaviour
-- [ ] Nothing imports a deleted name
+- [x] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
+- [x] The diff is deletion only: 195 deletions, and the two insertions are the reworded comment
+      above. Lint warnings fall 26 → 23 with the cursor tests
+- [x] Nothing imports a deleted name — checked name by name before deleting, and the typecheck
+      agrees after
 
 ### Phase 4: Correct the record
 

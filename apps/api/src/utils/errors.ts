@@ -75,12 +75,6 @@ export const CsrfTokenInvalid = createError(
 
 export const NoHotel = createError('ERR_NO_HOTEL', 'This account has no hotel', 403);
 
-export const InvalidCursor = createError(
-  'ERR_INVALID_CURSOR',
-  'The cursor is not one this API issued',
-  400,
-);
-
 export const HotelNotFound = createError('ERR_HOTEL_NOT_FOUND', 'Hotel not found', 404);
 
 export const UserNotFound = createError('ERR_USER_NOT_FOUND', 'User not found', 404);
