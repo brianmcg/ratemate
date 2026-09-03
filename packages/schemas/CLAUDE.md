@@ -2,7 +2,7 @@
 
 TypeBox schemas shared between `apps/api` and `apps/web`. No app-specific code — if something isn't genuinely used by both, it belongs in the app that uses it, not here.
 
-This package is `packages/schemas` in the pnpm/turbo workspace rooted one level up — see the root `CLAUDE.md` for Node/pnpm pinning and workspace-wide commands.
+This package is `packages/schemas` in the pnpm/turbo workspace rooted one level up — see the root `CLAUDE.md` for Node/pnpm pinning and workspace-wide commands. It also carries the rule that **how the code works now is not an argument** about how it should be designed — read that before answering any design question here.
 
 ## Project map
 

@@ -2,7 +2,7 @@
 
 Fastify + DrizzleORM (Postgres) + Redis API starter. TypeScript, ESM, `@api/*` aliased to `src/*`.
 
-This package is `apps/api` in the pnpm/turbo workspace rooted one level up — see the root `CLAUDE.md` for Node/pnpm pinning and workspace-wide commands. The commands below run from this directory; from the repo root, prefix with `pnpm --filter api run` (e.g. `pnpm --filter api run test`).
+This package is `apps/api` in the pnpm/turbo workspace rooted one level up — see the root `CLAUDE.md` for Node/pnpm pinning and workspace-wide commands. It also carries the rule that **how the code works now is not an argument** about how it should be designed — read that before answering any design question here. The commands below run from this directory; from the repo root, prefix with `pnpm --filter api run` (e.g. `pnpm --filter api run test`).
 
 ## Project map
 

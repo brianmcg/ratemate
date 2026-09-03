@@ -2,7 +2,7 @@
 
 React 19 + Vite frontend. TypeScript, ESM, Tailwind CSS 4 via `@tailwindcss/vite`.
 
-This package is `apps/web` in the pnpm/turbo workspace rooted two levels up — see the root `CLAUDE.md` for Node/pnpm pinning and workspace-wide commands. The commands below run from this directory; from the repo root, prefix with `pnpm --filter web run` (e.g. `pnpm --filter web run dev`).
+This package is `apps/web` in the pnpm/turbo workspace rooted two levels up — see the root `CLAUDE.md` for Node/pnpm pinning and workspace-wide commands. It also carries the rule that **how the code works now is not an argument** about how it should be designed — read that before answering any design question here. The commands below run from this directory; from the repo root, prefix with `pnpm --filter web run` (e.g. `pnpm --filter web run dev`).
 
 ## Project map
 

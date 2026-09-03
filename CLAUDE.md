@@ -4,6 +4,14 @@ pnpm + Turborepo monorepo. `apps/api` (Fastify + DrizzleORM + Redis) and `apps/w
 
 Node `24.19.0` and pnpm `11.24.0` are pinned (`.nvmrc`, root `package.json`'s `packageManager`). Run `nvm use` before anything else. Run `corepack enable` once per Node version if `pnpm` isn't found.
 
+## When weighing a design decision
+
+- **How the code works now is not an argument.** This is a from-scratch build: there are no deployed users and nothing to stay compatible with. Current behaviour, the current import graph, what is wired to what, and what any `CLAUDE.md` already says are all records of decisions already made. Any of them MAY be the defect.
+- A design question MUST be answered from what the design requires. Where current behaviour disagrees with that answer, the disagreement is a finding to report — never evidence that the question does not matter.
+- These are not reasons, and MUST NOT form any part of one: "nothing uses that path yet", "the risk is theoretical", "at this scale it doesn't matter", "nobody would send that", "it already works with what we have".
+- An absent dependency, a version or a setting MUST NOT rule a design in or out. Each changes in seconds. Verifying that something compiles tells you _how_ to build it — a failure means find the right expression or raise the version, not abandon the design.
+- Cost remains a legitimate input. "This is a large diff" is a fact about effort. "Nothing exercises it today" is not.
+
 ## Workspace layout
 
 - `pnpm-workspace.yaml` — declares `apps/*` and `packages/*` as workspace packages. This, not a `workspaces` field in `package.json`, is what pnpm reads.
