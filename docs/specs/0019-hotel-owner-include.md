@@ -1,6 +1,6 @@
 # Spec: The hotel owner is an opt-in include, and is the whole account
 
-**Status:** draft, awaiting review.
+**Status:** implemented on `feat/hotel-owner-include`, awaiting human review and merge.
 **Amends:** `0017-complete-admin-lists.md`, Task 1, which made the owner an unconditional embed.
 Its completeness rule for `/v1/hotels` and `/v1/users` stands unchanged.
 **Source:** design discussion, 2026-09-03.

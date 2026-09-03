@@ -53,7 +53,7 @@ Branch: `feat/hotel-owner-include`, cut from the commit that adds spec 0019 to `
 
 ### Phase 2: The embed becomes opt-in
 
-- [ ] Task 2: `?include=owner`, and the join it governs
+- [x] Task 2: `?include=owner`, and the join it governs
   - `packages/schemas/src/hotel.ts`: add `HOTEL_INCLUDES`, `hotelQuerySchema`; `owner` becomes
     `Type.Optional`; add `HotelWithOwner`
   - `apps/api/src/routes/hotels/hotels.service.ts`: `selectHotels(database, includeOwner)` joins
@@ -76,7 +76,7 @@ Branch: `feat/hotel-owner-include`, cut from the commit that adds spec 0019 to `
 
 ### Phase 3: Correct the record
 
-- [ ] Task 3: the rules say what the code does
+- [x] Task 3: the rules say what the code does
   - `apps/api/CLAUDE.md`: the "response MUST carry what a screen displays" rule keeps its point and
     drops `/v1/hotels` as an example of an unconditional embed; `include` is named as how a screen
     asks for what it renders
