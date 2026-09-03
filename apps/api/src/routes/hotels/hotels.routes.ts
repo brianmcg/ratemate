@@ -2,10 +2,11 @@ import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { Type } from 'typebox';
 import {
   hotelBodySchema,
-  hotelListResponseSchema,
+  hotelCollectionDocumentSchema,
+  hotelDocumentSchema,
   hotelQuerySchema,
-  hotelResponseSchema,
-  toHotelResponse,
+  toHotelCollectionDocument,
+  toHotelDocument,
 } from './hotels.schema.js';
 import {
   createHotelForOwner,
@@ -45,7 +46,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         params: hotelScopeParametersSchema,
         querystring: hotelQuerySchema,
         response: {
-          200: hotelResponseSchema,
+          200: hotelDocumentSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -68,7 +69,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw new HotelNotFound();
       }
 
-      return toHotelResponse(hotel);
+      return toHotelDocument(hotel);
     },
   );
 
@@ -84,7 +85,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         querystring: noQueryParametersSchema,
         body: hotelBodySchema,
         response: {
-          200: hotelResponseSchema,
+          200: hotelDocumentSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -106,7 +107,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw new HotelNotFound();
       }
 
-      return toHotelResponse(hotel);
+      return toHotelDocument(hotel);
     },
   );
 
@@ -158,7 +159,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: 'List every hotel',
         querystring: hotelQuerySchema,
         response: {
-          200: hotelListResponseSchema,
+          200: hotelCollectionDocumentSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -170,7 +171,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const rows = await findAllHotels(request.db, request.query.include);
 
-      return { items: rows.map((hotel) => toHotelResponse(hotel)) };
+      return toHotelCollectionDocument(rows);
     },
   );
 
@@ -187,7 +188,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         querystring: noQueryParametersSchema,
         body: hotelBodySchema,
         response: {
-          201: hotelResponseSchema,
+          201: hotelDocumentSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -206,7 +207,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
 
         const hotel = await createHotelForOwner(request.db, request.body.ownerId, request.body);
 
-        return reply.code(201).send(toHotelResponse(hotel));
+        return reply.code(201).send(toHotelDocument(hotel));
       }
 
       if (request.body.ownerId !== undefined) {
@@ -215,7 +216,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
 
       const hotel = await createHotelForOwner(request.db, request.user.id, request.body);
 
-      return reply.code(201).send(toHotelResponse(hotel));
+      return reply.code(201).send(toHotelDocument(hotel));
     },
   );
 

@@ -1,9 +1,10 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { Type } from 'typebox';
 import {
-  accountListResponseSchema,
-  accountSchema,
-  toAccountResponse,
+  accountCollectionDocumentSchema,
+  accountDocumentSchema,
+  toAccountCollectionDocument,
+  toAccountDocument,
   userCreateBodySchema,
   userParametersSchema,
   userUpdateBodySchema,
@@ -34,7 +35,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: 'List every account',
         querystring: noQueryParametersSchema,
         response: {
-          200: accountListResponseSchema,
+          200: accountCollectionDocumentSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -46,7 +47,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const rows = await findAllUsers(request.db);
 
-      return { items: rows.map((account) => toAccountResponse(account)) };
+      return toAccountCollectionDocument(rows);
     },
   );
 
@@ -59,7 +60,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         security: sessionAndCsrf,
         body: userCreateBodySchema,
         response: {
-          201: accountSchema,
+          201: accountDocumentSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -72,7 +73,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request, reply) => {
       const user = await createUser(request.db, request.body);
 
-      return reply.code(201).send(toAccountResponse(user));
+      return reply.code(201).send(toAccountDocument(user));
     },
   );
 
@@ -84,7 +85,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: 'Read an account',
         params: userParametersSchema,
         response: {
-          200: accountSchema,
+          200: accountDocumentSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -101,7 +102,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw new UserNotFound();
       }
 
-      return toAccountResponse(user);
+      return toAccountDocument(user);
     },
   );
 
@@ -115,7 +116,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         params: userParametersSchema,
         body: userUpdateBodySchema,
         response: {
-          200: accountSchema,
+          200: accountDocumentSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -133,7 +134,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw new UserNotFound();
       }
 
-      return toAccountResponse(user);
+      return toAccountDocument(user);
     },
   );
 

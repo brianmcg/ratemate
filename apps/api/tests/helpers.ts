@@ -8,7 +8,7 @@ import { createDbClient } from '@api/db/client.js';
 import { seedUser } from '@api/db/seed.js';
 import { hotels, users } from '@api/db/schema/index.js';
 import { env, logger } from '@api/utils/index.js';
-import type { HotelResponse } from '@tests/types.js';
+import type { HotelResource, HotelResponse } from '@tests/types.js';
 
 // Resolved from this file. Tests never reach dist, so no build-relative form.
 const migrationsFolder = path.join(import.meta.dirname, '..', 'src', 'db', 'migrations');
@@ -184,14 +184,14 @@ export const createHotel = async (
   app: AppInstance,
   auth: TestAuth,
   name = 'Seaview',
-): Promise<HotelResponse> => {
+): Promise<HotelResource> => {
   const response = await postHotel(app, auth, { name });
 
   if (response.statusCode !== 201) {
     throw new Error(`createHotel failed: ${response.statusCode} ${response.payload}`);
   }
 
-  return response.json<HotelResponse>();
+  return response.json<HotelResponse>().data;
 };
 
 export const readOwnHotel = async (app: AppInstance, auth: TestAuth) =>

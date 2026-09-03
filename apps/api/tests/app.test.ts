@@ -4,9 +4,10 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { Type } from 'typebox';
 import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
-import { hotelResponseSchema, toHotelResponse } from '@api/routes/hotels/hotels.schema.js';
-import { accountSchema, toAccountResponse } from '@api/routes/users/users.schema.js';
+import { hotelDocumentSchema, toHotelDocument } from '@api/routes/hotels/hotels.schema.js';
+import { accountDocumentSchema, toAccountDocument } from '@api/routes/users/users.schema.js';
 import { env } from '@api/utils/index.js';
+import type { AccountDocument, HotelDocument } from 'schemas';
 import type {
   ErrorResponse,
   OpenApiDocument,
@@ -75,11 +76,11 @@ describe('app schema configuration', () => {
 
     // Excess-property checking does not apply to a spread, so the serializer is
     // the only thing between a new column and the wire.
-    const hotelProbe = { schema: { response: { 200: hotelResponseSchema } } };
-    const accountProbe = { schema: { response: { 200: accountSchema } } };
+    const hotelProbe = { schema: { response: { 200: hotelDocumentSchema } } };
+    const accountProbe = { schema: { response: { 200: accountDocumentSchema } } };
 
-    app.get('/__serializes-hotel', hotelProbe, async () => toHotelResponse(hotelRow));
-    app.get('/__serializes-account', accountProbe, async () => toAccountResponse(accountRow));
+    app.get('/__serializes-hotel', hotelProbe, async () => toHotelDocument(hotelRow));
+    app.get('/__serializes-account', accountProbe, async () => toAccountDocument(accountRow));
   });
 
   beforeEach(async () => {
@@ -146,8 +147,8 @@ describe('app schema configuration', () => {
 
     // The declared fields still arrive, so the assertions above cannot pass by the
     // response being empty.
-    assert.equal(hotel.json<{ name: string }>().name, 'Seaview');
-    assert.equal(account.json<{ name: string }>().name, 'Probe');
+    assert.equal(hotel.json<HotelDocument>().data.attributes.name, 'Seaview');
+    assert.equal(account.json<AccountDocument>().data.attributes.name, 'Probe');
   });
 });
 

@@ -40,7 +40,7 @@ describe('own hotel routes', () => {
     const response = await createHotel(auth);
 
     assert.equal(response.statusCode, 201);
-    assert.equal(response.json<HotelResponse>().name, 'Seaview');
+    assert.equal(response.json<HotelResponse>().data.attributes.name, 'Seaview');
   });
 
   // The operator's table renders the owner's name, so it MUST arrive with the
@@ -62,8 +62,8 @@ describe('own hotel routes', () => {
 
     const hotel = read.json<HotelResponse>();
 
-    assert.deepEqual(hotel.owner, account.json<AccountResponse>());
-    assert.equal(hotel.ownerId, auth.userId);
+    assert.deepEqual(hotel.included, [account.json<AccountResponse>().data]);
+    assert.equal(hotel.data.relationships.owner.data.id, auth.userId);
     assert.ok(!read.payload.includes('passwordHash'), 'the embed MUST NOT leak the hash');
   });
 
@@ -75,8 +75,8 @@ describe('own hotel routes', () => {
     await createHotel(auth);
     const read = await app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
 
-    assert.equal(read.json<HotelResponse>().ownerId, auth.userId);
-    assert.equal(read.json<HotelResponse>().owner, undefined);
+    assert.equal(read.json<HotelResponse>().data.relationships.owner.data.id, auth.userId);
+    assert.equal(read.json<HotelResponse>().included, undefined);
   });
 
   // A write takes no include, so one sent to a write is a 400 rather than a
@@ -85,7 +85,7 @@ describe('own hotel routes', () => {
     const auth = await loginAs(app, 'owner@example.com');
 
     const created = await createHotel(auth);
-    const hotelId = created.json<HotelResponse>().id;
+    const hotelId = created.json<HotelResponse>().data.id;
     const patched = await app.inject({
       method: 'PATCH',
       url: '/v1/hotels/me',
@@ -93,9 +93,9 @@ describe('own hotel routes', () => {
       payload: { name: 'Seaview Renamed' },
     });
 
-    assert.equal(created.json<HotelResponse>().owner, undefined);
-    assert.equal(created.json<HotelResponse>().ownerId, auth.userId);
-    assert.equal(patched.json<HotelResponse>().owner, undefined);
+    assert.equal(created.json<HotelResponse>().included, undefined);
+    assert.equal(created.json<HotelResponse>().data.relationships.owner.data.id, auth.userId);
+    assert.equal(patched.json<HotelResponse>().included, undefined);
 
     for (const [method, url] of [
       ['POST', '/v1/hotels'],
@@ -153,7 +153,7 @@ describe('own hotel routes', () => {
 
     const me = await app.inject({ url: '/v1/auth/me', headers: { cookie: auth.cookie } });
 
-    assert.equal(me.json<SessionResponse>().hotelId, created.json<HotelResponse>().id);
+    assert.equal(me.json<SessionResponse>().hotelId, created.json<HotelResponse>().data.id);
   });
 
   // Zero or one, never two.
@@ -240,7 +240,7 @@ describe('own hotel routes', () => {
     const response = await app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
 
     assert.equal(response.statusCode, 200);
-    assert.equal(response.json<HotelResponse>().name, 'Seaview');
+    assert.equal(response.json<HotelResponse>().data.attributes.name, 'Seaview');
   });
 
   // There is no id in the path, so one account cannot ask for another's.
@@ -253,8 +253,8 @@ describe('own hotel routes', () => {
     const mine = await app.inject({ url: '/v1/hotels/me', headers: { cookie: first.cookie } });
     const theirs = await app.inject({ url: '/v1/hotels/me', headers: { cookie: second.cookie } });
 
-    assert.equal(mine.json<HotelResponse>().name, 'Seaview');
-    assert.equal(theirs.json<HotelResponse>().name, 'Hillside');
+    assert.equal(mine.json<HotelResponse>().data.attributes.name, 'Seaview');
+    assert.equal(theirs.json<HotelResponse>().data.attributes.name, 'Hillside');
   });
 
   test('an account with no hotel yet is refused', async () => {
@@ -282,8 +282,8 @@ describe('own hotel routes', () => {
     const read = await app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
     const [stored] = await app.db.select().from(hotels);
 
-    assert.equal(created.json<HotelResponse>().name, hostileName);
-    assert.equal(read.json<HotelResponse>().name, hostileName);
+    assert.equal(created.json<HotelResponse>().data.attributes.name, hostileName);
+    assert.equal(read.json<HotelResponse>().data.attributes.name, hostileName);
     assert.equal(
       stored?.name,
       hostileName,
@@ -307,7 +307,7 @@ describe('own hotel routes', () => {
   test('an owner may address their hotel by id as well as by me', async () => {
     const auth = await loginAs(app);
     const created = await createHotel(auth);
-    const hotel = created.json<HotelResponse>();
+    const hotel = created.json<HotelResponse>().data;
 
     const response = await app.inject({
       url: `/v1/hotels/${hotel.id}`,
@@ -315,7 +315,7 @@ describe('own hotel routes', () => {
     });
 
     assert.equal(response.statusCode, 200);
-    assert.equal(response.json<HotelResponse>().name, 'Seaview');
+    assert.equal(response.json<HotelResponse>().data.attributes.name, 'Seaview');
   });
 
   test('another hotel answers 404 on read, rename and delete alike', async () => {
@@ -323,7 +323,7 @@ describe('own hotel routes', () => {
     await createHotel(mine, { name: 'Seaview' });
     const theirs = await loginAs(app, 'second@example.com');
     const created = await createHotel(theirs, { name: 'Hillside' });
-    const theirHotel = created.json<HotelResponse>();
+    const theirHotel = created.json<HotelResponse>().data;
 
     const read = await app.inject({
       url: `/v1/hotels/${theirHotel.id}`,
@@ -348,7 +348,11 @@ describe('own hotel routes', () => {
     );
 
     const survivor = await app.inject({ url: '/v1/hotels/me', headers: { cookie: theirs.cookie } });
-    assert.equal(survivor.json<HotelResponse>().name, 'Hillside', 'the row MUST be untouched');
+    assert.equal(
+      survivor.json<HotelResponse>().data.attributes.name,
+      'Hillside',
+      'the row MUST be untouched',
+    );
   });
 
   // Admin's create path is not self-service: it MUST name an owner.
@@ -418,7 +422,7 @@ describe('own hotel routes', () => {
     const response = await rename(auth, 'The Grand');
 
     assert.equal(response.statusCode, 200);
-    assert.equal(response.json<HotelResponse>().name, 'The Grand');
+    assert.equal(response.json<HotelResponse>().data.attributes.name, 'The Grand');
   });
 
   // The stored row is asserted as well as the response: a trim applied on the way
@@ -430,7 +434,7 @@ describe('own hotel routes', () => {
     const [stored] = await app.db.select().from(hotels);
 
     assert.equal(created.statusCode, 201);
-    assert.equal(created.json<HotelResponse>().name, 'Seaview');
+    assert.equal(created.json<HotelResponse>().data.attributes.name, 'Seaview');
     assert.equal(stored?.name, 'Seaview', 'the database MUST hold the trimmed name');
   });
 
@@ -442,7 +446,7 @@ describe('own hotel routes', () => {
     const [stored] = await app.db.select().from(hotels);
 
     assert.equal(response.statusCode, 200);
-    assert.equal(response.json<HotelResponse>().name, 'The Grand');
+    assert.equal(response.json<HotelResponse>().data.attributes.name, 'The Grand');
     assert.equal(stored?.name, 'The Grand', 'the database MUST hold the trimmed name');
   });
 
@@ -481,7 +485,7 @@ describe('own hotel routes', () => {
     await rename(first, 'Renamed');
 
     const theirs = await app.inject({ url: '/v1/hotels/me', headers: { cookie: second.cookie } });
-    assert.equal(theirs.json<HotelResponse>().name, 'Hillside');
+    assert.equal(theirs.json<HotelResponse>().data.attributes.name, 'Hillside');
   });
 
   test('rejects an empty rename', async () => {
@@ -552,7 +556,7 @@ describe('own hotel routes', () => {
     const response = await createHotel(auth, { name: 'Hillside' });
 
     assert.equal(response.statusCode, 201);
-    assert.equal(response.json<HotelResponse>().name, 'Hillside');
+    assert.equal(response.json<HotelResponse>().data.attributes.name, 'Hillside');
   });
 
   test('a delete needs a session, a hotel and a csrf token', async () => {

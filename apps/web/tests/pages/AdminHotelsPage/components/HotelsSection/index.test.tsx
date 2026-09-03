@@ -10,51 +10,65 @@ import { server } from '@tests/msw/server';
 
 const apiUrl = 'http://localhost:8080/v1';
 
-const account = (overrides: Partial<Record<string, unknown>> = {}) => ({
-  id: 'u1',
-  email: 'owner@example.com',
-  name: 'Owner One',
-  role: 'user',
-  hotelId: null,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  ...overrides,
-});
-
-const hotel = (overrides: Partial<Record<string, unknown>> = {}) => ({
-  id: 'h1',
-  ownerId: 'u1',
-  owner: {
-    id: 'u1',
+// Overrides are written flat, as a reader thinks of an account, and land in
+// `attributes` — so a test says what it means without spelling the envelope.
+const account = ({ id = 'u1', ...attributes }: Partial<Record<string, unknown>> = {}) => ({
+  type: 'users',
+  id,
+  attributes: {
     email: 'owner@example.com',
     name: 'Owner One',
     role: 'user',
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
+    ...attributes,
   },
-  name: 'Seaview',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  ...overrides,
+  links: { self: `/v1/users/${String(id)}` },
 });
 
-// The wire shape: every row, and nothing else.
-function list<T>(items: T[]) {
-  return { items };
+const hotel = ({
+  id = 'h1',
+  ownerId = 'u1',
+  ...attributes
+}: Partial<Record<string, unknown>> = {}) => ({
+  type: 'hotels',
+  id,
+  attributes: {
+    name: 'Seaview',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...attributes,
+  },
+  relationships: {
+    owner: {
+      data: { type: 'users', id: ownerId },
+      links: { related: `/v1/users/${String(ownerId)}` },
+    },
+  },
+  links: { self: `/v1/hotels/${String(id)}` },
+});
+
+// A compound document: the rows, and each owner they point at exactly once.
+function document(data: object | object[], included: object[] = []) {
+  return { data, ...(included.length > 0 && { included }) };
 }
 
 // The owner column is rendered from the hotel's own response, so the request
 // MUST ask for it. Captured here rather than asserted per test.
 let hotelsRequestUrl: string | undefined;
 
-function mockLists(hotels: object[], users: object[]) {
+function mockLists(
+  hotels: object[],
+  users: object[],
+  owners = hotels.length > 0 ? [account()] : [],
+) {
   hotelsRequestUrl = undefined;
   server.use(
     http.get(`${apiUrl}/hotels`, ({ request }) => {
       hotelsRequestUrl = request.url;
-      return HttpResponse.json(list(hotels));
+      return HttpResponse.json(document(hotels, owners));
     }),
-    http.get(`${apiUrl}/users`, () => HttpResponse.json(list(users))),
+    http.get(`${apiUrl}/users`, () => HttpResponse.json(document(users))),
   );
 }
 
@@ -117,12 +131,9 @@ describe('HotelsSection', () => {
       http.post(`${apiUrl}/hotels`, async ({ request }) => {
         receivedBody = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json(
-          {
-            ...hotel(),
-            id: 'h2',
-            owner: { ...hotel().owner, id: receivedBody.ownerId, name: 'New Owner' },
-            name: receivedBody.name,
-          },
+          document(hotel({ id: 'h2', ownerId: receivedBody.ownerId, name: receivedBody.name }), [
+            account({ id: receivedBody.ownerId, name: 'New Owner' }),
+          ]),
           { status: 201 },
         );
       }),
@@ -182,7 +193,7 @@ describe('HotelsSection', () => {
     server.use(
       http.patch(`${apiUrl}/hotels/h1`, async ({ request }) => {
         receivedBody = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json({ ...hotel(), name: receivedBody.name });
+        return HttpResponse.json(document(hotel({ name: receivedBody.name })));
       }),
     );
     const user = userEvent.setup();

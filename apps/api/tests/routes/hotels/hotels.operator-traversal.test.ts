@@ -51,7 +51,7 @@ describe('the operator traversing the hotels tree', () => {
 
     const body = response.json<HotelListResponse>();
     assert.deepEqual(
-      body.items.map((hotel) => hotel.id).toSorted(),
+      body.data.map((hotel) => hotel.id).toSorted(),
       [first.hotelId, second.hotelId].toSorted(),
     );
   });
@@ -69,7 +69,7 @@ describe('the operator traversing the hotels tree', () => {
       headers: { cookie: admin.cookie },
     });
 
-    assert.equal(response.json<HotelListResponse>().items[0]?.name, hostile);
+    assert.equal(response.json<HotelListResponse>().data[0]?.attributes.name, hostile);
     assert.match(String(response.headers['content-type']), /^application\/json/v);
   });
 
@@ -83,12 +83,12 @@ describe('the operator traversing the hotels tree', () => {
     const response = await app.inject({ url: '/v1/hotels', headers: { cookie: admin.cookie } });
     const body = response.json<HotelListResponse>();
 
-    assert.deepEqual(body.items.map((hotel) => hotel.name).toSorted(), [
+    assert.deepEqual(body.data.map((hotel) => hotel.attributes.name).toSorted(), [
       'Hillside',
       'Lakeside',
       'Seaview',
     ]);
-    assert.deepEqual(Object.keys(body), ['items'], 'the response carries nothing but the rows');
+    assert.deepEqual(Object.keys(body), ['data'], 'the response carries nothing but the rows');
   });
 
   // 50 was the old page size and 100 its maximum, so every row past those is
@@ -113,7 +113,7 @@ describe('the operator traversing the hotels tree', () => {
 
     const response = await app.inject({ url: '/v1/hotels', headers: { cookie: admin.cookie } });
 
-    assert.equal(response.json<HotelListResponse>().items.length, 120);
+    assert.equal(response.json<HotelListResponse>().data.length, 120);
   });
 
   // The schema is strict, so a paging parameter is refused rather than ignored:
@@ -141,7 +141,7 @@ describe('the operator traversing the hotels tree', () => {
     });
 
     assert.equal(response.statusCode, 200);
-    assert.equal(response.json<HotelResponse>().name, 'Seaview');
+    assert.equal(response.json<HotelResponse>().data.attributes.name, 'Seaview');
   });
 
   // The listing is what the admin table renders, so every row MUST carry the
@@ -154,13 +154,19 @@ describe('the operator traversing the hotels tree', () => {
       url: '/v1/hotels?include=owner',
       headers: { cookie: admin.cookie },
     });
-    const listed = response.json<HotelListResponse>().items[0];
+    const body = response.json<HotelListResponse>();
+    const [listed] = body.data;
+    const [included] = body.included ?? [];
 
     assert.deepEqual(
-      { id: listed?.owner?.id, email: listed?.owner?.email, role: listed?.owner?.role },
+      { id: included?.id, email: included?.attributes.email, role: included?.attributes.role },
       { id: owner.userId, email: 'first@example.com', role: 'user' },
     );
-    assert.equal(listed?.ownerId, owner.userId, 'the listing MUST carry the owner id too');
+    assert.equal(
+      listed?.relationships.owner.data.id,
+      owner.userId,
+      'the listing MUST carry the owner linkage too',
+    );
     assert.ok(!response.payload.includes('passwordHash'), 'the listing MUST NOT leak the hash');
   });
 
@@ -170,10 +176,10 @@ describe('the operator traversing the hotels tree', () => {
     const admin = await loginAsAdmin(app);
 
     const response = await app.inject({ url: '/v1/hotels', headers: { cookie: admin.cookie } });
-    const listed = response.json<HotelListResponse>().items[0];
+    const body = response.json<HotelListResponse>();
 
-    assert.equal(listed?.ownerId, owner.userId);
-    assert.equal(listed?.owner, undefined);
+    assert.equal(body.data[0]?.relationships.owner.data.id, owner.userId);
+    assert.equal(body.included, undefined);
   });
 
   // A reassignment changes the owner the response names, so the answer MUST be
@@ -196,12 +202,12 @@ describe('the operator traversing the hotels tree', () => {
     });
 
     assert.equal(response.statusCode, 200);
-    assert.equal(response.json<HotelResponse>().ownerId, second.userId);
+    assert.equal(response.json<HotelResponse>().data.relationships.owner.data.id, second.userId);
+
+    const [owner] = listed.json<HotelResponse>().included ?? [];
+
     assert.deepEqual(
-      {
-        id: listed.json<HotelResponse>().owner?.id,
-        email: listed.json<HotelResponse>().owner?.email,
-      },
+      { id: owner?.id, email: owner?.attributes.email },
       { id: second.userId, email: 'second@example.com' },
     );
   });
@@ -220,7 +226,7 @@ describe('the operator traversing the hotels tree', () => {
     const asOwner = await readOwnHotel(app, owner);
 
     assert.equal(response.statusCode, 200);
-    assert.equal(asOwner.json<HotelResponse>().name, 'Renamed by the operator');
+    assert.equal(asOwner.json<HotelResponse>().data.attributes.name, 'Renamed by the operator');
   });
 
   test('deletes a hotel, freeing its owner', async () => {

@@ -1,13 +1,20 @@
 import type { Static } from 'typebox';
 import {
+  ACCOUNT_TYPE,
+  type AccountResource,
   hotelBodySchema,
+  type HotelCollectionDocument,
+  hotelCollectionDocumentSchema,
+  type HotelDocument,
+  hotelDocumentSchema,
   hotelQuerySchema,
-  hotelResponseSchema,
-  listResponseSchema,
+  type HotelResource,
+  HOTEL_TYPE,
 } from 'schemas';
-import { type AccountSummary, toAccountResponse } from '@api/routes/users/users.schema.js';
+import { type AccountSummary, toAccountResource } from '@api/routes/users/users.schema.js';
+import { selfLink } from '@api/utils/index.js';
 
-export { hotelBodySchema, hotelQuerySchema, hotelResponseSchema };
+export { hotelBodySchema, hotelCollectionDocumentSchema, hotelDocumentSchema, hotelQuerySchema };
 
 export type { HotelBody } from 'schemas';
 
@@ -31,15 +38,54 @@ export type HotelSummary = {
 };
 
 // The annotated return type is load-bearing: serialization coerces rather than
-// checks, so a null would be written as 0 or "" instead of failing. `owner` is
-// spread rather than set to undefined, which exactOptionalPropertyTypes refuses.
-export const toHotelResponse = (hotel: HotelSummary): Static<typeof hotelResponseSchema> => ({
+// checks, so a null would be written as 0 or "" instead of failing. The owner's
+// id is linkage, not an attribute, and is here whether or not the account was
+// included — so a caller wanting only the id never pays for a join.
+export const toHotelResource = (hotel: HotelSummary): HotelResource => ({
+  type: HOTEL_TYPE,
   id: hotel.id,
-  ownerId: hotel.ownerId,
-  ...(hotel.owner && { owner: toAccountResponse(hotel.owner) }),
-  name: hotel.name,
-  createdAt: hotel.createdAt.toISOString(),
-  updatedAt: hotel.updatedAt.toISOString(),
+  attributes: {
+    name: hotel.name,
+    createdAt: hotel.createdAt.toISOString(),
+    updatedAt: hotel.updatedAt.toISOString(),
+  },
+  relationships: {
+    owner: {
+      data: { type: ACCOUNT_TYPE, id: hotel.ownerId },
+      links: { related: selfLink(ACCOUNT_TYPE, hotel.ownerId) },
+    },
+  },
+  links: { self: selfLink(HOTEL_TYPE, hotel.id) },
 });
 
-export const hotelListResponseSchema = listResponseSchema(hotelResponseSchema);
+// One resource object per distinct owner. Forty hotels owned by three accounts
+// carry three, which is the whole point of a compound document.
+const includedOwners = (hotels: HotelSummary[]): AccountResource[] => {
+  const owners = new Map<string, AccountResource>();
+
+  for (const { owner } of hotels) {
+    if (owner && !owners.has(owner.id)) {
+      owners.set(owner.id, toAccountResource(owner));
+    }
+  }
+
+  return [...owners.values()];
+};
+
+// `included` is spread rather than set to undefined, which
+// exactOptionalPropertyTypes refuses — and an empty array would claim the
+// caller asked for an expansion it did not.
+export const toHotelDocument = (hotel: HotelSummary): HotelDocument => {
+  const included = includedOwners([hotel]);
+
+  return { data: toHotelResource(hotel), ...(included.length > 0 && { included }) };
+};
+
+export const toHotelCollectionDocument = (hotels: HotelSummary[]): HotelCollectionDocument => {
+  const included = includedOwners(hotels);
+
+  return {
+    data: hotels.map((hotel) => toHotelResource(hotel)),
+    ...(included.length > 0 && { included }),
+  };
+};

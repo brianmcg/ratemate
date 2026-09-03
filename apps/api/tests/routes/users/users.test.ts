@@ -55,7 +55,7 @@ describe('account listing', () => {
     assert.ok(!response.payload.includes('$argon2'));
 
     const body = response.json<AccountListResponse>();
-    assert.deepEqual(body.items.map((user) => user.role).toSorted(), ['admin', 'user']);
+    assert.deepEqual(body.data.map((user) => user.attributes.role).toSorted(), ['admin', 'user']);
   });
 
   test("includes each account's name", async () => {
@@ -68,7 +68,10 @@ describe('account listing', () => {
     });
 
     const body = response.json<AccountListResponse>();
-    assert.deepEqual(body.items.map((account) => account.name).toSorted(), ['Admin', 'Owner']);
+    assert.deepEqual(body.data.map((account) => account.attributes.name).toSorted(), [
+      'Admin',
+      'Owner',
+    ]);
   });
 
   // The listing is complete, so a caller never has to ask for the rest of it.
@@ -80,9 +83,13 @@ describe('account listing', () => {
     const response = await app.inject({ url: '/v1/users', headers: { cookie: admin.cookie } });
     const body = response.json<AccountListResponse>();
 
-    assert.equal(body.items.length, 3, 'two tenants and the operator');
-    assert.equal(new Set(body.items.map((account) => account.email)).size, 3, 'each exactly once');
-    assert.deepEqual(Object.keys(body), ['items'], 'the response carries nothing but the rows');
+    assert.equal(body.data.length, 3, 'two tenants and the operator');
+    assert.equal(
+      new Set(body.data.map((account) => account.attributes.email)).size,
+      3,
+      'each exactly once',
+    );
+    assert.deepEqual(Object.keys(body), ['data'], 'the response carries nothing but the rows');
   });
 
   test('returns every account, well past what a page would have held', async () => {
@@ -97,7 +104,7 @@ describe('account listing', () => {
 
     const response = await app.inject({ url: '/v1/users', headers: { cookie: admin.cookie } });
 
-    assert.equal(response.json<AccountListResponse>().items.length, 121, 'the 120 plus the admin');
+    assert.equal(response.json<AccountListResponse>().data.length, 121, 'the 120 plus the admin');
   });
 
   // The schema is strict, so a paging parameter is refused rather than ignored.
@@ -154,9 +161,9 @@ describe('account CRUD', () => {
     const response = await createAccount(admin, { ...validBody, role: 'user' });
 
     assert.equal(response.statusCode, 201);
-    const body = response.json<AccountResponse>();
-    assert.equal(body.email, 'new@example.com');
-    assert.equal(body.role, 'user');
+    const body = response.json<AccountResponse>().data;
+    assert.equal(body.attributes.email, 'new@example.com');
+    assert.equal(body.attributes.role, 'user');
     assert.ok(!response.payload.includes('passwordHash'));
     assert.ok(!response.payload.includes('hotelId'), 'the account response MUST NOT carry a hotel');
   });
@@ -168,7 +175,7 @@ describe('account CRUD', () => {
     const response = await createAccount(admin, { ...validBody, role: 'admin' });
 
     assert.equal(response.statusCode, 201);
-    assert.equal(response.json<AccountResponse>().role, 'admin');
+    assert.equal(response.json<AccountResponse>().data.attributes.role, 'admin');
   });
 
   // Success criterion 3 of 0013-admin-foundation: an admin-created account is
@@ -176,7 +183,7 @@ describe('account CRUD', () => {
   test('an admin-created user can log in, and the admin can then create a hotel for them', async () => {
     const admin = await loginAsAdmin(app);
     const created = await createAccount(admin, { ...validBody, role: 'user' });
-    const { id } = created.json<AccountResponse>();
+    const { id } = created.json<AccountResponse>().data;
 
     const login = await app.inject({
       method: 'POST',
@@ -189,7 +196,7 @@ describe('account CRUD', () => {
 
     const hotel = await postHotel(app, admin, { name: 'Seaview', ownerId: id });
     assert.equal(hotel.statusCode, 201);
-    assert.equal(hotel.json<HotelResponse>().ownerId, id);
+    assert.equal(hotel.json<HotelResponse>().data.relationships.owner.data.id, id);
   });
 
   test('a non-admin cannot create an account', async () => {
@@ -232,7 +239,7 @@ describe('account CRUD', () => {
   test('reads an account by id', async () => {
     const admin = await loginAsAdmin(app);
     const created = await createAccount(admin, { ...validBody, role: 'user' });
-    const { id } = created.json<AccountResponse>();
+    const { id } = created.json<AccountResponse>().data;
 
     const response = await app.inject({
       url: `/v1/users/${id}`,
@@ -240,7 +247,7 @@ describe('account CRUD', () => {
     });
 
     assert.equal(response.statusCode, 200);
-    assert.equal(response.json<AccountResponse>().email, 'new@example.com');
+    assert.equal(response.json<AccountResponse>().data.attributes.email, 'new@example.com');
   });
 
   test('reading a nonexistent account 404s', async () => {
@@ -257,7 +264,7 @@ describe('account CRUD', () => {
   test('edits an account, including its role', async () => {
     const admin = await loginAsAdmin(app);
     const created = await createAccount(admin, { ...validBody, role: 'user' });
-    const { id } = created.json<AccountResponse>();
+    const { id } = created.json<AccountResponse>().data;
 
     const response = await app.inject({
       method: 'PATCH',
@@ -267,15 +274,15 @@ describe('account CRUD', () => {
     });
 
     assert.equal(response.statusCode, 200);
-    const body = response.json<AccountResponse>();
-    assert.equal(body.name, 'Renamed');
-    assert.equal(body.role, 'admin');
+    const body = response.json<AccountResponse>().data;
+    assert.equal(body.attributes.name, 'Renamed');
+    assert.equal(body.attributes.role, 'admin');
   });
 
   test('an empty edit is refused, not treated as a no-op', async () => {
     const admin = await loginAsAdmin(app);
     const created = await createAccount(admin, { ...validBody, role: 'user' });
-    const { id } = created.json<AccountResponse>();
+    const { id } = created.json<AccountResponse>().data;
 
     const response = await app.inject({
       method: 'PATCH',
@@ -303,7 +310,7 @@ describe('account CRUD', () => {
   test('a new password logs in and the old one no longer does', async () => {
     const admin = await loginAsAdmin(app);
     const created = await createAccount(admin, { ...validBody, role: 'user' });
-    const { id } = created.json<AccountResponse>();
+    const { id } = created.json<AccountResponse>().data;
 
     await app.inject({
       method: 'PATCH',
@@ -332,7 +339,7 @@ describe('account CRUD', () => {
   test('deletes an account', async () => {
     const admin = await loginAsAdmin(app);
     const created = await createAccount(admin, { ...validBody, role: 'user' });
-    const { id } = created.json<AccountResponse>();
+    const { id } = created.json<AccountResponse>().data;
 
     const response = await app.inject({
       method: 'DELETE',
@@ -378,7 +385,7 @@ describe('account CRUD', () => {
   test('an admin can delete their own account', async () => {
     const admin = await loginAsAdmin(app);
     const me = await app.inject({ url: '/v1/auth/me', headers: { cookie: admin.cookie } });
-    const { id } = me.json<AccountResponse>();
+    const { id } = me.json<SessionResponse>();
 
     const response = await app.inject({
       method: 'DELETE',
@@ -393,7 +400,7 @@ describe('account CRUD', () => {
     const owner = await loginAs(app, 'first@example.com');
     const admin = await loginAsAdmin(app);
     const me = await app.inject({ url: '/v1/auth/me', headers: { cookie: admin.cookie } });
-    const { id } = me.json<AccountResponse>();
+    const { id } = me.json<SessionResponse>();
 
     const read = await app.inject({ url: `/v1/users/${id}`, headers: { cookie: owner.cookie } });
     const edit = await app.inject({

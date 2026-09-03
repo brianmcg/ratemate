@@ -1,21 +1,30 @@
-// Every row there is: these collections do not paginate. See spec 0017.
-type List<T> = {
-  items: T[];
-};
-
 // Declared, not inferred: json() defaults to `any`, so an untyped read of a
 // dropped field silently compares undefined.
-export type HotelResponse = {
+export type HotelResource = {
+  type: 'hotels';
   id: string;
-  ownerId: string;
-  // Present only under ?include=owner.
-  owner?: AccountResponse;
-  name: string;
-  createdAt: string;
-  updatedAt: string;
+  attributes: {
+    name: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+  relationships: {
+    owner: { data: { type: 'users'; id: string }; links: { related: string } };
+  };
+  links: { self: string };
 };
 
-export type HotelListResponse = List<HotelResponse>;
+// `included` is present only under ?include=owner, and holds each distinct
+// owner exactly once.
+export type HotelResponse = {
+  data: HotelResource;
+  included?: AccountResource[];
+};
+
+export type HotelListResponse = {
+  data: HotelResource[];
+  included?: AccountResource[];
+};
 
 export type SessionResponse = {
   id: string;
@@ -27,16 +36,26 @@ export type SessionResponse = {
   csrfToken: string;
 };
 
-export type AccountResponse = {
+export type AccountResource = {
+  type: 'users';
   id: string;
-  email: string;
-  name: string;
-  role: string;
-  createdAt: string;
-  updatedAt: string;
+  attributes: {
+    email: string;
+    name: string;
+    role: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+  links: { self: string };
 };
 
-export type AccountListResponse = List<AccountResponse>;
+export type AccountResponse = {
+  data: AccountResource;
+};
+
+export type AccountListResponse = {
+  data: AccountResource[];
+};
 
 export type ErrorObjectResponse = {
   id: string;

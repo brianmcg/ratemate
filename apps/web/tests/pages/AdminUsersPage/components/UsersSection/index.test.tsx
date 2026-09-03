@@ -8,26 +8,31 @@ import { server } from '@tests/msw/server';
 
 const apiUrl = 'http://localhost:8080/v1';
 
-const account = (overrides: Partial<Record<string, unknown>> = {}) => ({
-  id: 'u1',
-  email: 'owner@example.com',
-  name: 'Owner One',
-  role: 'user',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  ...overrides,
+// Overrides are written flat, as a reader thinks of an account, and land in
+// `attributes` — so a test says what it means without spelling the envelope.
+const account = ({ id = 'u1', ...attributes }: Partial<Record<string, unknown>> = {}) => ({
+  type: 'users',
+  id,
+  attributes: {
+    email: 'owner@example.com',
+    name: 'Owner One',
+    role: 'user',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...attributes,
+  },
+  links: { self: `/v1/users/${String(id)}` },
 });
 
-// The wire shape: every row, and nothing else.
-function list<T>(items: T[]) {
-  return { items };
+function document(data: object | object[]) {
+  return { data };
 }
 
 // No /hotels handler is registered anywhere in this file. tests/setup.ts runs
 // MSW with onUnhandledRequest: 'error', so this page requesting hotels at all
 // fails the suite on its own, rather than needing its own assertion for it.
 function mockLists(users: object[]) {
-  server.use(http.get(`${apiUrl}/users`, () => HttpResponse.json(list(users))));
+  server.use(http.get(`${apiUrl}/users`, () => HttpResponse.json(document(users))));
 }
 
 function renderSection() {

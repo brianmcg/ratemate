@@ -12,6 +12,7 @@ import {
   userRoutes,
 } from '@api/routes/index.js';
 import {
+  API_VERSION,
   env,
   errorDocumentSchema,
   errorHandler,
@@ -20,8 +21,6 @@ import {
   rateLimitPlugin,
   redisPlugin,
 } from '@api/utils/index.js';
-
-const API_VERSION = 'v1';
 
 // MUST NOT listen, install signal handlers, or run anything on import;
 // src/index.ts owns that. Tests build and close an instance without a port.

@@ -39,12 +39,12 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
         {hotels.isError && (
           <p className="text-destructive">{t('admin.common.errors.loadFailed')}</p>
         )}
-        {hotels.data && hotels.data.items.length === 0 && (
+        {hotels.data && hotels.data.length === 0 && (
           <p className="text-muted-foreground">
             <Translate i18nKey="admin.hotels.empty" />
           </p>
         )}
-        {hotels.data && hotels.data.items.length > 0 && (
+        {hotels.data && hotels.data.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
@@ -60,7 +60,7 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {hotels.data.items.map((hotel) => (
+              {hotels.data.map((hotel) => (
                 <TableRow key={hotel.id}>
                   <TableCell>{hotel.name}</TableCell>
                   <TableCell>{hotel.owner.name}</TableCell>
@@ -85,7 +85,7 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
           if (!open) setEditing(null);
         }}
         hotel={editing === 'new' ? null : editing}
-        users={users.data?.items ?? []}
+        users={users.data ?? []}
         csrfToken={csrfToken}
       />
 

@@ -1,14 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
-  Account,
-  AccountList,
-  Hotel,
+  AccountCollectionDocument,
+  AccountDocument,
   HotelBody,
-  HotelWithOwnerList,
+  HotelCollectionDocument,
+  HotelDocument,
   UserCreateBody,
   UserUpdateBody,
 } from 'schemas';
 import { api } from '@/lib/api';
+import { accountFrom, accountsFrom, hotelFrom, hotelsWithOwnerFrom } from '@/lib/jsonapi';
 
 const hotelsKey = ['admin', 'hotels'] as const;
 const usersKey = ['admin', 'users'] as const;
@@ -20,14 +21,15 @@ const usersKey = ['admin', 'users'] as const;
 export function useHotels() {
   return useQuery({
     queryKey: hotelsKey,
-    queryFn: () => api.get<HotelWithOwnerList>('/hotels?include=owner'),
+    queryFn: async () =>
+      hotelsWithOwnerFrom(await api.get<HotelCollectionDocument>('/hotels?include=owner')),
   });
 }
 
 export function useUsers() {
   return useQuery({
     queryKey: usersKey,
-    queryFn: () => api.get<AccountList>('/users'),
+    queryFn: async () => accountsFrom(await api.get<AccountCollectionDocument>('/users')),
   });
 }
 
@@ -35,7 +37,8 @@ export function useCreateHotel(csrfToken: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (body: HotelBody) => api.post<Hotel>('/hotels', body, csrfToken),
+    mutationFn: async (body: HotelBody) =>
+      hotelFrom(await api.post<HotelDocument>('/hotels', body, csrfToken)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: hotelsKey }),
   });
 }
@@ -44,8 +47,8 @@ export function useUpdateHotel(csrfToken: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: HotelBody }) =>
-      api.patch<Hotel>(`/hotels/${id}`, body, csrfToken),
+    mutationFn: async ({ id, body }: { id: string; body: HotelBody }) =>
+      hotelFrom(await api.patch<HotelDocument>(`/hotels/${id}`, body, csrfToken)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: hotelsKey }),
   });
 }
@@ -63,7 +66,8 @@ export function useCreateUser(csrfToken: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (body: UserCreateBody) => api.post<Account>('/users', body, csrfToken),
+    mutationFn: async (body: UserCreateBody) =>
+      accountFrom(await api.post<AccountDocument>('/users', body, csrfToken)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: usersKey }),
   });
 }
@@ -72,8 +76,8 @@ export function useUpdateUser(csrfToken: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, body }: { id: string; body: UserUpdateBody }) =>
-      api.patch<Account>(`/users/${id}`, body, csrfToken),
+    mutationFn: async ({ id, body }: { id: string; body: UserUpdateBody }) =>
+      accountFrom(await api.patch<AccountDocument>(`/users/${id}`, body, csrfToken)),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: usersKey });
       // A role or owner-relevant edit can change which hotel an account owns

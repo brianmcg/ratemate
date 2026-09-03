@@ -1,27 +1,52 @@
 import { type Static, Type } from 'typebox';
+import { selfLinkSchema } from './document.js';
 import { emailSchema } from './email.js';
-import type { List } from './list.js';
 import { roleSchema } from './roles.js';
 
-// Never the password hash. The admin UI's account list and edit form render
-// this directly, alongside apps/api's own /v1/users responses.
-export const accountSchema = Type.Object(
+// The `type` every account resource carries, and what a hotel's owner
+// relationship points at. One spelling, so linkage and resource cannot disagree.
+export const ACCOUNT_TYPE = 'users';
+
+// Never the password hash. `id` is not here: a resource object carries its own
+// identity, and JSON:API says attributes MUST NOT repeat it.
+export const accountAttributesSchema = Type.Object({
+  email: Type.String(),
+  name: Type.String(),
+  role: roleSchema,
+  createdAt: Type.String({ format: 'date-time' }),
+  updatedAt: Type.String({ format: 'date-time' }),
+});
+
+export const accountResourceSchema = Type.Object(
   {
+    type: Type.Literal(ACCOUNT_TYPE),
     id: Type.String({ format: 'uuid' }),
-    email: Type.String(),
-    name: Type.String(),
-    role: roleSchema,
-    createdAt: Type.String({ format: 'date-time' }),
-    updatedAt: Type.String({ format: 'date-time' }),
+    attributes: accountAttributesSchema,
+    links: selfLinkSchema,
   },
   { description: 'An account. The password hash is never on the wire.' },
 );
 
-export type Account = Static<typeof accountSchema>;
+export const accountDocumentSchema = Type.Object(
+  { data: accountResourceSchema },
+  { description: 'One account. The password hash is never on the wire.' },
+);
 
-// The shape `GET /v1/users` answers with, so a consumer names what it
-// receives rather than the schema the API validates against.
-export type AccountList = List<typeof accountSchema>;
+export const accountCollectionDocumentSchema = Type.Object(
+  { data: Type.Array(accountResourceSchema) },
+  { description: 'Every account there is, oldest first.' },
+);
+
+export type AccountResource = Static<typeof accountResourceSchema>;
+
+export type AccountDocument = Static<typeof accountDocumentSchema>;
+
+export type AccountCollectionDocument = Static<typeof accountCollectionDocumentSchema>;
+
+// The account flattened back out of a resource object: identity and attributes
+// in one object. This is what apps/web's components hold, and it is derived from
+// the attributes schema rather than restated, so the two cannot drift.
+export type Account = { id: string } & Static<typeof accountAttributesSchema>;
 
 // What the operator's create form sends. Strict, so a caller cannot smuggle a
 // field past it; `role` is the one only an admin may set.

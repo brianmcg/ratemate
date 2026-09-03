@@ -12,7 +12,7 @@ import {
   startTestApp,
 } from '@tests/helpers.js';
 import { env } from '@api/utils/index.js';
-import type { ErrorResponse, SessionResponse } from '@tests/types.js';
+import type { ErrorResponse, HotelResponse, SessionResponse } from '@tests/types.js';
 
 describe('auth routes', () => {
   let app: AppInstance;
@@ -207,7 +207,7 @@ describe('auth routes', () => {
 
     const response = await login(credentials);
 
-    assert.equal(response.json<SessionResponse>().hotelId, created.json<{ id: string }>().id);
+    assert.equal(response.json<SessionResponse>().hotelId, created.json<HotelResponse>().data.id);
   });
 
   test('login sets a session cookie that authenticates', async () => {
