@@ -1,8 +1,6 @@
-import { eq } from 'drizzle-orm';
 import type { FastifyRequest } from 'fastify';
 import { Type } from 'typebox';
-import type { Database } from '@api/db/index.js';
-import { type Hotel, hotels } from '@api/db/schema/index.js';
+import { findHotelById } from '@api/routes/hotels/hotels.service.js';
 import { HotelNotFound, MANAGE_ANY_HOTEL, NoHotel, resolveScope } from '@api/utils/index.js';
 
 // `me` means the caller's own hotel: restating an id the server already holds is
@@ -13,12 +11,6 @@ export const hotelScopeParametersSchema = Type.Object({
       'Either `me` for the hotel this caller owns, or a uuid. A hotel owned by another tenant answers 404, not 403.',
   }),
 });
-
-const findHotel = async (database: Database, id: string): Promise<Hotel | undefined> => {
-  const [hotel] = await database.select().from(hotels).where(eq(hotels.id, id));
-
-  return hotel;
-};
 
 // Explicit allows and a terminal deny, so a role added later that forgets its
 // branch is refused rather than admitted.
@@ -41,7 +33,9 @@ export const resolveHotelScope = async (request: FastifyRequest): Promise<string
   const resource = await resolveScope(request, hotelId, {
     ownsById: (user, id) => user.hotelId === id,
     bypassPermission: MANAGE_ANY_HOTEL,
-    lookup: findHotel,
+    // The same read the route answers with, so the row it caches below already
+    // carries the owner its response embeds.
+    lookup: findHotelById,
     notFound: () => new HotelNotFound(),
   });
 

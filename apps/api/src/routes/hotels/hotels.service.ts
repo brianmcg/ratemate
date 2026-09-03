@@ -1,7 +1,7 @@
 import { asc, count, eq } from 'drizzle-orm';
-import type { HotelBody } from './hotels.schema.js';
+import type { HotelBody, HotelSummary } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
-import { type Hotel, hotels } from '@api/db/schema/index.js';
+import { type Hotel, hotels, users } from '@api/db/schema/index.js';
 import {
   afterCursor,
   collectPage,
@@ -37,18 +37,38 @@ const translateOwnerConstraintViolation = (error: unknown): never => {
 // write of `hotels.name` MUST pass through this.
 const normalise = ({ name }: HotelBody): { name: string } => ({ name: name.trim() });
 
+// The one join behind every hotel response, so the owner a hotel reports is
+// read the same way wherever it is read. Inner, not left: `hotels.owner_id` is
+// NOT NULL with an FK, so a hotel without an owner cannot exist and a left join
+// would imply one that can. `id` and `createdAt` stay top-level, because the
+// keyset cursor is built from them.
+const selectHotelsWithOwner = (database: Database) =>
+  database
+    .select({
+      id: hotels.id,
+      name: hotels.name,
+      createdAt: hotels.createdAt,
+      updatedAt: hotels.updatedAt,
+      owner: { id: users.id, name: users.name, email: users.email, role: users.role },
+    })
+    .from(hotels)
+    .innerJoin(users, eq(users.id, hotels.ownerId));
+
 // A plain insert: `hotels.owner_id` is `NOT NULL UNIQUE`, so the database
 // itself refuses a second hotel for the same owner or an owner naming nobody.
+// `returning()` cannot carry a join, so the owner is read back here.
 export const createHotelForOwner = async (
   database: Database,
   ownerId: string,
   body: HotelBody,
-): Promise<Hotel> => {
+): Promise<HotelSummary> => {
   try {
-    const [hotel] = await database
+    const [created] = await database
       .insert(hotels)
       .values({ ...normalise(body), ownerId })
-      .returning();
+      .returning({ id: hotels.id });
+
+    const hotel = created && (await findHotelById(database, created.id));
 
     if (!hotel) {
       throw new Error('Failed to create hotel');
@@ -60,8 +80,11 @@ export const createHotelForOwner = async (
   }
 };
 
-export const findHotelById = async (database: Database, id: string): Promise<Hotel | undefined> => {
-  const [hotel] = await database.select().from(hotels).where(eq(hotels.id, id));
+export const findHotelById = async (
+  database: Database,
+  id: string,
+): Promise<HotelSummary | undefined> => {
+  const [hotel] = await selectHotelsWithOwner(database).where(eq(hotels.id, id));
 
   return hotel;
 };
@@ -75,22 +98,24 @@ export const findHotelByOwnerId = async (
   return hotel;
 };
 
+// Like the insert above, `returning()` carries no join, so the owner — which a
+// reassignment may just have changed — is read back rather than assumed.
 export const updateHotel = async (
   database: Database,
   hotelId: string,
   body: HotelBody,
-): Promise<Hotel | undefined> => {
+): Promise<HotelSummary | undefined> => {
   try {
     const values =
       body.ownerId === undefined ? normalise(body) : { ...normalise(body), ownerId: body.ownerId };
 
-    const [hotel] = await database
+    const [updated] = await database
       .update(hotels)
       .set(values)
       .where(eq(hotels.id, hotelId))
-      .returning();
+      .returning({ id: hotels.id });
 
-    return hotel;
+    return updated ? await findHotelById(database, updated.id) : undefined;
   } catch (error: unknown) {
     return translateOwnerConstraintViolation(error);
   }
@@ -106,16 +131,16 @@ export const deleteOwnHotel = async (database: Database, hotelId: string): Promi
 export const findAllHotels = async (
   database: Database,
   { limit, cursor, includeTotal }: PaginationQuery,
-): Promise<Page<Hotel>> => {
+): Promise<Page<HotelSummary>> => {
   const seek = afterCursor(hotels.createdAt, hotels.id, decodeCursor('hotels', cursor));
 
-  const rowsQuery = database
-    .select()
-    .from(hotels)
+  const rowsQuery = selectHotelsWithOwner(database)
     .where(seek)
     .orderBy(asc(hotels.createdAt), asc(hotels.id))
     .limit(limit + 1);
 
+  // Counted without the join: every hotel has exactly one owner, so joining
+  // could only cost time, never change the number.
   const totalQuery = includeTotal ? database.select({ value: count() }).from(hotels) : undefined;
 
   return collectPage('hotels', rowsQuery, totalQuery, limit);

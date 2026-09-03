@@ -69,7 +69,9 @@ function HotelForm({ hotel, users, csrfToken, onDone }: HotelFormProps) {
     formState: { errors, isSubmitting },
   } = useForm<HotelFormValues>({
     resolver: zodResolver(hotelSchema),
-    defaultValues: { name: hotel?.name ?? '', ownerId: hotel?.ownerId ?? '' },
+    // The body names an owner by id; the response embeds them, so the id the
+    // picker starts on comes from there.
+    defaultValues: { name: hotel?.name ?? '', ownerId: hotel?.owner.id ?? '' },
   });
 
   const onSubmit = async (values: HotelFormValues) => {

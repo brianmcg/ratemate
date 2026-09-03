@@ -47,7 +47,15 @@ describe('app schema configuration', () => {
     const hotelRow = {
       ...addedLater,
       id: '00000000-0000-4000-8000-000000000001',
-      ownerId: '00000000-0000-4000-8000-000000000002',
+      // Spread here too: the embedded owner is selected column by column, so it
+      // can gain one exactly as the hotel can.
+      owner: {
+        ...addedLater,
+        id: '00000000-0000-4000-8000-000000000002',
+        name: 'Probe',
+        email: 'probe@example.com',
+        role: 'user',
+      },
       name: 'Seaview',
       createdAt: now,
       updatedAt: now,

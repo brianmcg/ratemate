@@ -1,11 +1,20 @@
 import { type Static, Type } from 'typebox';
+import { accountSchema } from './account.js';
+
+// Picked from the account shape rather than restated, so what a hotel says
+// about its owner cannot drift from what /v1/users says about that account.
+const hotelOwnerSchema = Type.Pick(accountSchema, ['id', 'name', 'email', 'role'], {
+  description: 'The account that owns this hotel.',
+});
 
 // The shape both a hotel's owner and the operator read — and, since the admin
-// UI lists and edits hotels directly, the shape apps/web renders too.
+// UI lists and edits hotels directly, the shape apps/web renders too. The owner
+// is embedded rather than named by id: a table that shows a name MUST get it
+// from the response it already has, never by merging in a second list.
 export const hotelResponseSchema = Type.Object(
   {
     id: Type.String({ format: 'uuid' }),
-    ownerId: Type.String({ format: 'uuid' }),
+    owner: hotelOwnerSchema,
     name: Type.String(),
     createdAt: Type.String({ format: 'date-time' }),
     updatedAt: Type.String({ format: 'date-time' }),

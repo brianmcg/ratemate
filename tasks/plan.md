@@ -30,7 +30,7 @@ Branch: `feat/complete-admin-lists`, cut from `12faf80`, the commit that adds sp
 
 ### Phase 1: Carry forward the embedded owner
 
-- [ ] Task 1: the hotel response embeds its owner
+- [x] Task 1: the hotel response embeds its owner
   - re-apply from the abandoned branch's `61184c5`, dropping its 0016 doc edits and the page-shaped
     parts of `tests/types.ts`
   - `hotelResponseSchema` loses `ownerId` and gains
@@ -44,9 +44,11 @@ Branch: `feat/complete-admin-lists`, cut from `12faf80`, the commit that adds sp
 
 ### Checkpoint: Phase 1
 
-- [ ] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
-- [ ] List, `{id|me}`, create and update all embed the owner; no response carries a bare `ownerId`
-- [ ] The hotels table shows the owner's name, taken from the hotels response
+- [x] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
+- [x] List, `{id|me}`, create and update all embed the owner; no response carries a bare `ownerId` —
+      only `hotelBodySchema` still names one, which is the write side
+- [x] The hotels table shows the owner's name, taken from the hotels response. The screen test
+      proves the source: the accounts list gives that same id a different name, which MUST NOT appear
 
 ### Phase 2: The lists stop paginating
 

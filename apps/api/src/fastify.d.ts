@@ -1,5 +1,5 @@
 import type { Database } from './db/index.js';
-import type { Hotel } from './db/schema/index.js';
+import type { HotelSummary } from './routes/hotels/hotels.schema.js';
 import type { AuthenticatedUser, RedisClient, RequestSession } from './utils/index.js';
 
 declare module 'fastify' {
@@ -20,7 +20,8 @@ declare module 'fastify' {
     session: RequestSession;
     // Set by the hotel subtree's scope hook, never from an unchecked segment.
     hotelId: string;
-    // Present only when scope came from a path segment; resolving `me` reads no row.
-    resolvedHotel?: Hotel;
+    // Present only when scope came from a path segment; resolving `me` reads no
+    // row. Carries the owner, so the route answering from it needs no re-read.
+    resolvedHotel?: HotelSummary;
   }
 }

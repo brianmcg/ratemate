@@ -43,6 +43,29 @@ describe('own hotel routes', () => {
     assert.equal(response.json<HotelResponse>().name, 'Seaview');
   });
 
+  // The operator's table renders the owner's name, so it MUST arrive with the
+  // hotel rather than from a second list the client merges in.
+  test('a hotel embeds its owner, on create and on read alike', async () => {
+    const auth = await loginAs(app, 'owner@example.com');
+
+    const created = await createHotel(auth);
+    const read = await app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
+
+    for (const [verb, response] of [
+      ['create', created],
+      ['read', read],
+    ] as const) {
+      const { owner } = response.json<HotelResponse>();
+
+      assert.deepEqual(
+        { id: owner.id, email: owner.email, name: owner.name, role: owner.role },
+        { id: auth.userId, email: 'owner@example.com', name: 'Owner', role: 'user' },
+        `${verb} MUST embed the whole owner`,
+      );
+      assert.ok(!response.payload.includes('ownerId'), `${verb} MUST NOT carry a bare ownerId`);
+    }
+  });
+
   // The account is bound to the hotel it creates.
   test('creating a hotel attaches it to the caller', async () => {
     const auth = await loginAs(app);

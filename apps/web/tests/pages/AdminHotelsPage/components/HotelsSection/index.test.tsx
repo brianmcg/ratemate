@@ -21,7 +21,7 @@ const account = (overrides: Partial<Record<string, unknown>> = {}) => ({
 
 const hotel = (overrides: Partial<Record<string, unknown>> = {}) => ({
   id: 'h1',
-  ownerId: 'u1',
+  owner: { id: 'u1', name: 'Owner One', email: 'owner@example.com', role: 'user' },
   name: 'Seaview',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
@@ -49,12 +49,16 @@ function renderSection() {
 }
 
 describe('HotelsSection', () => {
-  it('lists hotels with their owner', async () => {
-    mockLists([hotel()], [account()]);
+  // The accounts list — which the form's owner picker loads — carries a
+  // different name for the same id, so this fails if the table goes back to
+  // merging that list in rather than reading the owner the hotel came with.
+  it("lists hotels with the owner name embedded in the hotel's own response", async () => {
+    mockLists([hotel()], [account({ name: 'From The Accounts List' })]);
     renderSection();
 
     expect(await screen.findByText('Seaview')).toBeInTheDocument();
-    expect(await screen.findByText('Owner One (owner@example.com)')).toBeInTheDocument();
+    expect(await screen.findByText('Owner One')).toBeInTheDocument();
+    expect(screen.queryByText('From The Accounts List')).not.toBeInTheDocument();
   });
 
   it('creates a hotel for the selected owner', async () => {
@@ -64,7 +68,12 @@ describe('HotelsSection', () => {
       http.post(`${apiUrl}/hotels`, async ({ request }) => {
         receivedBody = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json(
-          { ...hotel(), id: 'h2', ownerId: receivedBody.ownerId, name: receivedBody.name },
+          {
+            ...hotel(),
+            id: 'h2',
+            owner: { ...hotel().owner, id: receivedBody.ownerId, name: 'New Owner' },
+            name: receivedBody.name,
+          },
           { status: 201 },
         );
       }),

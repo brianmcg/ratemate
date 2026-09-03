@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Hotel } from 'schemas';
 import { useDeleteHotel, useHotels, useUsers } from '@/lib/admin-api';
-import { ownerLabel } from '@/lib/admin-format';
 import Translate from '@/components/common/Translate';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -64,7 +63,7 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
               {hotels.data.items.map((hotel) => (
                 <TableRow key={hotel.id}>
                   <TableCell>{hotel.name}</TableCell>
-                  <TableCell>{ownerLabel(hotel.ownerId, users.data?.items ?? [])}</TableCell>
+                  <TableCell>{hotel.owner.name}</TableCell>
                   <TableCell className="flex justify-end gap-2 text-right">
                     <Button variant="outline" size="sm" onClick={() => setEditing(hotel)}>
                       <Translate i18nKey="admin.common.edit" />
