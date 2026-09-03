@@ -1,0 +1,355 @@
+# Spec: The resource API speaks JSON:API
+
+**Status:** draft, awaiting review
+**Supersedes:** `0018-shared-error-contract.md` entirely — its error _vocabulary_ survives, its
+envelope does not. `0017-complete-admin-lists.md`'s rule that a collection answers whole, which
+this replaces with a cursor. `0003-cursor-pagination.md`, whose design this revives in JSON:API's
+spelling.
+**Amends:** `0019-hotel-owner-include.md` — `include=owner` survives, but the owner arrives in a
+top-level `included` array rather than nested, and `ownerId` becomes resource linkage.
+`0005-openapi-documentation.md`, whose generated document now describes JSON:API documents.
+**Source:** design discussion, 2026-09-03. Reference: <https://jsonapi.org/format/> (v1.1).
+
+## Objective
+
+`/v1/hotels` and `/v1/users` speak JSON:API: resource objects with `type`, `id` and `attributes`;
+relationships as linkage; compound documents for includes; `errors[]` for every failure; cursor
+pagination through `page[cursor]` and `links.next`; per-attribute filtering through `filter[…]`.
+
+`/v1/auth/*` and `/health` keep the shapes they have and adopt only `errors[]`.
+
+## Why now
+
+The API has nine resource routes and one consumer. Every argument for JSON:API — a shape a reader
+already knows, one error format, one pagination idiom, includes that are declared rather than
+invented per endpoint — costs the same to adopt today as it does to design ad hoc, and it stops
+each new endpoint being a fresh negotiation about what an envelope looks like. The same migration
+against thirty endpoints and three consumers is a project.
+
+Three decisions this repo already made are re-litigated by it, and all three come out the same way
+or better:
+
+- 0003 measured cursor pagination against offset on 200,000 rows: at page 3000, 18.91 ms versus
+  0.12 ms, with `count(*)` for a total costing 21.83 ms on its own. That reasoning is untouched.
+  0017 removed the pagination but kept the `(created_at, id)` ordering and the `hotels_created_id`
+  and `users_created_id` indexes, so the seek has everything it needs already.
+- 0017 argued that a partially loaded list produces a confident, wrong answer. That argument is
+  why the cursor here refuses to be replayed under different filters (below), rather than why
+  collections must answer whole.
+- 0019 made the owner opt-in. JSON:API spells the same thing `include=owner`, and additionally
+  forbids the foreign key as an attribute — so `ownerId` moves rather than disappears.
+
+## What is adopted, and the one deliberate deviation
+
+Adopted in full: document structure, resource objects, relationships and resource linkage,
+compound documents, `errors`, `links`, `meta`, the `filter` and `page` query families, and the
+`409`/`403` rules for mismatched or client-generated identifiers.
+
+**Not adopted yet: the media type.** JSON:API requires `application/vnd.api+json` on both sides,
+with specific 415 and 406 rules keyed on media-type parameters. This spec serves and accepts
+JSON:API documents as `application/json`.
+
+That makes the API **knowingly non-conformant**, and this spec says so rather than letting the
+generated OpenAPI document imply otherwise. It is deferred because it is the one part of the
+specification with no coupling to anything else here: a content-type parser, an `onSend` hook, a
+negotiation hook that parses `Accept` for `ext`/`profile` parameters, one change to `openapi.ts`'s
+existing `transform`, two lines in `apps/web/src/lib/api.ts`, and the ~19 test sites that spell
+`'content-type': 'application/json'`. None of it touches a response body, so none of it gets
+harder for waiting. It MUST land as its own spec; "eventually" is not a plan.
+
+Nothing in this spec may be designed in a way that assumes `application/json` permanently. In
+particular the follow-up will need `/v1/auth/*` and `/health` to keep `application/json` while the
+resource routes move, so the hook that sets the type MUST be registered per route plugin rather
+than on the root instance.
+
+## The document shape
+
+A hotel, with no include:
+
+```json
+{
+  "data": {
+    "type": "hotels",
+    "id": "6f1c…",
+    "attributes": { "name": "The Grand", "createdAt": "…", "updatedAt": "…" },
+    "relationships": {
+      "owner": {
+        "data": { "type": "users", "id": "9ab2…" },
+        "links": { "related": "/v1/users/9ab2…" }
+      }
+    },
+    "links": { "self": "/v1/hotels/6f1c…" }
+  }
+}
+```
+
+`ownerId` is gone from `attributes` — JSON:API says a resource object's attributes SHOULD NOT
+contain foreign keys, and `relationships.owner.data` is where the id belongs. 0019's argument for
+keeping the id available to a caller that does not want the whole account is fully served: the
+linkage is always present, and costs no join.
+
+With `?include=owner`, the same `data` plus:
+
+```json
+{ "included": [ { "type": "users", "id": "9ab2…", "attributes": { … } } ] }
+```
+
+`included` is a flat array of unique resource objects, deduplicated by `(type, id)` — so a list of
+forty hotels owned by three accounts carries three users, not forty.
+
+A user resource carries `email`, `name`, `role`, `createdAt`, `updatedAt`. `password` is
+**write-only**: it appears in a request document's `attributes` and never in a response. The
+password hash appears in neither, as now.
+
+`GET /v1/hotels/me` keeps working. `me` addresses the resource; it is not its identity, so the
+returned object carries the real uuid as `id` and `links.self` names the canonical uuid URL.
+
+### Request documents
+
+`POST` and `PATCH` bodies are documents too:
+
+```json
+{
+  "data": {
+    "type": "hotels",
+    "attributes": { "name": "The Grand" },
+    "relationships": { "owner": { "data": { "type": "users", "id": "9ab2…" } } }
+  }
+}
+```
+
+The rules this brings, all from the specification:
+
+- A `POST` whose `data.type` is not the collection's type answers **409**.
+- A `PATCH` whose `data.type` or `data.id` disagrees with the URL answers **409**.
+- A `POST` carrying a client-generated `data.id` answers **403**. The server assigns ids.
+- A successful `POST` answers **201** with a `Location` header naming the created resource.
+- A `PATCH` omitting a relationship leaves it untouched; one that includes it replaces it.
+
+Existing authorization is unchanged and simply re-expressed: `relationships.owner` on
+`POST /v1/hotels` is required for a caller with `MANAGE_ANY_HOTEL` and forbidden for one without,
+and on `PATCH` it is readable only by the former. `userUpdateBodySchema`'s `minProperties: 1` rule
+becomes: a `PATCH` document MUST carry at least one attribute or relationship.
+
+## Errors
+
+Every failure — on JSON:API routes and on `/v1/auth/*` and `/health` alike — answers:
+
+```json
+{
+  "errors": [
+    {
+      "id": "<requestId>",
+      "status": "403",
+      "code": "ERR_PERMISSION_REQUIRED",
+      "title": "Permission required",
+      "detail": "…",
+      "source": { "pointer": "/data/attributes/name" }
+    }
+  ]
+}
+```
+
+- `id` is the request id. The specification defines it as "a unique identifier for this particular
+  occurrence of the problem", which is what `requestId` already is. It does not need a `meta`.
+- `status` is a string, per the specification.
+- `code` is `ERROR_CODES` from `packages/schemas`, unchanged. 0018's whole point — one vocabulary,
+  branched on by name, never on prose — is the part worth keeping, and it survives intact.
+- `title` is the stable summary that does not change between occurrences; `detail` is the
+  per-occurrence message. Today's single `message` becomes `detail`, and `title` comes from the
+  declared error rather than the throw site.
+- `source.pointer` is a JSON Pointer into the request document, so a body validation failure points
+  at `/data/attributes/name`. Ajv's `instancePath` maps to it directly once bodies are documents.
+  `source.parameter` names a rejected query parameter.
+
+**One error object per response.** The specification permits stopping at the first problem, and ajv
+is configured to do exactly that (`allErrors` is unset, hence false). Turning it on to report every
+validation failure at once is a real improvement and a separate decision; it MUST NOT ride along in
+a spec that is already changing every response shape.
+
+Five codes are added to the registry: `ERR_INVALID_CURSOR`, `ERR_CURSOR_STALE`,
+`ERR_RESOURCE_TYPE_MISMATCH`, `ERR_RESOURCE_ID_MISMATCH`, `ERR_CLIENT_ID_UNSUPPORTED`.
+
+## Pagination
+
+`GET /v1/hotels` and `GET /v1/users` take `page[cursor]` and `page[size]`, and answer:
+
+```json
+{ "data": [ … ],
+  "links": { "self": "/v1/users?page[size]=25", "next": "/v1/users?page[cursor]=eyJ0…" } }
+```
+
+- Ordering is `(created_at DESC, id DESC)` — newest first, which is what an admin list scrolling
+  downward wants. The existing composite indexes serve a descending scan unchanged. This reverses
+  0017's "oldest first", stated in `listResponseSchema`'s own description.
+- The seek is the row-value comparison `(created_at, id) < ($t, $i)`, per 0003.
+- `page[size]` defaults to 25 and is capped at 100. A larger value is a 400, not a silent clamp.
+- `links.next` is a full URL the client follows rather than a query it assembles. It is `null` on
+  the last page. Whether more rows exist is free: the query asks for `size + 1` and reports whether
+  the extra row arrived.
+- **No total.** A collection reports no row count, and there is no parameter to ask for one — see
+  "Out of scope".
+- The cursor is opaque: base64url of `{"t": <iso>, "i": <uuid>, "f": <canonical filters>}`. Clients
+  MUST NOT parse or construct one. A malformed cursor answers 400 `ERR_INVALID_CURSOR`.
+- **A cursor carries the filters it was minted under.** Replaying one against different filters
+  answers 400 `ERR_CURSOR_STALE` rather than seeking validly into a different result set — which
+  would produce exactly the confidently wrong list 0017 objected to. The client restarts pagination
+  when a filter changes.
+
+Timestamps are already `precision: 3` (`db/schema/columns.ts`), so a value round-trips through a JS
+`Date` and back into a cursor exactly. 0003 made that change; nothing further is needed.
+
+## Filtering
+
+Per-column, ANDed:
+
+| Collection   | Filters                         | Semantics                                     |
+| ------------ | ------------------------------- | --------------------------------------------- |
+| `/v1/hotels` | `filter[name]`                  | case-insensitive contains                     |
+| `/v1/users`  | `filter[name]`, `filter[email]` | case-insensitive contains                     |
+| `/v1/users`  | `filter[role]`                  | comma-separated set, each an exact enum value |
+
+JSON:API reserves the `filter` family and defines nothing inside it, so this grammar is ours and
+the OpenAPI document is where it is published. An unknown `filter[…]` key is a 400, matching the
+strictness the query schemas already have.
+
+**`filter[role]` is a set of exact values, and the substring match happens in `apps/web`.** The
+table renders `t('admin.users.roles.admin')` — "Admin" — not the wire value `admin`. Matching the
+typed text against the enum on the server would be matching a token the user never sees: correct in
+English by coincidence, and silently broken in the second locale, which is precisely what 0007 set
+the repo up for. The client matches the typed text against the localized labels it already has from
+0008 and sends the resolved values, so typing "aD" filters to admins in every language.
+
+A contains-filter cannot use the `(created_at, id)` index for its predicate, so Postgres scans in
+keyset order and discards non-matches. Always correct, and slower as the tables grow. The fix, if it
+ever matters, is a `pg_trgm` GIN index, which cannot be combined with the keyset ordering — a real,
+separable, later decision this spec does not pre-empt.
+
+## No sorting
+
+`sort` is not supported, and `?sort=` is a **400** — not ignored. `query.ts` already states the rule:
+dropping a schema does not make a route strict, it makes it unchecked.
+
+This is a deliberate trade, and it is what keeps the rest cheap. A keyset cursor must encode
+whatever the list is ordered by plus a unique tiebreaker, so every sortable column costs its own
+composite index per table, and a cursor minted under one sort key and replayed under another is
+meaningless — a second class of stale cursor to detect and reject. Fixing the order at
+`(created_at, id)` means one codec, one predicate, zero migrations, and the indexes already exist.
+
+Column reordering in the admin tables is what is given up. With a filter on every column, finding a
+row is a filtering job.
+
+## Endpoints
+
+| Method | Path                       | Query                                                                         |
+| ------ | -------------------------- | ----------------------------------------------------------------------------- |
+| GET    | `/v1/hotels`               | `include`, `page[cursor]`, `page[size]`, `filter[name]`                       |
+| POST   | `/v1/hotels`               | none                                                                          |
+| GET    | `/v1/hotels/{hotelId\|me}` | `include`                                                                     |
+| PATCH  | `/v1/hotels/{hotelId\|me}` | none                                                                          |
+| DELETE | `/v1/hotels/{hotelId\|me}` | none                                                                          |
+| GET    | `/v1/users`                | `page[cursor]`, `page[size]`, `filter[name]`, `filter[email]`, `filter[role]` |
+| POST   | `/v1/users`                | none                                                                          |
+| GET    | `/v1/users/{id}`           | none                                                                          |
+| PATCH  | `/v1/users/{id}`           | none                                                                          |
+| DELETE | `/v1/users/{id}`           | none                                                                          |
+
+Every route not listing a parameter keeps `noQueryParametersSchema`, so sending one is a 400.
+
+## What changes
+
+**`packages/schemas`**
+
+- Document schemas: a resource object generic, a relationship object, `included`, `links`, `meta`,
+  and the `errors` document. Each shared piece gets a `$id` so `addSchema` and `Type.Ref` resolve
+  it and the OpenAPI document names it rather than inlining copies.
+- `listResponseSchema`, `List` and `ListOf` are deleted. `errorResponseSchema` is replaced.
+- The flat types (`Hotel`, `Account`, `HotelWithOwner`) **stay**. They are what `apps/web`'s
+  components name; the document schemas are what the wire carries. Both live here so neither side
+  restates the other.
+- `hotelBodySchema`/`userCreateBodySchema`/`userUpdateBodySchema` become the `data` of a request
+  document. Their field-level rules — the non-blank `pattern`, the password length, `minProperties`
+  — are unchanged and simply move down a level.
+
+**`apps/api`**
+
+- A serializer per module, beside the mapper it replaces: `toHotelResource`, `toAccountResource`,
+  and one shared function that assembles a document from resources plus a deduplicated `included`.
+  This keeps `apps/api/CLAUDE.md`'s rule that a response shape and the mapper producing it live
+  together in the module's `*.schema.ts`.
+- Hand-written rather than a serializer library: the documents must be TypeBox schemas anyway, for
+  Fastify's validation and for the OpenAPI output 0005 publishes. A library that built documents
+  outside the schema would leave the published document describing something other than what ships.
+- `errorHandler` and `notFoundHandler` emit `errors[]`. Fastify's own codes (`FST_ERR_VALIDATION`)
+  and the rate limiter's 429 keep flowing through unchanged, as 0018 established.
+- Cursor encode/decode and the seek predicate, per 0003 — recoverable from git history rather than
+  designed again.
+- Filter predicates, and the strict query schemas that reject anything else.
+
+**`apps/web`**
+
+- `lib/api.ts` gains `deserialize()` and `serialize()` at the boundary. `deserialize` flattens
+  `{type, id, attributes, relationships}` into the existing flat types and resolves `included` by
+  `(type, id)` back into `owner`, so components keep receiving a `Hotel` with an `owner`. This is
+  the same move the file already makes for errors, and what every mainstream JSON:API client exists
+  to do — no component should read `data.attributes.name`.
+- `ApiError` reads `errors[0]`: `code` from `code`, `message` from `detail`, `requestId` from `id`.
+  It keeps the whole array for the case where a later `allErrors` change starts sending several.
+- `useHotels`/`useUsers` become `useInfiniteQuery`, following `links.next`.
+- Both admin tables get a filter input per column and infinite scrolling in place of the current
+  whole-collection render.
+
+**Documentation**
+
+- `apps/api/CLAUDE.md` and `apps/web/CLAUDE.md`: the response-shape and calling conventions.
+- The `**Status:**` lines of 0003, 0017, 0018 and 0019 are corrected to name this spec. Six specs on
+  `main` currently claim to be awaiting a merge that already happened; the four this one touches are
+  fixed here, and the rest are not this spec's business.
+
+## Acceptance criteria
+
+- `GET /v1/hotels` answers `{ data: [ … ], links: { self, next } }`, every element carrying `type`,
+  `id`, `attributes` and a `relationships.owner` with linkage. No element carries `ownerId` as an
+  attribute.
+- `GET /v1/hotels?include=owner` carries the same `data` plus an `included` array holding each
+  distinct owner exactly once, whose attributes are byte-identical to that account's
+  `GET /v1/users/{id}` `data.attributes`.
+- `GET /v1/users?page[size]=2` answers two rows and a `links.next`; following it yields the next two
+  with no row seen twice and none skipped, and the final page answers `links.next: null`.
+- Inserting a row between two page fetches does not duplicate or skip a row in the sequence.
+- `GET /v1/users?filter[role]=admin,user` answers every account; `filter[role]=nonsense` is a 400.
+- `GET /v1/users?filter[name]=AD` matches "Adam" and "vlad".
+- A cursor from `filter[role]=admin` replayed with `filter[role]=user` answers 400
+  `ERR_CURSOR_STALE`. A truncated cursor answers 400 `ERR_INVALID_CURSOR`.
+- `?sort=name`, `?page[number]=2`, and an unknown `filter[nope]` each answer 400.
+- `POST /v1/hotels` with `data.type: "users"` answers 409; with a client-supplied `data.id` answers
+  403; on success answers 201 with a `Location` header.
+- `PATCH /v1/hotels/{id}` whose `data.id` names a different hotel answers 409.
+- Every failure across the API — including `/v1/auth/login` and `/health` — answers `errors[]` with
+  `id` equal to the request id and `code` from `ERROR_CODES`.
+- `/v1/auth/*` success bodies are unchanged from today.
+- No response carries a password or a password hash.
+- The admin tables filter per column and scroll; the hotels table still renders the owner's name
+  from the hotel's own request, never by merging `/v1/users`.
+- The generated OpenAPI document describes the document schemas by `$id`, and states that the API
+  serves `application/json` rather than the JSON:API media type.
+
+## Out of scope
+
+- **The media type.** Its own spec, as argued above. Named, not vague.
+- Relationship endpoints (`/v1/hotels/{id}/relationships/owner`). Nothing needs one; the linkage and
+  `links.related` are enough.
+- Sparse fieldsets (`fields[hotels]`). Legal to omit — the specification makes support a MAY — and
+  both resources are small. An unknown `fields[…]` is a 400 until then.
+- `allErrors`, and multi-error responses. Worth doing; not here.
+- **A total row count.** A cursor knows where it is, not how far the list runs, so a total means a
+  separate `COUNT` — 21.83 ms on 0003's 200,000-row measurement, more than the page fetch it
+  accompanies. 0003 made it opt-in through `?includeTotal=true`; this spec drops the parameter
+  outright, because no screen it specifies displays a count. Infinite scroll shows rows, not
+  "25 of 340". Re-adding it is one `meta` field and one query.
+- Backwards paging and `links.prev`. Infinite scroll goes one way.
+- Extensions and profiles.
+- Making the owner dropdown on the hotel form a filtered, infinite-scrolling combobox. Deliberately
+  deferred — but it is the reason 0017's whole-collection rule had to go, and this spec's
+  `filter[name]` plus `page[cursor]` on `/v1/users` is exactly what it will consume, with no further
+  API change.
