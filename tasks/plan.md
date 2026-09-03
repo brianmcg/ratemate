@@ -39,7 +39,7 @@ Branch: `feat/json-api`, cut from `fc0961c` — the commit that adds spec 0020 t
 
 ### Phase 1: Errors
 
-- [ ] Task 1: every failure answers `errors[]`
+- [x] Task 1: every failure answers `errors[]`
   - `packages/schemas/src/errors.ts`: `errorObjectSchema` (`id`, `status`, `code`, `title`,
     `detail`, `source`) and `errorDocumentSchema` (`{ errors: [...] }`) replace
     `errorResponseSchema`. `ERROR_CODES` is unchanged — the vocabulary is the part of 0018 worth
