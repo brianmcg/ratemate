@@ -14,8 +14,7 @@ import {
   authenticate,
   errorResponse,
   MANAGE_ANY_USER,
-  mapPage,
-  paginationQuerySchema,
+  noQueryParametersSchema,
   requireCsrf,
   requirePermission,
   UserNotFound,
@@ -33,7 +32,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Users'],
         summary: 'List every account',
-        querystring: paginationQuerySchema,
+        querystring: noQueryParametersSchema,
         response: {
           200: accountListResponseSchema,
           400: errorResponse[400],
@@ -45,9 +44,9 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const page = await findAllUsers(request.db, request.query);
+      const rows = await findAllUsers(request.db);
 
-      return mapPage(page, toAccountResponse);
+      return { items: rows.map((account) => toAccountResponse(account)) };
     },
   );
 

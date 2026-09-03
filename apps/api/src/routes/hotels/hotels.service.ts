@@ -1,17 +1,8 @@
-import { asc, count, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type { HotelBody, HotelSummary } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
-import {
-  afterCursor,
-  collectPage,
-  decodeCursor,
-  HotelAlreadyOwned,
-  isConstraintViolation,
-  type Page,
-  type PaginationQuery,
-  UserNotFound,
-} from '@api/utils/index.js';
+import { HotelAlreadyOwned, isConstraintViolation, UserNotFound } from '@api/utils/index.js';
 
 // A second hotel for the same owner is this constraint; an owner id naming
 // nobody is this one. Matched by name, so a future constraint on the table
@@ -128,20 +119,5 @@ export const deleteOwnHotel = async (database: Database, hotelId: string): Promi
 };
 
 // Unscoped, and the only query here that is. Reachable only by the operator.
-export const findAllHotels = async (
-  database: Database,
-  { limit, cursor, includeTotal }: PaginationQuery,
-): Promise<Page<HotelSummary>> => {
-  const seek = afterCursor(hotels.createdAt, hotels.id, decodeCursor('hotels', cursor));
-
-  const rowsQuery = selectHotelsWithOwner(database)
-    .where(seek)
-    .orderBy(asc(hotels.createdAt), asc(hotels.id))
-    .limit(limit + 1);
-
-  // Counted without the join: every hotel has exactly one owner, so joining
-  // could only cost time, never change the number.
-  const totalQuery = includeTotal ? database.select({ value: count() }).from(hotels) : undefined;
-
-  return collectPage('hotels', rowsQuery, totalQuery, limit);
-};
+export const findAllHotels = async (database: Database): Promise<HotelSummary[]> =>
+  selectHotelsWithOwner(database).orderBy(asc(hotels.createdAt), asc(hotels.id));

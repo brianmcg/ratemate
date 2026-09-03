@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import type { AppInstance } from '@api/app.js';
-import { users } from '@api/db/schema/index.js';
+import { hotels, users } from '@api/db/schema/index.js';
 import {
   authHeaders,
   createHotel,
@@ -45,10 +45,7 @@ describe('the operator traversing the hotels tree', () => {
     const second = await tenant('second@example.com', 'Hillside');
     const admin = await loginAsAdmin(app);
 
-    const response = await app.inject({
-      url: '/v1/hotels?includeTotal=true',
-      headers: { cookie: admin.cookie },
-    });
+    const response = await app.inject({ url: '/v1/hotels', headers: { cookie: admin.cookie } });
 
     assert.equal(response.statusCode, 200);
 
@@ -57,7 +54,6 @@ describe('the operator traversing the hotels tree', () => {
       body.items.map((hotel) => hotel.id).toSorted(),
       [first.hotelId, second.hotelId].toSorted(),
     );
-    assert.equal(body.total, 2);
   });
 
   // A payload in a tenant's hotel name runs with an admin session on the operator's
@@ -77,51 +73,63 @@ describe('the operator traversing the hotels tree', () => {
     assert.match(String(response.headers['content-type']), /^application\/json/v);
   });
 
-  test('the listing paginates', async () => {
+  // The listing is complete, so a caller never has to ask for the rest of it.
+  test('lists every hotel in one response, however many there are', async () => {
     await tenant('first@example.com', 'Seaview');
     await tenant('second@example.com', 'Hillside');
     await tenant('third@example.com', 'Lakeside');
     const admin = await loginAsAdmin(app);
 
-    const response = await app.inject({
-      url: '/v1/hotels?limit=1&includeTotal=true',
-      headers: { cookie: admin.cookie },
-    });
+    const response = await app.inject({ url: '/v1/hotels', headers: { cookie: admin.cookie } });
     const body = response.json<HotelListResponse>();
 
-    assert.equal(body.items.length, 1);
-    assert.equal(body.total, 3, 'the total counts every hotel, not the page');
-    assert.equal(body.hasMore, true);
-    assert.notEqual(body.nextCursor, null, 'a next page MUST be reachable');
+    assert.deepEqual(body.items.map((hotel) => hotel.name).toSorted(), [
+      'Hillside',
+      'Lakeside',
+      'Seaview',
+    ]);
+    assert.deepEqual(Object.keys(body), ['items'], 'the response carries nothing but the rows');
   });
 
-  // Proven here rather than assumed from the generic cursor suite: the hotel
-  // listing's pagination is its own query.
-  test('pages the hotel listing with a cursor, seeing each hotel once', async () => {
-    await tenant('first@example.com', 'Seaview');
-    await tenant('second@example.com', 'Hillside');
-    await tenant('third@example.com', 'Lakeside');
+  // 50 was the old page size and 100 its maximum, so every row past those is
+  // one that used to disappear without the listing saying so. Inserted
+  // directly: this is about the size of the answer, not about creating hotels.
+  test('returns every hotel, well past what a page would have held', async () => {
     const admin = await loginAsAdmin(app);
+    const owners = await app.db
+      .insert(users)
+      .values(
+        Array.from({ length: 120 }, (_, index) => ({
+          email: `owner${index}@example.com`,
+          name: `Owner ${index}`,
+          passwordHash: 'not-a-real-hash',
+        })),
+      )
+      .returning({ id: users.id });
 
-    const seen: string[] = [];
-    // oxlint-disable-next-line typescript/no-restricted-types -- the wire carries JSON null on the last page
-    let cursor: string | null = '';
+    await app.db
+      .insert(hotels)
+      .values(owners.map((owner, index) => ({ name: `Hotel ${index}`, ownerId: owner.id })));
 
-    for (let page = 0; page < 5 && cursor !== null; page++) {
-      const query: string = cursor === '' ? '' : `&cursor=${encodeURIComponent(cursor)}`;
-      // oxlint-disable-next-line no-await-in-loop -- paging is sequential by definition
+    const response = await app.inject({ url: '/v1/hotels', headers: { cookie: admin.cookie } });
+
+    assert.equal(response.json<HotelListResponse>().items.length, 120);
+  });
+
+  // The schema is strict, so a paging parameter is refused rather than ignored:
+  // a caller sending one is working from a contract this no longer has.
+  for (const query of ['limit=1', 'cursor=abc', 'offset=1', 'includeTotal=true']) {
+    test(`?${query} is refused, not quietly ignored`, async () => {
+      const admin = await loginAsAdmin(app);
+
       const response = await app.inject({
-        url: `/v1/hotels?limit=2${query}`,
+        url: `/v1/hotels?${query}`,
         headers: { cookie: admin.cookie },
       });
-      const body = response.json<HotelListResponse>();
-      seen.push(...body.items.map((hotel) => hotel.name));
-      cursor = body.nextCursor;
-    }
 
-    assert.deepEqual(seen.toSorted(), ['Hillside', 'Lakeside', 'Seaview']);
-    assert.equal(cursor, null, 'the walk MUST terminate');
-  });
+      assert.equal(response.statusCode, 400);
+    });
+  }
 
   test('reads any hotel by id', async () => {
     const owner = await tenant('first@example.com', 'Seaview');

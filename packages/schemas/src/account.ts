@@ -1,5 +1,6 @@
 import { type Static, Type } from 'typebox';
 import { emailSchema } from './email.js';
+import type { List } from './list.js';
 import { roleSchema } from './roles.js';
 
 // Never the password hash. The admin UI's account list and edit form render
@@ -18,6 +19,10 @@ export const accountSchema = Type.Object(
 );
 
 export type Account = Static<typeof accountSchema>;
+
+// The shape `GET /v1/users` answers with, so a consumer names what it
+// receives rather than the schema the API validates against.
+export type AccountList = List<typeof accountSchema>;
 
 // What the operator's create form sends. Strict, so a caller cannot smuggle a
 // field past it; `role` is the one only an admin may set.

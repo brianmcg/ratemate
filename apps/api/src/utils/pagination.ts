@@ -1,5 +1,5 @@
 import { Buffer } from 'node:buffer';
-import { type Static, type TSchema, Type } from 'typebox';
+import { type Static, Type } from 'typebox';
 import { Value } from 'typebox/value';
 import { InvalidCursor } from './errors.js';
 
@@ -60,31 +60,3 @@ export const decodeCursor = (
 
   return { createdAt: new Date(payload.t), id: payload.i };
 };
-
-// Strict, so an unexpected parameter is a 400 rather than one quietly dropped.
-// That depends on buildApp setting removeAdditional to false.
-export const paginationQuerySchema = Type.Object(
-  {
-    limit: Type.Integer({ minimum: 1, maximum: 100, default: 50 }),
-    cursor: Type.Optional(Type.String()),
-    // The COUNT is paid only where a screen displays one.
-    includeTotal: Type.Boolean({ default: false }),
-  },
-  { additionalProperties: false },
-);
-
-export type PaginationQuery = Static<typeof paginationQuerySchema>;
-
-export const pageResponseSchema = <T extends TSchema>(item: T) =>
-  Type.Object(
-    {
-      items: Type.Array(item),
-      nextCursor: Type.Union([Type.String(), Type.Null()]),
-      hasMore: Type.Boolean(),
-      total: Type.Optional(Type.Integer({ minimum: 0 })),
-    },
-    {
-      description:
-        'One page, oldest first. `nextCursor` is null on the last page, and MUST be sent back unread: its contents are not part of the API.',
-    },
-  );

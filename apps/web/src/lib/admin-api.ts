@@ -1,34 +1,31 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Account, Hotel, HotelBody, UserCreateBody, UserUpdateBody } from 'schemas';
+import type {
+  Account,
+  AccountList,
+  Hotel,
+  HotelBody,
+  HotelList,
+  UserCreateBody,
+  UserUpdateBody,
+} from 'schemas';
 import { api } from '@/lib/api';
-
-export type Page<T> = {
-  items: T[];
-  // oxlint-disable-next-line typescript/no-restricted-types -- the wire carries JSON null on the last page
-  nextCursor: string | null;
-  hasMore: boolean;
-  total?: number;
-};
 
 const hotelsKey = ['admin', 'hotels'] as const;
 const usersKey = ['admin', 'users'] as const;
 
-// A full pager is explicitly out of scope for this admin console
-// (0013-admin-foundation) — this asks for the API's largest page instead of
-// building one.
-const LIST_QUERY = '?limit=100&includeTotal=true';
-
+// Both collections answer whole, so a screen reading one never has to ask
+// whether it is looking at all of it — see spec 0017.
 export function useHotels() {
   return useQuery({
     queryKey: hotelsKey,
-    queryFn: () => api.get<Page<Hotel>>(`/hotels${LIST_QUERY}`),
+    queryFn: () => api.get<HotelList>('/hotels'),
   });
 }
 
 export function useUsers() {
   return useQuery({
     queryKey: usersKey,
-    queryFn: () => api.get<Page<Account>>(`/users${LIST_QUERY}`),
+    queryFn: () => api.get<AccountList>('/users'),
   });
 }
 

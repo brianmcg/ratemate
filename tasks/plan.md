@@ -52,22 +52,33 @@ Branch: `feat/complete-admin-lists`, cut from `12faf80`, the commit that adds sp
 
 ### Phase 2: The lists stop paginating
 
-- [ ] Task 2: one atomic contract change across the three packages
-  - `packages/schemas`: delete `page.ts`; add `listResponseSchema(item)` and `List<T>`;
-    `HotelPage`/`AccountPage` become `HotelList`/`AccountList`
-  - `apps/api`: both list routes drop their querystring schema and answer `{ items }`; both services
-    drop the cursor, the `limit + 1` and the count
-  - `apps/web`: delete `usePaginatedList`, `LoadMore`, their tests and the pagination i18n keys;
-    both sections render `items` with no control and no count
-  - tests: the paging cases in `hotels.operator-traversal.test.ts` and `users.test.ts` become "every
-    row is returned"; a new case asserts `?limit=` is a 400, since the schemas stay strict
+- [x] Task 2: one atomic contract change across the three packages
+  - written against the wrong starting state: there is no `page.ts` to delete here, since that was
+    0016's own work on the abandoned branch. On `main` the envelope lives in
+    `apps/api/src/utils/pagination.ts` as `pageResponseSchema`, and is hand-copied in
+    `apps/web/src/lib/admin-api.ts` as `Page<T>` — the drift 0016 set out to fix. Both are gone
+  - `packages/schemas`: new `list.ts` — `listResponseSchema(item)` and `List<T>`, plus `HotelList`
+    and `AccountList` beside their item types
+  - `apps/api`: both list routes answer `{ items }`; both services drop the cursor, the `limit + 1`
+    and the count, and return every row ordered `(created_at, id)`
+  - `apps/web`: `admin-api.ts` drops its `Page<T>` and `?limit=100&includeTotal=true`. Nothing else
+    changed: the sections already read `data.items`, and there is no `usePaginatedList` or
+    `LoadMore` on this branch to delete
+  - **A route taking no parameters MUST still declare that.** Dropping the `querystring` schema does
+    not make a route strict, it makes it unchecked — Fastify validates nothing and `?limit=100` is
+    answered 200 as though honoured. The eight refusal tests caught this; `noQueryParametersSchema`
+    in `utils/query.ts` is the fix
+  - tests: the paging cases become "every row is returned", and each collection proves it past 120
+    rows — inserted directly, since this is about the size of the answer, not about creating hotels
 
 ### Checkpoint: Phase 2
 
-- [ ] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
-- [ ] Both collections return every row, proved past what the old page size would have cut
-- [ ] `limit`, `cursor`, `offset` and `includeTotal` each answer 400
-- [ ] `grep` finds no `hasMore`, `nextCursor`, `includeTotal` or "Load more" in either app
+- [x] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
+- [x] Both collections return every row, proved past what the old page size would have cut: 120
+      hotels and 121 accounts in one response, where the old default would have answered 50
+- [x] `limit`, `cursor`, `offset` and `includeTotal` each answer 400, on both collections
+- [x] `grep` finds no `hasMore`, `nextCursor`, `includeTotal` or "Load more" in either app outside
+      `utils/keyset.ts` and one stale comment in `openapi.ts`, both of which Task 3 removes
 
 ### Phase 3: Remove the dead machinery
 

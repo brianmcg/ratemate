@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { eq } from 'drizzle-orm';
 import type { AppInstance } from '@api/app.js';
-import { hotels } from '@api/db/schema/index.js';
+import { hotels, users } from '@api/db/schema/index.js';
 import {
   authHeaders,
   createHotel,
@@ -17,7 +17,6 @@ import {
 import type {
   AccountListResponse,
   AccountResponse,
-  ErrorResponse,
   HotelResponse,
   SessionResponse,
 } from '@tests/types.js';
@@ -48,10 +47,7 @@ describe('account listing', () => {
     await tenant('first@example.com', 'Seaview');
     const admin = await loginAsAdmin(app);
 
-    const response = await app.inject({
-      url: '/v1/users?includeTotal=true',
-      headers: { cookie: admin.cookie },
-    });
+    const response = await app.inject({ url: '/v1/users', headers: { cookie: admin.cookie } });
 
     assert.equal(response.statusCode, 200);
     assert.ok(!response.payload.includes('passwordHash'));
@@ -59,7 +55,6 @@ describe('account listing', () => {
     assert.ok(!response.payload.includes('$argon2'));
 
     const body = response.json<AccountListResponse>();
-    assert.equal(body.total, 2);
     assert.deepEqual(body.items.map((user) => user.role).toSorted(), ['admin', 'user']);
   });
 
@@ -76,66 +71,53 @@ describe('account listing', () => {
     assert.deepEqual(body.items.map((account) => account.name).toSorted(), ['Admin', 'Owner']);
   });
 
-  test('the account listing paginates', async () => {
+  // The listing is complete, so a caller never has to ask for the rest of it.
+  test('lists every account in one response', async () => {
     await tenant('first@example.com', 'Seaview');
     await tenant('second@example.com', 'Hillside');
     const admin = await loginAsAdmin(app);
 
-    const response = await app.inject({
-      url: '/v1/users?limit=1&includeTotal=true',
-      headers: { cookie: admin.cookie },
-    });
+    const response = await app.inject({ url: '/v1/users', headers: { cookie: admin.cookie } });
     const body = response.json<AccountListResponse>();
 
-    assert.equal(body.items.length, 1);
-    assert.equal(body.total, 3);
+    assert.equal(body.items.length, 3, 'two tenants and the operator');
+    assert.equal(new Set(body.items.map((account) => account.email)).size, 3, 'each exactly once');
+    assert.deepEqual(Object.keys(body), ['items'], 'the response carries nothing but the rows');
   });
 
-  test('pages the account listing with a cursor, seeing each account once', async () => {
-    await tenant('first@example.com', 'Seaview');
-    await tenant('second@example.com', 'Hillside');
+  test('returns every account, well past what a page would have held', async () => {
     const admin = await loginAsAdmin(app);
+    await app.db.insert(users).values(
+      Array.from({ length: 120 }, (_, index) => ({
+        email: `account${index}@example.com`,
+        name: `Account ${index}`,
+        passwordHash: 'not-a-real-hash',
+      })),
+    );
 
-    const seen: string[] = [];
-    // oxlint-disable-next-line typescript/no-restricted-types -- the wire carries JSON null on the last page
-    let cursor: string | null = '';
+    const response = await app.inject({ url: '/v1/users', headers: { cookie: admin.cookie } });
 
-    for (let page = 0; page < 5 && cursor !== null; page++) {
-      const query: string = cursor === '' ? '' : `&cursor=${encodeURIComponent(cursor)}`;
-      // oxlint-disable-next-line no-await-in-loop -- paging is sequential by definition
+    assert.equal(response.json<AccountListResponse>().items.length, 121, 'the 120 plus the admin');
+  });
+
+  // The schema is strict, so a paging parameter is refused rather than ignored.
+  for (const query of ['limit=1', 'cursor=abc', 'offset=1', 'includeTotal=true']) {
+    test(`?${query} is refused, not quietly ignored`, async () => {
+      const admin = await loginAsAdmin(app);
+
       const response = await app.inject({
-        url: `/v1/users?limit=2${query}`,
+        url: `/v1/users?${query}`,
         headers: { cookie: admin.cookie },
       });
-      const body = response.json<AccountListResponse>();
-      seen.push(...body.items.map((account) => account.email));
-      cursor = body.nextCursor;
-    }
 
-    assert.equal(seen.length, 3, 'two tenants and the operator, each exactly once');
-    assert.equal(new Set(seen).size, 3, 'no duplicate across pages');
-    assert.equal(cursor, null, 'the walk MUST terminate');
-  });
-
-  test('a malformed cursor is refused', async () => {
-    const admin = await loginAsAdmin(app);
-
-    const response = await app.inject({
-      url: '/v1/users?cursor=nonsense',
-      headers: { cookie: admin.cookie },
+      assert.equal(response.statusCode, 400);
     });
-
-    assert.equal(response.statusCode, 400);
-    assert.equal(response.json<ErrorResponse>().code, 'ERR_INVALID_CURSOR');
-  });
+  }
 
   test('an ordinary account cannot list accounts', async () => {
     const owner = await tenant('first@example.com', 'Seaview');
 
-    const response = await app.inject({
-      url: '/v1/users?includeTotal=true',
-      headers: { cookie: owner.cookie },
-    });
+    const response = await app.inject({ url: '/v1/users', headers: { cookie: owner.cookie } });
 
     assert.equal(response.statusCode, 403);
   });

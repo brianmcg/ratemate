@@ -1,5 +1,6 @@
 import { type Static, Type } from 'typebox';
 import { accountSchema } from './account.js';
+import type { List } from './list.js';
 
 // Picked from the account shape rather than restated, so what a hotel says
 // about its owner cannot drift from what /v1/users says about that account.
@@ -23,6 +24,10 @@ export const hotelResponseSchema = Type.Object(
 );
 
 export type Hotel = Static<typeof hotelResponseSchema>;
+
+// The shape `GET /v1/hotels` answers with, so a consumer names what it
+// receives rather than the schema the API validates against.
+export type HotelList = List<typeof hotelResponseSchema>;
 
 // What both the owner's and the operator's forms send. Carries no id: a hotel
 // is addressed by the path. `ownerId` is read only for a caller with

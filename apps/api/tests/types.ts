@@ -1,10 +1,6 @@
-// `total` is present only when the caller asked for it with ?includeTotal=true.
-type Page<T> = {
+// Every row there is: these collections do not paginate. See spec 0017.
+type List<T> = {
   items: T[];
-  // oxlint-disable-next-line typescript/no-restricted-types -- the wire carries JSON null on the last page
-  nextCursor: string | null;
-  hasMore: boolean;
-  total?: number;
 };
 
 // Declared, not inferred: json() defaults to `any`, so an untyped read of a
@@ -17,7 +13,7 @@ export type HotelResponse = {
   updatedAt: string;
 };
 
-export type HotelListResponse = Page<HotelResponse>;
+export type HotelListResponse = List<HotelResponse>;
 
 export type SessionResponse = {
   id: string;
@@ -40,7 +36,7 @@ export type AccountResponse = {
   updatedAt: string;
 };
 
-export type AccountListResponse = Page<AccountResponse>;
+export type AccountListResponse = List<AccountResponse>;
 
 export type ErrorResponse = {
   statusCode: number;

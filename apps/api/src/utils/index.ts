@@ -6,6 +6,7 @@ export * from './logger.js';
 export * from './password.js';
 export * from './keyset.js';
 export * from './pagination.js';
+export * from './query.js';
 export * from './rate-limit.js';
 export * from './redis.js';
 export * from './session.js';

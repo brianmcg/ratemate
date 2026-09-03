@@ -1,10 +1,15 @@
 import { type Static, Type } from 'typebox';
-import { accountSchema, type Role, userCreateBodySchema, userUpdateBodySchema } from 'schemas';
-import { pageResponseSchema } from '@api/utils/index.js';
+import {
+  accountSchema,
+  listResponseSchema,
+  type Role,
+  userCreateBodySchema,
+  userUpdateBodySchema,
+} from 'schemas';
 
 export { accountSchema, userCreateBodySchema, userUpdateBodySchema };
 
-export const accountListResponseSchema = pageResponseSchema(accountSchema);
+export const accountListResponseSchema = listResponseSchema(accountSchema);
 
 export const userParametersSchema = Type.Object({
   userId: Type.String({ format: 'uuid' }),

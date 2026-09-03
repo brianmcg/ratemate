@@ -28,14 +28,15 @@ const hotel = (overrides: Partial<Record<string, unknown>> = {}) => ({
   ...overrides,
 });
 
-function page<T>(items: T[]) {
-  return { items, nextCursor: null, hasMore: false, total: items.length };
+// The wire shape: every row, and nothing else.
+function list<T>(items: T[]) {
+  return { items };
 }
 
 function mockLists(hotels: object[], users: object[]) {
   server.use(
-    http.get(`${apiUrl}/hotels`, () => HttpResponse.json(page(hotels))),
-    http.get(`${apiUrl}/users`, () => HttpResponse.json(page(users))),
+    http.get(`${apiUrl}/hotels`, () => HttpResponse.json(list(hotels))),
+    http.get(`${apiUrl}/users`, () => HttpResponse.json(list(users))),
   );
 }
 

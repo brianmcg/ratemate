@@ -1,6 +1,5 @@
 import type { Static } from 'typebox';
-import { hotelBodySchema, hotelResponseSchema, type Role } from 'schemas';
-import { pageResponseSchema } from '@api/utils/index.js';
+import { hotelBodySchema, hotelResponseSchema, listResponseSchema, type Role } from 'schemas';
 
 export { hotelBodySchema, hotelResponseSchema };
 
@@ -31,5 +30,4 @@ export const toHotelResponse = (hotel: HotelSummary): Static<typeof hotelRespons
   updatedAt: hotel.updatedAt.toISOString(),
 });
 
-// A bare array cannot say whether more rows exist.
-export const hotelListResponseSchema = pageResponseSchema(hotelResponseSchema);
+export const hotelListResponseSchema = listResponseSchema(hotelResponseSchema);

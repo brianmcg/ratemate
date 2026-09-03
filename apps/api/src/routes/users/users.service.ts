@@ -1,17 +1,8 @@
-import { asc, count, eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type { AccountSummary, UserCreateBody, UserUpdateBody } from './users.schema.js';
 import type { Database } from '@api/db/index.js';
 import { hotels, users } from '@api/db/schema/index.js';
-import {
-  afterCursor,
-  collectPage,
-  decodeCursor,
-  EmailAlreadyRegistered,
-  hashPassword,
-  isConstraintViolation,
-  type Page,
-  type PaginationQuery,
-} from '@api/utils/index.js';
+import { EmailAlreadyRegistered, hashPassword, isConstraintViolation } from '@api/utils/index.js';
 
 // Matched by name, so another constraint on users is not reported as a
 // duplicate address. Mirrors auth.service.ts's own copy of this string.
@@ -39,24 +30,12 @@ const accountColumns = {
   updatedAt: users.updatedAt,
 };
 
-export const findAllUsers = async (
-  database: Database,
-  { limit, cursor, includeTotal }: PaginationQuery,
-): Promise<Page<AccountSummary>> => {
-  const seek = afterCursor(users.createdAt, users.id, decodeCursor('users', cursor));
-
-  const rowsQuery = database
+export const findAllUsers = async (database: Database): Promise<AccountSummary[]> =>
+  database
     .select(accountColumns)
     .from(users)
     .leftJoin(hotels, eq(hotels.ownerId, users.id))
-    .where(seek)
-    .orderBy(asc(users.createdAt), asc(users.id))
-    .limit(limit + 1);
-
-  const totalQuery = includeTotal ? database.select({ value: count() }).from(users) : undefined;
-
-  return collectPage('users', rowsQuery, totalQuery, limit);
-};
+    .orderBy(asc(users.createdAt), asc(users.id));
 
 export const findUserById = async (
   database: Database,

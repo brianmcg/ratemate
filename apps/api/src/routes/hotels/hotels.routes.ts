@@ -19,11 +19,10 @@ import {
   authenticate,
   errorResponse,
   hasPermission,
-  mapPage,
+  noQueryParametersSchema,
   HotelNotFound,
   MANAGE_ANY_HOTEL,
   OwnerRequired,
-  paginationQuerySchema,
   PermissionRequired,
   requirePermission,
   requireCsrf,
@@ -148,7 +147,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Hotels'],
         summary: 'List every hotel',
-        querystring: paginationQuerySchema,
+        querystring: noQueryParametersSchema,
         response: {
           200: hotelListResponseSchema,
           400: errorResponse[400],
@@ -160,9 +159,9 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const page = await findAllHotels(request.db, request.query);
+      const rows = await findAllHotels(request.db);
 
-      return mapPage(page, toHotelResponse);
+      return { items: rows.map((hotel) => toHotelResponse(hotel)) };
     },
   );
 
