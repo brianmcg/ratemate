@@ -235,10 +235,10 @@ describe('auth routes', () => {
     assert.equal(wrongPassword.statusCode, 401);
     assert.equal(unknownEmail.statusCode, 401);
 
-    const first = wrongPassword.json<ErrorResponse>();
-    const second = unknownEmail.json<ErrorResponse>();
-    assert.equal(first.message, second.message);
-    assert.equal(first.error, second.error);
+    const [first] = wrongPassword.json<ErrorResponse>().errors;
+    const [second] = unknownEmail.json<ErrorResponse>().errors;
+    assert.equal(first?.detail, second?.detail);
+    assert.equal(first?.title, second?.title);
   });
 
   test('login is case-insensitive on the address', async () => {
@@ -488,6 +488,6 @@ describe('auth routes', () => {
 
     const response = await register(valid);
 
-    assert.match(response.json<ErrorResponse>().message, /already registered/iv);
+    assert.match(String(response.json<ErrorResponse>().errors[0]?.detail), /already registered/iv);
   });
 });

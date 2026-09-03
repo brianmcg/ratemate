@@ -248,7 +248,7 @@ describe('the operator traversing the hotels tree', () => {
     });
 
     assert.equal(response.statusCode, 404);
-    assert.equal(response.json<ErrorResponse>().message, 'Hotel not found');
+    assert.equal(response.json<ErrorResponse>().errors[0]?.detail, 'Hotel not found');
   });
 
   test('400s for an id that is not a uuid', async () => {

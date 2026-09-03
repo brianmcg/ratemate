@@ -101,7 +101,7 @@ describe('app schema configuration', () => {
     });
 
     assert.equal(response.statusCode, 400);
-    assert.equal(response.json<ErrorResponse>().code, 'FST_ERR_VALIDATION');
+    assert.equal(response.json<ErrorResponse>().errors[0]?.code, 'FST_ERR_VALIDATION');
   });
 
   // A JSON body already carries real types, and the compilers coerce by default:
@@ -115,7 +115,7 @@ describe('app schema configuration', () => {
     });
 
     assert.equal(response.statusCode, 400);
-    assert.equal(response.json<ErrorResponse>().code, 'FST_ERR_VALIDATION');
+    assert.equal(response.json<ErrorResponse>().errors[0]?.code, 'FST_ERR_VALIDATION');
   });
 
   test('the query string is still coerced, because it can only carry text', async () => {
@@ -344,18 +344,18 @@ describe('openapi document', () => {
     assert.deepEqual(undocumented, []);
   });
 
-  // `requestId` is the envelope's own field. A response carrying it inline is a
+  // `errors` is the document's own field. A response carrying it inline is a
   // copy of the definition rather than a reference to it.
   test('references one Error definition rather than inlining it', () => {
     const inlined = errorResponses()
       .filter(({ response }) => {
         const schema = response.content?.['application/json'].schema;
 
-        return schema?.properties?.requestId !== undefined;
+        return schema?.properties?.errors !== undefined;
       })
       .map(({ where }) => where);
 
-    assert.deepEqual(Object.keys(document.components.schemas), ['Error']);
+    assert.deepEqual(Object.keys(document.components.schemas), ['ErrorDocument']);
     assert.deepEqual(inlined, []);
   });
 

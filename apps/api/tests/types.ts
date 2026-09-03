@@ -38,12 +38,17 @@ export type AccountResponse = {
 
 export type AccountListResponse = List<AccountResponse>;
 
-export type ErrorResponse = {
-  statusCode: number;
+export type ErrorObjectResponse = {
+  id: string;
+  status: string;
   code: string;
-  error: string;
-  message: string;
-  requestId: string;
+  title: string;
+  detail: string;
+  source?: { pointer?: string; parameter?: string; header?: string };
+};
+
+export type ErrorResponse = {
+  errors: ErrorObjectResponse[];
 };
 
 export type ReadyResponse = {

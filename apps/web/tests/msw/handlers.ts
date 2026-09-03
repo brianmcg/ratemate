@@ -1,21 +1,25 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
-import { ERROR_CODES, type ErrorResponse } from 'schemas';
+import { ERROR_CODES, type ErrorDocument } from 'schemas';
 
 // Matches api.ts's own default (VITE_API_URL is unset under Vitest).
 const apiUrl = 'http://localhost:8080/v1';
 
-// Builds a full envelope rather than the bare `{ code, message }` a test used
-// to hand-write: `ErrorResponse` requires `statusCode`/`error`/`requestId` too,
-// so a fixture cannot silently omit a field the client now reads. `code`
-// stays `string`, not `ErrorCode` — a Fastify code like `FST_ERR_VALIDATION`
-// is a legitimate body and is not in apps/api's own registry either.
+// Builds a full document rather than the bare `{ code, message }` a test used
+// to hand-write: `ErrorDocument` requires `id`/`status`/`title` too, so a
+// fixture cannot silently omit a field the client now reads. `code` stays
+// `string`, not `ErrorCode` — a Fastify code like `FST_ERR_VALIDATION` is a
+// legitimate body and is not in apps/api's own registry either.
 export const mockErrorResponse = (status: number, code: string, message: string) => {
-  const body: ErrorResponse = {
-    statusCode: status,
-    code,
-    error: 'Error',
-    message,
-    requestId: 'test-request-id',
+  const body: ErrorDocument = {
+    errors: [
+      {
+        id: 'test-request-id',
+        status: String(status),
+        code,
+        title: 'Error',
+        detail: message,
+      },
+    ],
   };
   return HttpResponse.json(body, { status });
 };

@@ -155,12 +155,20 @@ Every failure — on JSON:API routes and on `/v1/auth/*` and `/health` alike —
 - `status` is a string, per the specification.
 - `code` is `ERROR_CODES` from `packages/schemas`, unchanged. 0018's whole point — one vocabulary,
   branched on by name, never on prose — is the part worth keeping, and it survives intact.
-- `title` is the stable summary that does not change between occurrences; `detail` is the
-  per-occurrence message. Today's single `message` becomes `detail`, and `title` comes from the
-  declared error rather than the throw site.
+- `title` is the stable summary that does not change between occurrences, so it is the HTTP status
+  phrase — today's `error` field, renamed. `detail` is the per-occurrence message, today's
+  `message`. A per-code title was considered and rejected: `code` already carries the specific
+  identity and `detail` the specific prose, and `@fastify/error` keeps a declared message template
+  in a closure rather than on the instance, so a third vocabulary would have to be a second
+  registry, free to drift from both.
 - `source.pointer` is a JSON Pointer into the request document, so a body validation failure points
   at `/data/attributes/name`. Ajv's `instancePath` maps to it directly once bodies are documents.
   `source.parameter` names a rejected query parameter.
+- **A `source` MUST NOT name a key the caller invented.** A missing property is named, because the
+  schema's own `required` list is what names it. A rejected extra key is not, because that text is
+  the caller's: `apps/api/CLAUDE.md`'s rule that an error names the rule and never the key would
+  otherwise be lost the moment a pointer carried `additionalProperty`. An unknown key locates
+  nothing.
 
 **One error object per response.** The specification permits stopping at the first problem, and ajv
 is configured to do exactly that (`allErrors` is unset, hence false). Turning it on to report every

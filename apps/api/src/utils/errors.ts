@@ -2,13 +2,19 @@ import { STATUS_CODES } from 'node:http';
 import createError from '@fastify/error';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { Type } from 'typebox';
-import { ERROR_CODES, ERROR_SCHEMA_ID, errorResponseSchema } from 'schemas';
+import {
+  ERROR_CODES,
+  ERROR_SCHEMA_ID,
+  type ErrorDocument,
+  type ErrorObject,
+  errorDocumentSchema,
+} from 'schemas';
 
-// The envelope and its registration id are shared — apps/web reads the same
+// The document and its registration id are shared — apps/web reads the same
 // shape rather than a hand-copied one. Re-exported so a route file continues
 // to import it from here rather than reaching into `schemas` for wiring that
 // is only ever used inside this app.
-export { errorResponseSchema };
+export { errorDocumentSchema };
 
 // Written out at each route rather than spread in by a helper: a helper would
 // assert its own return type, and the response-code check would rest on that.
@@ -94,6 +100,58 @@ export const RateLimitExceeded = createError(
 
 const statusText = (statusCode: number) => STATUS_CODES[statusCode] ?? 'Error';
 
+// Where the failure is. A missing property is named because the schema's own
+// `required` list is what names it; a rejected extra key is not, because that
+// text is the caller's and would reach a frontend that may render it. An
+// unknown key therefore locates nothing.
+const sourceOf = (error: FastifyError): ErrorObject['source'] => {
+  const [failure] = error.validation ?? [];
+
+  if (failure === undefined) {
+    return undefined;
+  }
+
+  const missing = failure.params.missingProperty;
+  const path =
+    typeof missing === 'string' ? `${failure.instancePath}/${missing}` : failure.instancePath;
+
+  if (path === '') {
+    return undefined;
+  }
+
+  switch (error.validationContext) {
+    case 'body':
+      return { pointer: path };
+    case 'querystring':
+      return { parameter: path.slice(1) };
+    case 'headers':
+      return { header: path.slice(1) };
+    default:
+      return undefined;
+  }
+};
+
+// `status` is a string and `id` the request id, both as the specification
+// defines them. `title` is stable per status; `detail` carries the occurrence.
+const errorDocument = (
+  statusCode: number,
+  code: string,
+  detail: string,
+  requestId: string,
+  source?: ErrorObject['source'],
+): ErrorDocument => ({
+  errors: [
+    {
+      id: requestId,
+      status: String(statusCode),
+      code,
+      title: statusText(statusCode),
+      detail,
+      ...(source && { source }),
+    },
+  ],
+});
+
 export const errorHandler = (error: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
   const statusCode = error.statusCode ?? 500;
 
@@ -102,26 +160,24 @@ export const errorHandler = (error: FastifyError, request: FastifyRequest, reply
     // SQL. This MUST NOT be relaxed in development.
     request.log.error({ err: error }, 'request failed');
 
-    return reply.code(statusCode).send({
-      statusCode,
-      code: ERROR_CODES.INTERNAL,
-      error: statusText(statusCode),
-      message: statusText(statusCode),
-      requestId: request.id,
-    });
+    return reply
+      .code(statusCode)
+      .send(errorDocument(statusCode, ERROR_CODES.INTERNAL, statusText(statusCode), request.id));
   }
 
   // A 4xx message describes what the caller sent, so it passes through.
   request.log.info({ err: error }, 'request rejected');
 
-  return reply.code(statusCode).send({
-    statusCode,
-    // Fastify sets its own code on validation failures.
-    code: error.code ?? ERROR_CODES.UNSPECIFIED,
-    error: statusText(statusCode),
-    message: error.message,
-    requestId: request.id,
-  });
+  return reply.code(statusCode).send(
+    errorDocument(
+      statusCode,
+      // Fastify sets its own code on validation failures.
+      error.code ?? ERROR_CODES.UNSPECIFIED,
+      error.message,
+      request.id,
+      sourceOf(error),
+    ),
+  );
 };
 
 // Routed through the handler above rather than sending its own body: an unrouted

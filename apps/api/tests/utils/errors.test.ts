@@ -1,11 +1,20 @@
 /* oxlint-disable typescript/no-floating-promises -- node:test owns the promises describe() and test() return */
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
+import type { LightMyRequestResponse } from 'fastify';
 import { Type } from 'typebox';
 import type { AppInstance } from '@api/app.js';
 import { resetState, startTestApp } from '@tests/helpers.js';
 import { env, errorResponse, HotelNotFound } from '@api/utils/index.js';
-import type { ErrorResponse } from '@tests/types.js';
+import type { ErrorObjectResponse, ErrorResponse } from '@tests/types.js';
+
+const firstError = (response: LightMyRequestResponse): ErrorObjectResponse => {
+  const [first] = response.json<ErrorResponse>().errors;
+
+  assert.ok(first, 'a failure MUST carry at least one error object');
+
+  return first;
+};
 
 describe('error contract', () => {
   let app: AppInstance;
@@ -62,8 +71,9 @@ describe('error contract', () => {
     await app.close();
   });
 
-  const keysOf = (body: ErrorResponse) => Object.keys(body).toSorted();
-  const expected = ['code', 'error', 'message', 'requestId', 'statusCode'];
+  // `source` is deliberately absent: only a failure with a location carries one.
+  const keysOf = (error: ErrorObjectResponse) => Object.keys(error).toSorted();
+  const expected = ['code', 'detail', 'id', 'status', 'title'];
 
   test('a thrown error, a bad body, and an unrouted url share one shape', async () => {
     const responses = await Promise.all([
@@ -78,8 +88,15 @@ describe('error contract', () => {
       app.inject({ url: '/__throws' }),
     ]);
 
+    // Every failure is a document carrying exactly `errors`, and every error in
+    // one carries the five members that do not depend on what failed.
     assert.deepEqual(
-      responses.map((response) => keysOf(response.json<ErrorResponse>())),
+      responses.map((response) => Object.keys(response.json<ErrorResponse>())),
+      [['errors'], ['errors'], ['errors'], ['errors']],
+    );
+
+    assert.deepEqual(
+      responses.map((response) => expected.filter((key) => key in firstError(response))),
       [expected, expected, expected, expected],
     );
 
@@ -89,12 +106,25 @@ describe('error contract', () => {
     );
   });
 
+  // A pointer names where in the body the failure is, so a form can mark the
+  // field rather than re-deriving it from prose.
+  test('a body validation failure locates itself with a json pointer', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/__validates',
+      headers: { 'content-type': 'application/json' },
+      payload: { number: 'not a number' },
+    });
+
+    assert.deepEqual(firstError(response).source, { pointer: '/number' });
+  });
+
   // Prose is not an identifier. A client MUST be able to tell one 409 from
   // another without matching on a sentence that may be reworded.
   test('a deliberate error carries its own machine-readable code', async () => {
     const response = await app.inject({ url: '/__missing' });
 
-    assert.equal(response.json<ErrorResponse>().code, 'ERR_HOTEL_NOT_FOUND');
+    assert.equal(firstError(response).code, 'ERR_HOTEL_NOT_FOUND');
   });
 
   // Fastify sets this code itself, so the handler MUST pass it through.
@@ -106,7 +136,7 @@ describe('error contract', () => {
       payload: { number: 'not a number' },
     });
 
-    assert.equal(response.json<ErrorResponse>().code, 'FST_ERR_VALIDATION');
+    assert.equal(firstError(response).code, 'FST_ERR_VALIDATION');
   });
 
   // The key is the caller's, so echoing it puts attacker-chosen text in an
@@ -134,12 +164,12 @@ describe('error contract', () => {
       payload: { email: 'not-an-email', password: 'a-long-enough-password' },
     });
 
-    const body = response.json<ErrorResponse>();
+    const body = firstError(response);
 
     assert.equal(response.statusCode, 400);
-    assert.deepEqual(keysOf(body), expected);
+    assert.deepEqual(keysOf(body), [...expected, 'source'].toSorted());
     assert.equal(body.code, 'FST_ERR_VALIDATION');
-    assert.notEqual(body.requestId, '', 'the reqId the logs carry MUST survive serialization');
+    assert.notEqual(body.id, '', 'the reqId the logs carry MUST survive serialization');
   });
 
   // A 429 is the one error body this API does not raise itself, so a plugin
@@ -162,27 +192,27 @@ describe('error contract', () => {
       response = await login();
     }
 
-    const body = response.json<ErrorResponse>();
+    const body = firstError(response);
 
     assert.equal(response.statusCode, 429, 'the auth allowance MUST be spent by now');
     assert.deepEqual(keysOf(body), expected);
-    assert.equal(body.error, 'Too Many Requests');
+    assert.equal(body.title, 'Too Many Requests');
     // The plugin's default error carries no code, which the handler would report
     // as ERR_INTERNAL: a throttled client MUST NOT read a 429 as a server failure.
     assert.equal(body.code, 'ERR_RATE_LIMIT_EXCEEDED');
-    assert.match(body.message, /retry in/v);
+    assert.match(body.detail, /retry in/v);
   });
 
   // The serializer drops what the schema does not declare, so a declared 500 is
   // the one that truncates silently if the handler and the schema drift apart.
   test('a declared 500 keeps the whole error shape', async () => {
     const response = await app.inject({ url: '/__throws-declared' });
-    const body = response.json<ErrorResponse>();
+    const body = firstError(response);
 
     assert.equal(response.statusCode, 500);
     assert.deepEqual(keysOf(body), expected);
     assert.equal(body.code, 'ERR_INTERNAL');
-    assert.notEqual(body.requestId, '', 'the reqId the logs carry MUST survive serialization');
+    assert.notEqual(body.id, '', 'the reqId the logs carry MUST survive serialization');
     assert.doesNotMatch(response.payload, /hunter2|postgres:\/\//v);
   });
 
@@ -190,21 +220,21 @@ describe('error contract', () => {
   // declared RouteNotFound, and nothing else would catch the two drifting apart.
   test('an unrouted url carries a code too', async () => {
     const response = await app.inject({ url: '/v1/nope' });
-    const body = response.json<ErrorResponse>();
+    const body = firstError(response);
 
     assert.equal(body.code, 'ERR_ROUTE_NOT_FOUND');
-    assert.equal(body.message, 'Route GET:/v1/nope not found');
+    assert.equal(body.detail, 'Route GET:/v1/nope not found');
   });
 
   // ERR_INTERNAL on a 4xx tells a client to retry a request only it can fix, and
   // makes a plugin's sloppy 400 indistinguishable from a real failure in the logs.
   test('a 4xx raised without a code is not reported as the 5xx one', async () => {
     const response = await app.inject({ url: '/__codeless' });
-    const body = response.json<ErrorResponse>();
+    const body = firstError(response);
 
     assert.equal(response.statusCode, 400);
     assert.equal(body.code, 'ERR_UNSPECIFIED');
-    assert.equal(body.message, 'a plugin refused this');
+    assert.equal(body.detail, 'a plugin refused this');
   });
 
   // A 5xx MUST NOT disclose the underlying failure, and a driver's own code is
@@ -212,7 +242,7 @@ describe('error contract', () => {
   test('a 5xx reports a generic code, not the one it was thrown with', async () => {
     const response = await app.inject({ url: '/__throws' });
 
-    const body = response.json<ErrorResponse>();
+    const body = firstError(response);
     assert.equal(body.code, 'ERR_INTERNAL');
     assert.doesNotMatch(response.payload, /hunter2|postgres:\/\//v);
   });
@@ -225,21 +255,21 @@ describe('error contract', () => {
       payload: { number: 'not a number' },
     });
 
-    const body = response.json<ErrorResponse>();
+    const body = firstError(response);
 
     assert.equal(response.statusCode, 400);
-    assert.equal(body.error, 'Bad Request');
-    assert.match(body.message, /number/v);
+    assert.equal(body.title, 'Bad Request');
+    assert.match(body.detail, /number/v);
   });
 
   // A driver failure's message is the failing SQL, so a 5xx MUST NOT return it.
   test('a 5xx leaks nothing from the thrown error', async () => {
     const response = await app.inject({ url: '/__throws' });
-    const body = response.json<ErrorResponse>();
+    const body = firstError(response);
 
     assert.equal(response.statusCode, 500);
-    assert.equal(body.error, 'Internal Server Error');
-    assert.equal(body.message, 'Internal Server Error');
+    assert.equal(body.title, 'Internal Server Error');
+    assert.equal(body.detail, 'Internal Server Error');
 
     const serialised = JSON.stringify(body);
     const secrets = ['hunter2', 'postgres://', 'exploded', 'db:5432'];
@@ -251,13 +281,13 @@ describe('error contract', () => {
   test('every error carries the request id that the logs record', async () => {
     const response = await app.inject({ url: '/v1/nope' });
 
-    assert.match(response.json<ErrorResponse>().requestId, /^req-/v);
+    assert.match(firstError(response).id, /^req-/v);
   });
 
   test('an unrouted url reports the method and path', async () => {
     const response = await app.inject({ method: 'DELETE', url: '/v1/missing' });
 
     assert.equal(response.statusCode, 404);
-    assert.equal(response.json<ErrorResponse>().message, 'Route DELETE:/v1/missing not found');
+    assert.equal(firstError(response).detail, 'Route DELETE:/v1/missing not found');
   });
 });

@@ -13,8 +13,8 @@ import {
 } from '@api/routes/index.js';
 import {
   env,
+  errorDocumentSchema,
   errorHandler,
-  errorResponseSchema,
   logger,
   notFoundHandler,
   rateLimitPlugin,
@@ -63,7 +63,7 @@ export const buildApp = async () => {
 
   // MUST precede every route plugin: a route resolves Type.Ref against the
   // schemas registered when it was registered, not when it is served.
-  server.addSchema(errorResponseSchema);
+  server.addSchema(errorDocumentSchema);
 
   // MUST precede every route plugin: the generator inside collects a route as
   // that route registers. MUST follow helmet, so its UI carries the same policy.
