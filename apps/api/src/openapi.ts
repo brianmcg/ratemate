@@ -19,7 +19,7 @@ export const openapiOptions: SwaggerOptions = {
   openapi: {
     // 3.1, not the generator's 3.0 default: a nullable field renders as
     // `type: 'null'` inside an `anyOf`, which 3.0 has no spelling for and its
-    // schema refuses. Under 3.0 a generated client types an account's
+    // schema refuses. Under 3.0 a generated client types a session's
     // `hotelId` as a string and loses the null that means it owns none.
     openapi: '3.1.0',
     info: {

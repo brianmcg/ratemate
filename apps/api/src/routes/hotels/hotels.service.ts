@@ -31,8 +31,8 @@ const normalise = ({ name }: HotelBody): { name: string } => ({ name: name.trim(
 // The one join behind every hotel response, so the owner a hotel reports is
 // read the same way wherever it is read. Inner, not left: `hotels.owner_id` is
 // NOT NULL with an FK, so a hotel without an owner cannot exist and a left join
-// would imply one that can. `id` and `createdAt` stay top-level, because the
-// keyset cursor is built from them.
+// would imply one that can. `id` and `createdAt` stay top-level, alongside
+// `owner`, because the response schema reads them from there.
 const selectHotelsWithOwner = (database: Database) =>
   database
     .select({
