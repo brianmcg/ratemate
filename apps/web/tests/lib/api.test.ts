@@ -44,4 +44,48 @@ describe('api client error handling', () => {
 
     await expect(api.delete('/probe', 'csrf-token')).resolves.toBeUndefined();
   });
+
+  // A gateway or proxy failure, not this API: response.json() throws on an
+  // HTML body, and that MUST NOT escape request() as a raw SyntaxError.
+  it('turns a non-JSON error response into an ApiError, not a thrown SyntaxError', async () => {
+    server.use(
+      http.get(
+        `${baseUrl}/probe`,
+        () => new HttpResponse('<html>Bad Gateway</html>', { status: 502 }),
+      ),
+    );
+
+    const error: unknown = await api.get('/probe').catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    const apiError = error as ApiError;
+    expect(apiError.status).toBe(502);
+    expect(apiError.code).toBe(ERROR_CODES.UNKNOWN);
+  });
+
+  // Valid JSON, but not this envelope — code/message read off blind before
+  // Task 3, now refused by the shape guard instead.
+  it('treats JSON that is not an envelope as an unknown error', async () => {
+    server.use(
+      http.get(`${baseUrl}/probe`, () => HttpResponse.json({ unrelated: true }, { status: 500 })),
+    );
+
+    const error: unknown = await api.get('/probe').catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect((error as ApiError).code).toBe(ERROR_CODES.UNKNOWN);
+  });
+
+  // A 2xx whose body cannot be read is a failure, never a value: returning
+  // `undefined as T` would be a quieter defect than the SyntaxError it replaces.
+  it('rejects a 2xx with an unparseable body rather than resolving undefined', async () => {
+    server.use(http.get(`${baseUrl}/probe`, () => new HttpResponse('not json', { status: 200 })));
+
+    const error: unknown = await api.get('/probe').catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(ApiError);
+    const apiError = error as ApiError;
+    expect(apiError.status).toBe(200);
+    expect(apiError.code).toBe(ERROR_CODES.UNKNOWN);
+  });
 });

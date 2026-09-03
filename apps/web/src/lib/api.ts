@@ -31,6 +31,27 @@ type RequestOptions = {
   csrfToken?: string;
 };
 
+// Shape, not schema: `code`/`message` present as strings is enough to trust the
+// rest of the envelope. Running the full TypeBox schema here would validate a
+// response apps/api already validated on the way out, and would reject one
+// that gained a field.
+function isErrorResponse(value: unknown): value is ErrorResponse {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return typeof candidate.code === 'string' && typeof candidate.message === 'string';
+}
+
+// JSON has no `undefined`, so a successful parse can never produce it — this
+// sentinel is unambiguous. A non-JSON body (an HTML 502, a proxy timeout page)
+// MUST NOT throw out of request(): the caller gets an ApiError either way.
+async function parseJsonBody(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}
+
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
@@ -49,16 +70,23 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     return undefined as T;
   }
 
-  const data: unknown = await response.json();
+  const data = await parseJsonBody(response);
 
   if (!response.ok) {
-    const error = data as ErrorResponse;
+    const error = isErrorResponse(data) ? data : undefined;
     throw new ApiError(
       response.status,
-      error.code ?? ERROR_CODES.UNKNOWN,
-      error.message ?? 'Request failed',
-      error.requestId,
+      error?.code ?? ERROR_CODES.UNKNOWN,
+      error?.message ?? 'Request failed',
+      error?.requestId,
     );
+  }
+
+  // A 2xx whose body did not parse is a failure, not a value: handing the
+  // caller `undefined` typed as `T` would be a quieter defect than the
+  // SyntaxError it replaces.
+  if (data === undefined) {
+    throw new ApiError(response.status, ERROR_CODES.UNKNOWN, 'Request failed');
   }
 
   return data as T;
