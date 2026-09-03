@@ -21,9 +21,16 @@ export type HotelResponse = {
   included?: AccountResource[];
 };
 
+// A collection carries its own links; `next` is null on the last page.
+export type CollectionLinks = {
+  self: string;
+  next: string | null;
+};
+
 export type HotelListResponse = {
   data: HotelResource[];
   included?: AccountResource[];
+  links: CollectionLinks;
 };
 
 export type SessionResponse = {
@@ -55,6 +62,7 @@ export type AccountResponse = {
 
 export type AccountListResponse = {
   data: AccountResource[];
+  links: CollectionLinks;
 };
 
 export type ErrorObjectResponse = {

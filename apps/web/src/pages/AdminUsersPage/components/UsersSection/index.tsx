@@ -15,10 +15,13 @@ import {
 } from '@/components/ui/table';
 import UserFormDialog from './components/UserFormDialog';
 import ConfirmDeleteDialog from '@/components/common/ConfirmDeleteDialog';
+import LoadMore from '@/components/common/LoadMore';
 
 function UsersSection({ csrfToken }: { csrfToken: string }) {
   const { t } = useTranslation();
   const users = useUsers();
+  // The pages, flattened: a table renders rows, not the pages they arrived in.
+  const rows = users.data?.pages.flatMap((page) => page.rows) ?? [];
   const deleteUser = useDeleteUser(csrfToken);
   const [editing, setEditing] = useState<Account | null | 'new'>(null);
   const [deleting, setDeleting] = useState<Account | null>(null);
@@ -36,12 +39,12 @@ function UsersSection({ csrfToken }: { csrfToken: string }) {
       <CardContent>
         {users.isPending && <p>{t('common.loading')}</p>}
         {users.isError && <p className="text-destructive">{t('admin.common.errors.loadFailed')}</p>}
-        {users.data && users.data.length === 0 && (
+        {users.data && rows.length === 0 && (
           <p className="text-muted-foreground">
             <Translate i18nKey="admin.users.empty" />
           </p>
         )}
-        {users.data && users.data.length > 0 && (
+        {users.data && rows.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
@@ -60,7 +63,7 @@ function UsersSection({ csrfToken }: { csrfToken: string }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {users.data.map((user) => (
+              {rows.map((user) => (
                 <TableRow key={user.id}>
                   <TableCell>{user.name}</TableCell>
                   <TableCell>{user.email}</TableCell>
@@ -78,6 +81,11 @@ function UsersSection({ csrfToken }: { csrfToken: string }) {
             </TableBody>
           </Table>
         )}
+        <LoadMore
+          hasMore={users.hasNextPage}
+          isLoading={users.isFetchingNextPage}
+          onLoadMore={() => void users.fetchNextPage()}
+        />
       </CardContent>
 
       <UserFormDialog

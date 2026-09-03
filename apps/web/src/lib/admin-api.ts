@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
   AccountCollectionDocument,
   AccountDocument,
@@ -11,10 +11,10 @@ import type {
 import { api } from '@/lib/api';
 import {
   accountFrom,
-  accountsFrom,
+  accountPageFrom,
   hotelCreateDocument,
   hotelFrom,
-  hotelsWithOwnerFrom,
+  hotelPageFrom,
   hotelUpdateDocument,
   userCreateDocument,
   userUpdateDocument,
@@ -23,22 +23,38 @@ import {
 const hotelsKey = ['admin', 'hotels'] as const;
 const usersKey = ['admin', 'users'] as const;
 
-// Both collections answer whole, so a screen reading one never has to ask
-// whether it is looking at all of it — see spec 0017. The hotels table renders
-// the owner's name, so it asks for the owner: without the include a hotel
-// response names one only by id.
+// Both collections page, so a screen reads them a page at a time and follows
+// `links.next` rather than building the next query itself — see spec 0020. The
+// hotels table renders the owner's name, so it asks for the owner: without the
+// include a hotel response names one only by linkage.
+const hotelsFirstPage = '/hotels?include=owner';
+const usersFirstPage = '/users';
+
 export function useHotels() {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: hotelsKey,
-    queryFn: async () =>
-      hotelsWithOwnerFrom(await api.get<HotelCollectionDocument>('/hotels?include=owner')),
+    queryFn: async ({ pageParam }) =>
+      hotelPageFrom(
+        pageParam === hotelsFirstPage
+          ? await api.get<HotelCollectionDocument>(pageParam)
+          : await api.follow<HotelCollectionDocument>(pageParam),
+      ),
+    initialPageParam: hotelsFirstPage,
+    getNextPageParam: (page: { next: string | null }) => page.next,
   });
 }
 
 export function useUsers() {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: usersKey,
-    queryFn: async () => accountsFrom(await api.get<AccountCollectionDocument>('/users')),
+    queryFn: async ({ pageParam }) =>
+      accountPageFrom(
+        pageParam === usersFirstPage
+          ? await api.get<AccountCollectionDocument>(pageParam)
+          : await api.follow<AccountCollectionDocument>(pageParam),
+      ),
+    initialPageParam: usersFirstPage,
+    getNextPageParam: (page: { next: string | null }) => page.next,
   });
 }
 

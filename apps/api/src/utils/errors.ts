@@ -90,6 +90,14 @@ export const HotelAlreadyOwned = createError(
   409,
 );
 
+// A cursor is client input, so a malformed one is refused rather than seeked
+// with. 400: it is the request that is wrong, not the state it names.
+export const InvalidCursor = createError(
+  ERROR_CODES.INVALID_CURSOR,
+  'That page cursor is not one this API issued',
+  400,
+);
+
 // The three identity rules a write document MUST satisfy. Each is a refusal the
 // specification names, and none is a validation failure: the schema accepts the
 // document, and the endpoint it was sent to is what makes it wrong.

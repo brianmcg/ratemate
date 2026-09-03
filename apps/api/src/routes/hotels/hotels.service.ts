@@ -1,8 +1,13 @@
-import { asc, eq } from 'drizzle-orm';
+import { desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { HotelBody, HotelInclude, HotelSummary } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
-import { HotelAlreadyOwned, isConstraintViolation, UserNotFound } from '@api/utils/index.js';
+import {
+  type Cursor,
+  HotelAlreadyOwned,
+  isConstraintViolation,
+  UserNotFound,
+} from '@api/utils/index.js';
 
 // A second hotel for the same owner is this constraint; an owner id naming
 // nobody is this one. Matched by name, so a future constraint on the table
@@ -136,9 +141,21 @@ export const deleteOwnHotel = async (database: Database, hotelId: string): Promi
   await database.delete(hotels).where(eq(hotels.id, hotelId));
 };
 
+// A row-value comparison, which Postgres satisfies from the composite index in
+// one descent — not the OR-of-ANDs a hand-expanded version would be. Newest
+// first, so the seek runs backwards through the same index.
+const before = (cursor: Cursor): SQL =>
+  sql`(${hotels.createdAt}, ${hotels.id}) < (${cursor.createdAt.toISOString()}::timestamptz, ${cursor.id}::uuid)`;
+
 // Unscoped, and the only query here that is. Reachable only by the operator.
+// `limit` is the page size plus one: the extra row is what says whether another
+// page exists, at no cost of a second statement.
 export const findAllHotels = async (
   database: Database,
   include: HotelInclude,
+  page: { limit: number; after?: Cursor },
 ): Promise<HotelSummary[]> =>
-  selectHotels(database, include).orderBy(asc(hotels.createdAt), asc(hotels.id));
+  selectHotels(database, include)
+    .where(page.after ? before(page.after) : undefined)
+    .orderBy(desc(hotels.createdAt), desc(hotels.id))
+    .limit(page.limit);

@@ -15,11 +15,15 @@ import {
 } from '@/components/ui/table';
 import HotelFormDialog from './components/HotelFormDialog';
 import ConfirmDeleteDialog from '@/components/common/ConfirmDeleteDialog';
+import LoadMore from '@/components/common/LoadMore';
 
 function HotelsSection({ csrfToken }: { csrfToken: string }) {
   const { t } = useTranslation();
   const hotels = useHotels();
   const users = useUsers();
+  // The pages, flattened: a table renders rows, not the pages they arrived in.
+  const rows = hotels.data?.pages.flatMap((page) => page.rows) ?? [];
+  const owners = users.data?.pages.flatMap((page) => page.rows) ?? [];
   const deleteHotel = useDeleteHotel(csrfToken);
   const [editing, setEditing] = useState<HotelWithOwner | null | 'new'>(null);
   const [deleting, setDeleting] = useState<HotelWithOwner | null>(null);
@@ -39,12 +43,12 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
         {hotels.isError && (
           <p className="text-destructive">{t('admin.common.errors.loadFailed')}</p>
         )}
-        {hotels.data && hotels.data.length === 0 && (
+        {hotels.data && rows.length === 0 && (
           <p className="text-muted-foreground">
             <Translate i18nKey="admin.hotels.empty" />
           </p>
         )}
-        {hotels.data && hotels.data.length > 0 && (
+        {hotels.data && rows.length > 0 && (
           <Table>
             <TableHeader>
               <TableRow>
@@ -60,7 +64,7 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {hotels.data.map((hotel) => (
+              {rows.map((hotel) => (
                 <TableRow key={hotel.id}>
                   <TableCell>{hotel.name}</TableCell>
                   <TableCell>{hotel.owner.name}</TableCell>
@@ -77,6 +81,11 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
             </TableBody>
           </Table>
         )}
+        <LoadMore
+          hasMore={hotels.hasNextPage}
+          isLoading={hotels.isFetchingNextPage}
+          onLoadMore={() => void hotels.fetchNextPage()}
+        />
       </CardContent>
 
       <HotelFormDialog
@@ -85,7 +94,7 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
           if (!open) setEditing(null);
         }}
         hotel={editing === 'new' ? null : editing}
-        users={users.data ?? []}
+        users={owners}
         csrfToken={csrfToken}
       />
 

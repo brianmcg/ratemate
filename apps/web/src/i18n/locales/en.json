@@ -2,6 +2,7 @@
   "common": {
     "appName": "RateMate",
     "loading": "Loading…",
+    "loadMore": "Load more",
     "logOut": "Log out"
   },
   "login": {

@@ -1,7 +1,9 @@
 import { type Static, Type } from 'typebox';
 import { type Account, ACCOUNT_TYPE, accountResourceSchema } from './account.js';
 import {
+  collectionLinksSchema,
   linkageSchema,
+  pageQueryProperties,
   relationshipSchema,
   requestIdSchema,
   requestTypeSchema,
@@ -14,17 +16,27 @@ export const HOTEL_TYPE = 'hotels';
 // says so and any other value is a 400 rather than a word quietly ignored.
 export const HOTEL_INCLUDES = ['owner'] as const;
 
-// What the two hotel reads accept. Strict: a hotel id belongs in the path,
-// where it is authorized, so one here is a 400.
-export const hotelQuerySchema = Type.Object(
-  {
-    include: Type.Optional(
-      Type.Enum(HOTEL_INCLUDES, {
-        description:
-          'Expand the named relation. Without it the response names the owner by linkage alone.',
-      }),
-    ),
-  },
+const includeQueryProperty = {
+  include: Type.Optional(
+    Type.Enum(HOTEL_INCLUDES, {
+      description:
+        'Expand the named relation. Without it the response names the owner by linkage alone.',
+    }),
+  ),
+};
+
+// What a single hotel read accepts. Strict: a hotel id belongs in the path,
+// where it is authorized, so one here is a 400 — and a single resource has no
+// page, so a `page` member here is one too.
+export const hotelQuerySchema = Type.Object(includeQueryProperty, {
+  additionalProperties: false,
+});
+
+// The collection additionally pages. `sort` is deliberately absent, so `?sort=`
+// is a 400 rather than a parameter answered as though it had been honoured:
+// the ordering is fixed at `(created_at, id)`, which is what a cursor encodes.
+export const hotelCollectionQuerySchema = Type.Object(
+  { ...includeQueryProperty, ...pageQueryProperties },
   { additionalProperties: false },
 );
 
@@ -61,10 +73,11 @@ export const hotelCollectionDocumentSchema = Type.Object(
   {
     data: Type.Array(hotelResourceSchema),
     included: Type.Optional(Type.Array(accountResourceSchema)),
+    links: collectionLinksSchema,
   },
   {
     description:
-      'Every hotel there is, oldest first, with each distinct owner included once when the read asked for one.',
+      'One page of hotels, newest first, with each distinct owner included once when the read asked for one.',
   },
 );
 

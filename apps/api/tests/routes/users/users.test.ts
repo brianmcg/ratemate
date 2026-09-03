@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { eq } from 'drizzle-orm';
+import type { LightMyRequestResponse } from 'fastify';
 import type { AppInstance } from '@api/app.js';
 import { hotels, users } from '@api/db/schema/index.js';
 import {
@@ -76,8 +77,7 @@ describe('account listing', () => {
     ]);
   });
 
-  // The listing is complete, so a caller never has to ask for the rest of it.
-  test('lists every account in one response', async () => {
+  test('lists accounts, and says when a page ends the collection', async () => {
     await tenant('first@example.com', 'Seaview');
     await tenant('second@example.com', 'Hillside');
     const admin = await loginAsAdmin(app);
@@ -91,26 +91,72 @@ describe('account listing', () => {
       3,
       'each exactly once',
     );
-    assert.deepEqual(Object.keys(body), ['data'], 'the response carries nothing but the rows');
+    assert.equal(body.links.next, null);
+    assert.deepEqual(Object.keys(body).toSorted(), ['data', 'links']);
   });
 
-  test('returns every account, well past what a page would have held', async () => {
+  // Rows written in one statement share `created_at` to the millisecond, so the
+  // ordering among them falls to the id tiebreak — which is random. The column
+  // is set rather than trusted to the clock.
+  test('pages through every account exactly once, newest first', async () => {
     const admin = await loginAsAdmin(app);
     await app.db.insert(users).values(
-      Array.from({ length: 120 }, (_, index) => ({
+      Array.from({ length: 7 }, (_, index) => ({
         email: `account${index}@example.com`,
         name: `Account ${index}`,
         passwordHash: 'not-a-real-hash',
+        createdAt: new Date(Date.UTC(2026, 0, 1 + index)),
       })),
     );
 
-    const response = await app.inject({ url: '/v1/users', headers: { cookie: admin.cookie } });
+    const seen: string[] = [];
+    let url: string | null = '/v1/users?page%5Bsize%5D=3';
 
-    assert.equal(response.json<AccountListResponse>().data.length, 121, 'the 120 plus the admin');
+    while (url !== null) {
+      // oxlint-disable-next-line no-await-in-loop -- each page names the next
+      const page: LightMyRequestResponse = await app.inject({
+        url,
+        headers: { cookie: admin.cookie },
+      });
+      const body = page.json<AccountListResponse>();
+
+      seen.push(...body.data.map((account) => account.attributes.name));
+      url = body.links.next;
+    }
+
+    assert.equal(new Set(seen).size, seen.length, 'no row is served twice');
+    // The operator's own account was created just now, so it sorts newest.
+    assert.deepEqual(
+      seen.filter((name) => name.startsWith('Account ')),
+      ['Account 6', 'Account 5', 'Account 4', 'Account 3', 'Account 2', 'Account 1', 'Account 0'],
+    );
+  });
+
+  test('a cursor this API did not issue is refused', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      url: '/v1/users?page%5Bcursor%5D=not-a-cursor',
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json<ErrorResponse>().errors[0]?.code, 'ERR_INVALID_CURSOR');
+  });
+
+  test('a page larger than the maximum is refused, not clamped', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      url: '/v1/users?page%5Bsize%5D=101',
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(response.statusCode, 400);
   });
 
   // The schema is strict, so a paging parameter is refused rather than ignored.
-  for (const query of ['limit=1', 'cursor=abc', 'offset=1', 'includeTotal=true']) {
+  for (const query of ['limit=1', 'cursor=abc', 'offset=1', 'sort=name', 'page%5Bnumber%5D=2']) {
     test(`?${query} is refused, not quietly ignored`, async () => {
       const admin = await loginAsAdmin(app);
 

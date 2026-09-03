@@ -6,6 +6,7 @@ import {
   hotelCreateDocumentSchema,
   type HotelCollectionDocument,
   hotelCollectionDocumentSchema,
+  hotelCollectionQuerySchema,
   type HotelDocument,
   hotelDocumentSchema,
   hotelQuerySchema,
@@ -20,6 +21,7 @@ import { selfLink } from '@api/utils/index.js';
 
 export {
   hotelCollectionDocumentSchema,
+  hotelCollectionQuerySchema,
   hotelCreateDocumentSchema,
   hotelDocumentSchema,
   hotelQuerySchema,
@@ -101,11 +103,15 @@ export const toHotelDocument = (hotel: HotelSummary): HotelDocument => {
   return { data: toHotelResource(hotel), ...(included.length > 0 && { included }) };
 };
 
-export const toHotelCollectionDocument = (hotels: HotelSummary[]): HotelCollectionDocument => {
+export const toHotelCollectionDocument = (
+  hotels: HotelSummary[],
+  links: HotelCollectionDocument['links'],
+): HotelCollectionDocument => {
   const included = includedOwners(hotels);
 
   return {
     data: hotels.map((hotel) => toHotelResource(hotel)),
     ...(included.length > 0 && { included }),
+    links,
   };
 };

@@ -6,6 +6,7 @@ import {
   type AccountDocument,
   accountDocumentSchema,
   type AccountResource,
+  accountCollectionQuerySchema,
   accountResourceSchema,
   type Role,
   userCreateDocumentSchema,
@@ -15,6 +16,7 @@ import { selfLink } from '@api/utils/index.js';
 
 export {
   accountCollectionDocumentSchema,
+  accountCollectionQuerySchema,
   accountDocumentSchema,
   accountResourceSchema,
   userCreateDocumentSchema,
@@ -59,6 +61,8 @@ export const toAccountDocument = (account: AccountSummary): AccountDocument => (
 
 export const toAccountCollectionDocument = (
   accounts: AccountSummary[],
+  links: AccountCollectionDocument['links'],
 ): AccountCollectionDocument => ({
   data: accounts.map((account) => toAccountResource(account)),
+  links,
 });

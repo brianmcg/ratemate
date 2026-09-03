@@ -1,8 +1,13 @@
-import { asc, eq } from 'drizzle-orm';
+import { desc, eq, sql, type SQL } from 'drizzle-orm';
 import type { AccountSummary, UserCreateBody, UserUpdateBody } from './users.schema.js';
 import type { Database } from '@api/db/index.js';
 import { users } from '@api/db/schema/index.js';
-import { EmailAlreadyRegistered, hashPassword, isConstraintViolation } from '@api/utils/index.js';
+import {
+  type Cursor,
+  EmailAlreadyRegistered,
+  hashPassword,
+  isConstraintViolation,
+} from '@api/utils/index.js';
 
 // Matched by name, so another constraint on users is not reported as a
 // duplicate address. Mirrors auth.service.ts's own copy of this string.
@@ -30,8 +35,22 @@ const accountColumns = {
   updatedAt: users.updatedAt,
 };
 
-export const findAllUsers = async (database: Database): Promise<AccountSummary[]> =>
-  database.select(accountColumns).from(users).orderBy(asc(users.createdAt), asc(users.id));
+// The same seek as hotels, against this table's own `(created_at, id)` index.
+const before = (cursor: Cursor): SQL =>
+  sql`(${users.createdAt}, ${users.id}) < (${cursor.createdAt.toISOString()}::timestamptz, ${cursor.id}::uuid)`;
+
+// `limit` is the page size plus one: the extra row is what says whether another
+// page exists.
+export const findAllUsers = async (
+  database: Database,
+  page: { limit: number; after?: Cursor },
+): Promise<AccountSummary[]> =>
+  database
+    .select(accountColumns)
+    .from(users)
+    .where(page.after ? before(page.after) : undefined)
+    .orderBy(desc(users.createdAt), desc(users.id))
+    .limit(page.limit);
 
 export const findUserById = async (
   database: Database,

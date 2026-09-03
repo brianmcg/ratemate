@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { Type } from 'typebox';
 import {
   hotelCollectionDocumentSchema,
+  hotelCollectionQuerySchema,
   hotelCreateDocumentSchema,
   hotelDocumentSchema,
   hotelQuerySchema,
@@ -19,11 +20,13 @@ import {
 } from './hotels.service.js';
 import { sessionAndCsrf } from '@api/openapi.js';
 import { hotelScopeParametersSchema, resolveHotelScope } from '@api/routes/scope.js';
-import { HOTEL_TYPE } from 'schemas';
+import { HOTEL_TYPE, PAGE_SIZE_DEFAULT } from 'schemas';
 import {
   assertCreateDocument,
   assertUpdateDocument,
   authenticate,
+  collectionLinks,
+  decodeCursor,
   errorResponse,
   hasPermission,
   noQueryParametersSchema,
@@ -34,6 +37,7 @@ import {
   requirePermission,
   requireCsrf,
   selfLink,
+  takePage,
 } from '@api/utils/index.js';
 
 // The scope hook is registered once here, so a route added beneath it inherits
@@ -166,8 +170,8 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       preHandler: requirePermission(MANAGE_ANY_HOTEL),
       schema: {
         tags: ['Hotels'],
-        summary: 'List every hotel',
-        querystring: hotelQuerySchema,
+        summary: 'List hotels, newest first',
+        querystring: hotelCollectionQuerySchema,
         response: {
           200: hotelCollectionDocumentSchema,
           400: errorResponse[400],
@@ -179,9 +183,15 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const rows = await findAllHotels(request.db, request.query.include);
+      const size = request.query['page[size]'] ?? PAGE_SIZE_DEFAULT;
+      const cursor = request.query['page[cursor]'];
+      const rows = await findAllHotels(request.db, request.query.include, {
+        limit: size + 1,
+        ...(cursor !== undefined && { after: decodeCursor(cursor) }),
+      });
+      const { rows: page, next } = takePage(rows, size);
 
-      return toHotelCollectionDocument(rows);
+      return toHotelCollectionDocument(page, collectionLinks(request.url, next));
     },
   );
 

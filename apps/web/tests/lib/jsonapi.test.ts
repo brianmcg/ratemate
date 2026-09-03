@@ -15,6 +15,9 @@ const ownerResource = (id: string, name: string) => ({
   links: { self: `/v1/users/${id}` },
 });
 
+// A collection document always carries its own links; `next` is null at the end.
+const lastPage = { self: '/v1/hotels', next: null };
+
 const hotelResource = (id: string, ownerId: string, name: string) => ({
   type: 'hotels' as const,
   id,
@@ -59,6 +62,7 @@ describe('deserializing a document', () => {
     const document: HotelCollectionDocument = {
       data: [hotelResource('h1', 'u2', 'Seaview'), hotelResource('h2', 'u1', 'Hillside')],
       included: [ownerResource('u1', 'First'), ownerResource('u2', 'Second')],
+      links: lastPage,
     };
 
     expect(hotelsFrom(document).map((hotel) => [hotel.id, hotel.owner?.name])).toEqual([
@@ -73,6 +77,7 @@ describe('deserializing a document', () => {
     const document: HotelCollectionDocument = {
       data: [hotelResource('h1', 'u1', 'Seaview'), hotelResource('h2', 'u1', 'Hillside')],
       included: [ownerResource('u1', 'First')],
+      links: lastPage,
     };
 
     const [first, second] = hotelsFrom(document);
@@ -84,6 +89,7 @@ describe('deserializing a document', () => {
   it('flattens a collection of accounts', () => {
     const document: AccountCollectionDocument = {
       data: [ownerResource('u1', 'First'), ownerResource('u2', 'Second')],
+      links: { self: '/v1/users', next: null },
     };
 
     expect(accountsFrom(document)).toEqual([
@@ -111,7 +117,10 @@ describe('deserializing a document', () => {
 // undefined names, with nothing saying why.
 describe('a document that ignored the include', () => {
   it('fails rather than handing back a hotel with no owner', () => {
-    const document: HotelCollectionDocument = { data: [hotelResource('h1', 'u1', 'Seaview')] };
+    const document: HotelCollectionDocument = {
+      data: [hotelResource('h1', 'u1', 'Seaview')],
+      links: lastPage,
+    };
 
     expect(() => hotelsWithOwnerFrom(document)).toThrow(/without the owner/);
   });

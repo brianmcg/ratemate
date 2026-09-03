@@ -28,6 +28,11 @@ function document(data: object | object[]) {
   return { data };
 }
 
+// A collection additionally carries its own links. `next: null` is one page.
+function collection(data: object[], next: string | null = null) {
+  return { data, links: { self: '/v1/users', next } };
+}
+
 // What a write sends: the primary data of the document the client built.
 type SentDocument = { data: { type: string; id?: string; attributes: Record<string, unknown> } };
 
@@ -35,7 +40,7 @@ type SentDocument = { data: { type: string; id?: string; attributes: Record<stri
 // MSW with onUnhandledRequest: 'error', so this page requesting hotels at all
 // fails the suite on its own, rather than needing its own assertion for it.
 function mockLists(users: object[]) {
-  server.use(http.get(`${apiUrl}/users`, () => HttpResponse.json(document(users))));
+  server.use(http.get(`${apiUrl}/users`, () => HttpResponse.json(collection(users))));
 }
 
 function renderSection() {

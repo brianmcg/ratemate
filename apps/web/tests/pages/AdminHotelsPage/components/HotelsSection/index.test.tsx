@@ -63,6 +63,12 @@ function document(data: object | object[], included: object[] = []) {
   return { data, ...(included.length > 0 && { included }) };
 }
 
+// A collection additionally carries its own links. `next: null` is one page,
+// which is what these tests are about; paging itself is covered in lib tests.
+function collection(data: object[], included: object[] = [], next: string | null = null) {
+  return { ...document(data, included), links: { self: '/v1/hotels', next } };
+}
+
 // The owner column is rendered from the hotel's own response, so the request
 // MUST ask for it. Captured here rather than asserted per test.
 let hotelsRequestUrl: string | undefined;
@@ -71,14 +77,15 @@ function mockLists(
   hotels: object[],
   users: object[],
   owners = hotels.length > 0 ? [account()] : [],
+  usersNext: string | null = null,
 ) {
   hotelsRequestUrl = undefined;
   server.use(
     http.get(`${apiUrl}/hotels`, ({ request }) => {
       hotelsRequestUrl = request.url;
-      return HttpResponse.json(document(hotels, owners));
+      return HttpResponse.json(collection(hotels, owners));
     }),
-    http.get(`${apiUrl}/users`, () => HttpResponse.json(document(users))),
+    http.get(`${apiUrl}/users`, () => HttpResponse.json(collection(users, [], usersNext))),
   );
 }
 
@@ -132,6 +139,31 @@ describe('HotelsSection', () => {
     await user.click(screen.getByRole('combobox'));
 
     expect(await screen.findByText('Account 119 (account119@example.com)')).toBeInTheDocument();
+  });
+
+  // Reaching the end of the table is what asks for the next page. The observer
+  // stub in tests/setup.ts reports the control as visible the moment it mounts,
+  // which is what a list scrolled to its end looks like.
+  it('loads the next page when the end of the table comes into view', async () => {
+    const second = '/v1/hotels?include=owner&page%5Bcursor%5D=next';
+    server.use(
+      http.get(`${apiUrl}/hotels`, ({ request }) =>
+        HttpResponse.json(
+          request.url.includes('page%5Bcursor%5D')
+            ? collection([hotel({ id: 'h2', name: 'Hillside' })], [account()])
+            : collection([hotel()], [account()], second),
+        ),
+      ),
+      http.get(`${apiUrl}/users`, () => HttpResponse.json(collection([account()]))),
+    );
+    renderSection();
+
+    expect(await screen.findByText('Seaview')).toBeInTheDocument();
+    expect(await screen.findByText('Hillside')).toBeInTheDocument();
+    // The last page says there is no more, so the control goes away with it.
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: 'Load more' })).not.toBeInTheDocument();
+    });
   });
 
   it('creates a hotel for the selected owner', async () => {

@@ -96,3 +96,17 @@ export const userCreateDocument = (body: UserCreateBody): UserCreateDocument => 
 export const userUpdateDocument = (id: string, body: UserUpdateBody): UserUpdateDocument => ({
   data: { type: ACCOUNT_TYPE, id, attributes: body },
 });
+
+// One page of a collection: its rows, and the link to the page after it. `next`
+// is `null` at the end, which is what stops an infinite query asking for more.
+export type Page<T> = { rows: T[]; next: string | null };
+
+export const accountPageFrom = (document: AccountCollectionDocument): Page<Account> => ({
+  rows: accountsFrom(document),
+  next: document.links.next,
+});
+
+export const hotelPageFrom = (document: HotelCollectionDocument): Page<HotelWithOwner> => ({
+  rows: hotelsWithOwnerFrom(document),
+  next: document.links.next,
+});

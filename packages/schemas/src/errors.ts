@@ -21,6 +21,9 @@ export const ERROR_CODES = {
   // id that is not the resource the path addresses.
   RESOURCE_TYPE_MISMATCH: 'ERR_RESOURCE_TYPE_MISMATCH',
   RESOURCE_ID_MISMATCH: 'ERR_RESOURCE_ID_MISMATCH',
+  // A cursor that did not come from this API's own `links.next`. It is client
+  // input, so it MUST NOT reach a query.
+  INVALID_CURSOR: 'ERR_INVALID_CURSOR',
   // The server assigns ids. A create naming its own is refused rather than
   // honoured or quietly ignored.
   CLIENT_ID_UNSUPPORTED: 'ERR_CLIENT_ID_UNSUPPORTED',

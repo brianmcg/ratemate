@@ -1,5 +1,11 @@
 import { type Static, Type } from 'typebox';
-import { requestIdSchema, requestTypeSchema, selfLinkSchema } from './document.js';
+import {
+  collectionLinksSchema,
+  pageQueryProperties,
+  requestIdSchema,
+  requestTypeSchema,
+  selfLinkSchema,
+} from './document.js';
 import { emailSchema } from './email.js';
 import { roleSchema } from './roles.js';
 
@@ -33,8 +39,15 @@ export const accountDocumentSchema = Type.Object(
 );
 
 export const accountCollectionDocumentSchema = Type.Object(
-  { data: Type.Array(accountResourceSchema) },
-  { description: 'Every account there is, oldest first.' },
+  { data: Type.Array(accountResourceSchema), links: collectionLinksSchema },
+  { description: 'One page of accounts, newest first.' },
+);
+
+// `sort` is deliberately absent, so `?sort=` is a 400 rather than a parameter
+// answered as though it had been honoured.
+export const accountCollectionQuerySchema = Type.Object(
+  { ...pageQueryProperties },
+  { additionalProperties: false },
 );
 
 export type AccountResource = Static<typeof accountResourceSchema>;

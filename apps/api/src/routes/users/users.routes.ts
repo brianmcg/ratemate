@@ -2,6 +2,7 @@ import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { Type } from 'typebox';
 import {
   accountCollectionDocumentSchema,
+  accountCollectionQuerySchema,
   accountDocumentSchema,
   toAccountCollectionDocument,
   toAccountDocument,
@@ -15,15 +16,17 @@ import {
   assertCreateDocument,
   assertUpdateDocument,
   authenticate,
+  collectionLinks,
+  decodeCursor,
   errorResponse,
   MANAGE_ANY_USER,
-  noQueryParametersSchema,
   requireCsrf,
   requirePermission,
   selfLink,
+  takePage,
   UserNotFound,
 } from '@api/utils/index.js';
-import { ACCOUNT_TYPE } from 'schemas';
+import { ACCOUNT_TYPE, PAGE_SIZE_DEFAULT } from 'schemas';
 
 // Not hotel-scoped, so it sits outside the hotels tree with its own guard.
 export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -36,8 +39,8 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     {
       schema: {
         tags: ['Users'],
-        summary: 'List every account',
-        querystring: noQueryParametersSchema,
+        summary: 'List accounts, newest first',
+        querystring: accountCollectionQuerySchema,
         response: {
           200: accountCollectionDocumentSchema,
           400: errorResponse[400],
@@ -49,9 +52,15 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const rows = await findAllUsers(request.db);
+      const size = request.query['page[size]'] ?? PAGE_SIZE_DEFAULT;
+      const cursor = request.query['page[cursor]'];
+      const rows = await findAllUsers(request.db, {
+        limit: size + 1,
+        ...(cursor !== undefined && { after: decodeCursor(cursor) }),
+      });
+      const { rows: page, next } = takePage(rows, size);
 
-      return toAccountCollectionDocument(rows);
+      return toAccountCollectionDocument(page, collectionLinks(request.url, next));
     },
   );
 

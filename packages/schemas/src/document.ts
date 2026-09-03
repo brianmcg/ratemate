@@ -39,3 +39,40 @@ export const linkageSchema = <T extends string>(type: T) =>
 export const requestTypeSchema = Type.String();
 
 export const requestIdSchema = Type.String();
+
+// A collection's own links. `next` is `null` on the last page rather than
+// absent, so a client reads "there is no more" instead of "the server said
+// nothing about it".
+export const collectionLinksSchema = Type.Object({
+  self: Type.String(),
+  next: Type.Union([Type.String(), Type.Null()]),
+});
+
+export const PAGE_SIZE_DEFAULT = 25;
+
+export const PAGE_SIZE_MAX = 100;
+
+// JSON:API reserves the `page` family and leaves its members to the server.
+// These are cursor members: there is no page number, because a cursor holds a
+// position rather than a count of the rows it skipped.
+//
+// The names carry their brackets literally. Fastify's query parser does not
+// expand `page[size]` into a nested object, so this is what a schema has to
+// declare — and it keeps every accepted parameter enumerated, which is what
+// makes an unexpected one a 400.
+export const pageQueryProperties = {
+  'page[size]': Type.Optional(
+    Type.Integer({
+      minimum: 1,
+      maximum: PAGE_SIZE_MAX,
+      default: PAGE_SIZE_DEFAULT,
+      description: 'Rows per page. A larger value is refused rather than quietly clamped.',
+    }),
+  ),
+  'page[cursor]': Type.Optional(
+    Type.String({
+      description:
+        'Opaque. Follow `links.next` rather than constructing one; a cursor MUST NOT be parsed.',
+    }),
+  ),
+};
