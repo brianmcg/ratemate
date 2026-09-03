@@ -74,7 +74,7 @@ Branch: `feat/shared-error-contract`, cut from `0433f8a`, the commit that adds s
 
 ### Phase 2: `apps/web` reads the shared contract
 
-- [ ] Task 2: adopt the type and the vocabulary, no behaviour change
+- [x] Task 2: adopt the type and the vocabulary, no behaviour change
   - `lib/api.ts` drops the inline `{ code?: string; message?: string }` and reads `ErrorResponse`;
     `ApiError` gains `requestId` (optional) and its `'ERR_UNKNOWN'` literal becomes
     `ERROR_CODES.UNKNOWN`. The unchecked cast and the bare `response.json()` stay for now — Task 3
@@ -86,18 +86,29 @@ Branch: `feat/shared-error-contract`, cut from `0433f8a`, the commit that adds s
   - new `tests/lib/api.test.ts` covering what exists today: the envelope round-trip including
     `requestId`, a `FST_ERR_VALIDATION` 400 reaching `ApiError.code` uncast, and the 204 branch
   - `ApiError.code` stays `string` — a union would deny `FST_ERR_VALIDATION`, which is on the wire
+  - beyond plan: the Phase 2 checkpoint's own grep (no bare `'ERR_` anywhere in `apps/web/`, tests
+    included) caught two more drifted fixtures the Phase 1 audit missed —
+    `RegisterPage.test.tsx`/`LoginPage.test.tsx` mocked `ERR_RATE_LIMITED`, which apps/api has never
+    sent (`ERR_RATE_LIMIT_EXCEEDED`); harmless today since neither page branches on `code` for a 429,
+    but now corrected through the same `mockErrorResponse` helper
+  - beyond plan: `HotelFormDialog`'s two `ERROR_CODES` branches had no test at all before this task;
+    added two to `HotelsSection/index.test.tsx`. Doing so surfaced a pre-existing test-harness
+    artifact — a prior test in the file unmounts with a Select or Dialog still open, and jsdom
+    carries the resulting pointer-events lock into the next test that clicks inside a fresh
+    combobox — worked around with `pointerEventsCheck: Never` on the two new tests' `userEvent`
+    instances, since the interaction is proven to succeed in isolation
 
 ### Checkpoint: Phase 2
 
-- [ ] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
-- [ ] **The built bundle contains no `typebox`**, and the delta from importing `ERROR_CODES` at
+- [x] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root (256 api + 44 web)
+- [x] **The built bundle contains no `typebox`**, and the delta from importing `ERROR_CODES` at
       runtime is of `email.ts`'s order. Measured, not assumed — this is the rule
       `packages/schemas/CLAUDE.md` sets for a new runtime export, and `errors.ts` is the first one
-      added since it was written
-- [ ] `grep` finds no bare `'ERR_` literal anywhere in `apps/web/` — src, tests and fixtures alike
-- [ ] No file in `apps/web` declares an error shape of its own
-- [ ] The admin hotels dialog still shows the owner-not-found and already-owned messages, proved
-      against a fixture built from `ERROR_CODES` rather than a literal
+      added since it was written. Measured: +592B, zero `typebox` in the bundle (`email.ts`: +3.4KB)
+- [x] `grep` finds no bare `'ERR_` literal anywhere in `apps/web/` — src, tests and fixtures alike
+- [x] No file in `apps/web` declares an error shape of its own
+- [x] The admin hotels dialog still shows the owner-not-found and already-owned messages, proved
+      against a fixture built from `ERROR_CODES` rather than a literal (two new tests, both passing)
 
 ### Phase 3: the read becomes honest
 
