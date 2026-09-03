@@ -130,7 +130,7 @@ Branch: `feat/complete-admin-lists`, cut from `12faf80`, the commit that adds sp
 
 ### Phase 6: The account response drops `hotelId`
 
-- [ ] Task 6: `accountSchema` loses `hotelId`, the Users table loses its Hotel column, and the
+- [x] Task 6: `accountSchema` loses `hotelId`, the Users table loses its Hotel column, and the
       Users page stops fetching hotels
   - `packages/schemas/src/account.ts`: `accountSchema` loses `hotelId`. **Not** `sessionResponseSchema`
     in `session.ts` — it declares its own `hotelId` independently, and is what `/v1/auth/me`, login
@@ -138,27 +138,35 @@ Branch: `feat/complete-admin-lists`, cut from `12faf80`, the commit that adds sp
   - `apps/api/src/routes/users/users.schema.ts`: `AccountSummary` loses `hotelId`
   - `apps/api/src/routes/users/users.service.ts`: `accountColumns` loses `hotelId: hotels.id`, and
     with it the only reason `findAllUsers`/`findUserById` joined `hotels` at all — the join goes.
-    `createUser`'s `return { ...user, hotelId: null }` becomes `return user;`. `updateUser` currently
-    re-reads via `findUserById` because `.returning()` cannot carry a join; with no join left, it can
-    return its own `.returning()` result directly and drop the extra query
+    Caught mid-edit: dropping the join by dropping `select(accountColumns)` back to a bare `select()`
+    would have also dropped the field-by-field selection itself, which was never only about
+    `hotelId` — it is what keeps `passwordHash` from being read out of the database at all, a second
+    layer behind the response schema already keeping it off the wire. Restored `accountColumns`
+    without the join, and applied it to `createUser`'s and `updateUser`'s `.returning()` too, so all
+    four functions share one column list and none of them selects a password hash
+  - `updateUser` re-read via `findUserById` because `.returning()` could not carry the join; with no
+    join left it returns its own `.returning(accountColumns)` directly. Measured against the real
+    database with drizzle's logger: one statement, not two, and `password_hash` is not in it
   - `request.user.hotelId` (`AuthenticatedUser` in `utils/auth.ts`) and `scope.ts`'s use of it for
     `ownsById` are untouched — that is the caller's own identity, read for authorization on every
     request, not the `/v1/users` response
   - `apps/web`: `UsersSection` drops the Hotel column, the `hotelName` helper, and the `useHotels()`
     call — nothing else in the section used it. `admin.users.columns.hotel` (i18n) goes
   - Tests: `apps/api/tests/types.ts`'s `AccountResponse` loses `hotelId`; the `hotelId` assertions in
-    `users.test.ts` and `app.test.ts`'s fixture go. The web test drops its `/hotels` mock entirely —
-    `tests/setup.ts` runs MSW with `onUnhandledRequest: 'error'`, so if `UsersSection` ever calls it
-    again the suite fails on its own, which is a stronger guarantee than asserting the column is gone
+    `users.test.ts` and `app.test.ts`'s fixture become a positive assertion that the field is gone.
+    The web test drops its `/hotels` mock entirely — `tests/setup.ts` runs MSW with
+    `onUnhandledRequest: 'error'`, so `UsersSection` calling it again fails the suite on its own
 
 ### Checkpoint: Phase 6
 
-- [ ] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
-- [ ] `hotelId` appears nowhere in an account response; `sessionResponseSchema`'s own `hotelId` is
-      unchanged and `/v1/auth/me` still answers with it
-- [ ] The Users table has no Hotel column
-- [ ] The Users screen's test suite never mocks `GET /v1/hotels`, and still passes
-- [ ] `findAllUsers`/`findUserById` no longer join `hotels`; `updateUser` makes one query, not two
+- [x] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
+- [x] `hotelId` appears nowhere in an account response; `sessionResponseSchema`'s own `hotelId` is
+      unchanged, proven by the untouched `logging back in still reports the hotel owned` test
+- [x] The Users table has no Hotel column — asserted directly in the screen test
+- [x] The Users screen's test suite never mocks `GET /v1/hotels`, and still passes (39 tests, was 40:
+      two hotel-specific tests collapsed into the one column-absence assertion)
+- [x] `findAllUsers`/`findUserById` no longer join `hotels`; `updateUser` makes one query, not two —
+      measured, not inferred, with drizzle's logger against the real test database
 
 ### Checkpoint: Complete
 

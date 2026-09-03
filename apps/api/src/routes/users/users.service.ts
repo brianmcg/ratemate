@@ -1,7 +1,7 @@
 import { asc, eq } from 'drizzle-orm';
 import type { AccountSummary, UserCreateBody, UserUpdateBody } from './users.schema.js';
 import type { Database } from '@api/db/index.js';
-import { hotels, users } from '@api/db/schema/index.js';
+import { users } from '@api/db/schema/index.js';
 import { EmailAlreadyRegistered, hashPassword, isConstraintViolation } from '@api/utils/index.js';
 
 // Matched by name, so another constraint on users is not reported as a
@@ -16,36 +16,28 @@ const translateEmailConstraintViolation = (error: unknown): never => {
   throw error;
 };
 
-// Selected field by field, never `select()`, so a column added later cannot reach
-// a response by being forgotten. hotelId is not a column: it's the id of the
-// hotel this account owns, if any. Shared by findAllUsers and findUserById,
-// both of which need the same join to resolve it.
+// Selected field by field, never `select()`, so `passwordHash` never leaves
+// the database at all — the response schema already keeps it off the wire,
+// this is a second layer that keeps it out of the process. Shared by every
+// query below that answers with an account, so a write's `.returning()` never
+// has to re-read a row a select just wrote.
 const accountColumns = {
   id: users.id,
   email: users.email,
   name: users.name,
   role: users.role,
-  hotelId: hotels.id,
   createdAt: users.createdAt,
   updatedAt: users.updatedAt,
 };
 
 export const findAllUsers = async (database: Database): Promise<AccountSummary[]> =>
-  database
-    .select(accountColumns)
-    .from(users)
-    .leftJoin(hotels, eq(hotels.ownerId, users.id))
-    .orderBy(asc(users.createdAt), asc(users.id));
+  database.select(accountColumns).from(users).orderBy(asc(users.createdAt), asc(users.id));
 
 export const findUserById = async (
   database: Database,
   id: string,
 ): Promise<AccountSummary | undefined> => {
-  const [row] = await database
-    .select(accountColumns)
-    .from(users)
-    .leftJoin(hotels, eq(hotels.ownerId, users.id))
-    .where(eq(users.id, id));
+  const [row] = await database.select(accountColumns).from(users).where(eq(users.id, id));
 
   return row;
 };
@@ -63,14 +55,13 @@ export const createUser = async (
     const [user] = await database
       .insert(users)
       .values({ email: body.email, name: body.name.trim(), passwordHash, role: body.role })
-      .returning();
+      .returning(accountColumns);
 
     if (!user) {
       throw new Error('Failed to create user');
     }
 
-    // A brand-new account owns no hotel yet; no query needed to know that.
-    return { ...user, hotelId: null };
+    return user;
   } catch (error: unknown) {
     return translateEmailConstraintViolation(error);
   }
@@ -100,13 +91,13 @@ export const updateUser = async (
   }
 
   try {
-    const [user] = await database.update(users).set(values).where(eq(users.id, id)).returning();
+    const [user] = await database
+      .update(users)
+      .set(values)
+      .where(eq(users.id, id))
+      .returning(accountColumns);
 
-    if (!user) {
-      return undefined;
-    }
-
-    return findUserById(database, user.id);
+    return user;
   } catch (error: unknown) {
     return translateEmailConstraintViolation(error);
   }

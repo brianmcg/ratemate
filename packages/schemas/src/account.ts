@@ -11,7 +11,6 @@ export const accountSchema = Type.Object(
     email: Type.String(),
     name: Type.String(),
     role: roleSchema,
-    hotelId: Type.Union([Type.String({ format: 'uuid' }), Type.Null()]),
     createdAt: Type.String({ format: 'date-time' }),
     updatedAt: Type.String({ format: 'date-time' }),
   },

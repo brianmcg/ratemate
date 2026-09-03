@@ -13,16 +13,6 @@ const account = (overrides: Partial<Record<string, unknown>> = {}) => ({
   email: 'owner@example.com',
   name: 'Owner One',
   role: 'user',
-  hotelId: null,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  ...overrides,
-});
-
-const hotel = (overrides: Partial<Record<string, unknown>> = {}) => ({
-  id: 'h1',
-  ownerId: 'u1',
-  name: 'Seaview',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   ...overrides,
@@ -33,11 +23,11 @@ function list<T>(items: T[]) {
   return { items };
 }
 
-function mockLists(users: object[], hotels: object[] = []) {
-  server.use(
-    http.get(`${apiUrl}/users`, () => HttpResponse.json(list(users))),
-    http.get(`${apiUrl}/hotels`, () => HttpResponse.json(list(hotels))),
-  );
+// No /hotels handler is registered anywhere in this file. tests/setup.ts runs
+// MSW with onUnhandledRequest: 'error', so this page requesting hotels at all
+// fails the suite on its own, rather than needing its own assertion for it.
+function mockLists(users: object[]) {
+  server.use(http.get(`${apiUrl}/users`, () => HttpResponse.json(list(users))));
 }
 
 function renderSection() {
@@ -50,21 +40,14 @@ function renderSection() {
 }
 
 describe('UsersSection', () => {
-  it('lists users with their role and hotel', async () => {
-    mockLists([account({ hotelId: 'h1' })], [hotel()]);
+  it('lists users with their role, and no Hotel column', async () => {
+    mockLists([account()]);
     renderSection();
 
     expect(await screen.findByText('Owner One')).toBeInTheDocument();
     expect(await screen.findByText('owner@example.com')).toBeInTheDocument();
     expect(await screen.findByText('User')).toBeInTheDocument();
-    expect(await screen.findByText('Seaview')).toBeInTheDocument();
-  });
-
-  it('shows a placeholder when a user owns no hotel', async () => {
-    mockLists([account({ hotelId: null })]);
-    renderSection();
-
-    expect(await screen.findByText('—')).toBeInTheDocument();
+    expect(screen.queryByText('Hotel')).not.toBeInTheDocument();
   });
 
   it('creates a user with the selected role', async () => {

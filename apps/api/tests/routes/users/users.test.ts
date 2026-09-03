@@ -157,8 +157,8 @@ describe('account CRUD', () => {
     const body = response.json<AccountResponse>();
     assert.equal(body.email, 'new@example.com');
     assert.equal(body.role, 'user');
-    assert.equal(body.hotelId, null);
     assert.ok(!response.payload.includes('passwordHash'));
+    assert.ok(!response.payload.includes('hotelId'), 'the account response MUST NOT carry a hotel');
   });
 
   // The one HTTP path to the admin role, other than pnpm run db:seed.

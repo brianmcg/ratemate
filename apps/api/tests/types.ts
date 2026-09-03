@@ -30,8 +30,6 @@ export type AccountResponse = {
   email: string;
   name: string;
   role: string;
-  // oxlint-disable-next-line typescript/no-restricted-types -- the column is nullable and the wire carries JSON null
-  hotelId: string | null;
   createdAt: string;
   updatedAt: string;
 };

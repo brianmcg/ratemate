@@ -66,7 +66,6 @@ describe('app schema configuration', () => {
       email: 'probe@example.com',
       name: 'Probe',
       role: 'user',
-      hotelId: null,
       createdAt: now,
       updatedAt: now,
     };

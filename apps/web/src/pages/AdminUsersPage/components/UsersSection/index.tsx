@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Account } from 'schemas';
-import { useDeleteUser, useHotels, useUsers } from '@/lib/admin-api';
+import { useDeleteUser, useUsers } from '@/lib/admin-api';
 import Translate from '@/components/common/Translate';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -19,16 +19,9 @@ import ConfirmDeleteDialog from '@/components/common/ConfirmDeleteDialog';
 function UsersSection({ csrfToken }: { csrfToken: string }) {
   const { t } = useTranslation();
   const users = useUsers();
-  const hotels = useHotels();
   const deleteUser = useDeleteUser(csrfToken);
   const [editing, setEditing] = useState<Account | null | 'new'>(null);
   const [deleting, setDeleting] = useState<Account | null>(null);
-
-  const hotelName = (hotelId: string | null) => {
-    if (hotelId === null) return '—';
-    const hotel = hotels.data?.items.find((candidate) => candidate.id === hotelId);
-    return hotel?.name ?? hotelId;
-  };
 
   return (
     <Card>
@@ -61,9 +54,6 @@ function UsersSection({ csrfToken }: { csrfToken: string }) {
                 <TableHead>
                   <Translate i18nKey="admin.users.columns.role" />
                 </TableHead>
-                <TableHead>
-                  <Translate i18nKey="admin.users.columns.hotel" />
-                </TableHead>
                 <TableHead className="text-right">
                   <Translate i18nKey="admin.common.columns.actions" />
                 </TableHead>
@@ -75,7 +65,6 @@ function UsersSection({ csrfToken }: { csrfToken: string }) {
                   <TableCell>{user.name}</TableCell>
                   <TableCell>{user.email}</TableCell>
                   <TableCell>{t(`admin.users.roles.${user.role}`)}</TableCell>
-                  <TableCell>{hotelName(user.hotelId)}</TableCell>
                   <TableCell className="flex justify-end gap-2 text-right">
                     <Button variant="outline" size="sm" onClick={() => setEditing(user)}>
                       <Translate i18nKey="admin.common.edit" />
