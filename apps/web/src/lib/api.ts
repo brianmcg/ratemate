@@ -39,9 +39,6 @@ type RequestOptions = {
   method?: 'GET' | 'POST' | 'PATCH' | 'DELETE';
   body?: unknown;
   csrfToken?: string;
-  // A link the API issued already carries the version prefix, so adding one
-  // again would ask for /v1/v1/....
-  whole?: boolean;
 };
 
 // Shape, not schema: one error carrying `code`/`detail` as strings is enough to
@@ -72,17 +69,14 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.csrfToken !== undefined) headers['X-CSRF-Token'] = options.csrfToken;
 
-  const response = await fetch(
-    options.whole === true ? `${baseUrl}${path}` : `${baseUrl}/v1${path}`,
-    {
-      method: options.method ?? 'GET',
-      // The session cookie is httpOnly and cross-port in dev (3000 -> 8080), so it
-      // is sent only when this is set explicitly.
-      credentials: 'include',
-      headers,
-      body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
-    },
-  );
+  const response = await fetch(`${baseUrl}${path}`, {
+    method: options.method ?? 'GET',
+    // The session cookie is httpOnly and cross-port in dev (3000 -> 8080), so it
+    // is sent only when this is set explicitly.
+    credentials: 'include',
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
 
   if (response.status === 204) {
     return undefined as T;
@@ -116,11 +110,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 // hand-declared. The path string is not checked against apps/api's routes:
 // unlike the shape, nothing shares that, so a typo'd or removed path 404s at
 // call time rather than failing to compile.
+//
+// A path is whole — `/v1/hotels`, not `/hotels`. The version is not added here,
+// so a link the API issued (`links.next`) is passed straight back with nothing
+// stripped off it, and following one needs no separate entry point.
 export const api = {
   get: <T>(path: string): Promise<T> => request<T>(path),
-  // Follows a link the API issued — `links.next` — rather than a path this app
-  // built. It is followed verbatim, which is what lets a cursor stay opaque.
-  follow: <T>(link: string): Promise<T> => request<T>(link, { whole: true }),
   post: <T>(path: string, body?: unknown, csrfToken?: string): Promise<T> =>
     request<T>(path, { method: 'POST', body, csrfToken }),
   patch: <T>(path: string, body: unknown, csrfToken: string): Promise<T> =>
