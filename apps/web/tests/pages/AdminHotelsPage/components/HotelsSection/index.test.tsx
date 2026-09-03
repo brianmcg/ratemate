@@ -62,6 +62,23 @@ describe('HotelsSection', () => {
     expect(screen.queryByText('From The Accounts List')).not.toBeInTheDocument();
   });
 
+  // 100 was the old page size the client asked for. An account past it used
+  // to be unreachable in this picker; a choice absent from it now means the
+  // account does not exist, not that the list stopped short of it.
+  it('offers an owner well past what the old page size would have held', async () => {
+    const accounts = Array.from({ length: 120 }, (_, index) =>
+      account({ id: `u${index}`, name: `Account ${index}`, email: `account${index}@example.com` }),
+    );
+    mockLists([], accounts);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
+    await user.click(screen.getByRole('combobox'));
+
+    expect(await screen.findByText('Account 119 (account119@example.com)')).toBeInTheDocument();
+  });
+
   it('creates a hotel for the selected owner', async () => {
     mockLists([], [account({ id: 'u2', name: 'New Owner', email: 'new@example.com' })]);
     let receivedBody: Record<string, unknown> | undefined;

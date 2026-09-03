@@ -1,6 +1,6 @@
 # Spec: Complete lists — remove pagination from the admin collections
 
-**Status:** draft, awaiting review. Not yet implemented.
+**Status:** implemented on `feat/complete-admin-lists`, awaiting human review and merge.
 **Supersedes:** `0003-cursor-pagination.md` for `/v1/hotels` and `/v1/users`. Its cursor design
 stands for `bookings`, and is what to return to when that table arrives.
 **Withdraws:** `0016-admin-list-pagination.md`, implemented on a branch and never merged.

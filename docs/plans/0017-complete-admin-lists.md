@@ -120,16 +120,18 @@ Branch: `feat/complete-admin-lists`, cut from `12faf80`, the commit that adds sp
 
 ### Phase 5: Verification
 
-- [ ] Task 5: full sweep against spec 0017
-  - re-check every success criterion, including that the owner picker offers every account
-  - confirm `apps/api`'s suite asserts no cursor behaviour for these collections and is otherwise
-    unchanged
-  - update the spec's `**Status:**` line
+- [x] Task 5: full sweep against spec 0017
+  - re-checked every success criterion, including the owner picker — a new screen test seeds 120
+    accounts and finds the 120th in the dropdown, proving it past what the old `?limit=100` would
+    have held, not just that it renders something
+  - confirmed `apps/api`'s suite asserts no cursor behaviour: the word survives only inside the two
+    refusal tests' parameter lists (`cursor=abc`, proving it is rejected)
+  - updated the spec's `**Status:**` line
 
 ### Checkpoint: Complete
 
-- [ ] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
-- [ ] Every success criterion in `docs/specs/0017-complete-admin-lists.md` is met
+- [x] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
+- [x] Every success criterion in `docs/specs/0017-complete-admin-lists.md` is met
 - [ ] Manual browser click-through — deferred to the human, per the standing preference against
       unprompted browser automation
 - [ ] Ready for the human to review the branch, and for this plan to move to
