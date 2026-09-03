@@ -1,18 +1,27 @@
+import { ERROR_CODES, type ErrorResponse } from 'schemas';
+
 // Defaults to apps/api's own default PORT, so this runs with no .env at all —
 // matching apps/api's own "everything has a development default" convention.
 const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 // A client branches on `code`, never on `message` — matching apps/api's own rule
 // for its error schema. `message` is prose meant for a log line, not the UI.
+// `code` is `string`, not `schemas`' `ErrorCode`: Fastify sets its own codes
+// (`FST_ERR_VALIDATION`) that apps/api's own registry does not own, and a
+// narrower type here would deny a code the wire legitimately carries.
 export class ApiError extends Error {
   status: number;
   code: string;
+  // Absent when the body was not a well-formed envelope — nothing apps/api
+  // itself ever sends unrequested.
+  requestId?: string;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, requestId?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.requestId = requestId;
   }
 }
 
@@ -21,6 +30,27 @@ type RequestOptions = {
   body?: unknown;
   csrfToken?: string;
 };
+
+// Shape, not schema: `code`/`message` present as strings is enough to trust the
+// rest of the envelope. Running the full TypeBox schema here would validate a
+// response apps/api already validated on the way out, and would reject one
+// that gained a field.
+function isErrorResponse(value: unknown): value is ErrorResponse {
+  if (typeof value !== 'object' || value === null) return false;
+  const candidate = value as Record<string, unknown>;
+  return typeof candidate.code === 'string' && typeof candidate.message === 'string';
+}
+
+// JSON has no `undefined`, so a successful parse can never produce it — this
+// sentinel is unambiguous. A non-JSON body (an HTML 502, a proxy timeout page)
+// MUST NOT throw out of request(): the caller gets an ApiError either way.
+async function parseJsonBody(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    return undefined;
+  }
+}
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {};
@@ -40,15 +70,23 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     return undefined as T;
   }
 
-  const data: unknown = await response.json();
+  const data = await parseJsonBody(response);
 
   if (!response.ok) {
-    const error = data as { code?: string; message?: string };
+    const error = isErrorResponse(data) ? data : undefined;
     throw new ApiError(
       response.status,
-      error.code ?? 'ERR_UNKNOWN',
-      error.message ?? 'Request failed',
+      error?.code ?? ERROR_CODES.UNKNOWN,
+      error?.message ?? 'Request failed',
+      error?.requestId,
     );
+  }
+
+  // A 2xx whose body did not parse is a failure, not a value: handing the
+  // caller `undefined` typed as `T` would be a quieter defect than the
+  // SyntaxError it replaces.
+  if (data === undefined) {
+    throw new ApiError(response.status, ERROR_CODES.UNKNOWN, 'Request failed');
   }
 
   return data as T;

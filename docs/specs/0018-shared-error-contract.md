@@ -1,6 +1,6 @@
 # Spec: The error contract moves to `packages/schemas`
 
-**Status:** draft, awaiting review. To be implemented on `feat/shared-error-contract`.
+**Status:** implemented on `feat/shared-error-contract`, awaiting human review and merge.
 **Source:** design discussion, 2026-09-03, on whether everything crossing the wire is shared.
 
 ## Objective

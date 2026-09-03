@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import type { Account, Hotel, HotelBody } from 'schemas';
+import { ERROR_CODES, type Account, type Hotel, type HotelBody } from 'schemas';
 import { ApiError } from '@/lib/api';
 import { useCreateHotel, useUpdateHotel } from '@/lib/admin-api';
 import { ownerLabel } from '@/lib/admin-format';
@@ -39,8 +39,10 @@ type HotelFormValues = z.infer<ReturnType<typeof makeHotelSchema>>;
 
 function errorMessageFor(error: unknown, t: TFunction): string {
   if (error instanceof ApiError) {
-    if (error.code === 'ERR_USER_NOT_FOUND') return t('admin.hotels.form.errors.ownerNotFound');
-    if (error.code === 'ERR_HOTEL_ALREADY_OWNED') return t('admin.hotels.form.errors.alreadyOwned');
+    if (error.code === ERROR_CODES.USER_NOT_FOUND)
+      return t('admin.hotels.form.errors.ownerNotFound');
+    if (error.code === ERROR_CODES.HOTEL_ALREADY_OWNED)
+      return t('admin.hotels.form.errors.alreadyOwned');
     if (error.status === 400) return t('admin.common.errors.invalidRequest');
   }
   return t('admin.common.errors.generic');

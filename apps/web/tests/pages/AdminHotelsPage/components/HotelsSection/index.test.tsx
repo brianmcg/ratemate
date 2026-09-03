@@ -1,9 +1,11 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
+import userEvent, { PointerEventsCheckLevel, type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
+import { ERROR_CODES } from 'schemas';
 import { describe, expect, it } from 'vitest';
 import HotelsSection from '@/pages/AdminHotelsPage/components/HotelsSection';
+import { mockErrorResponse } from '@tests/msw/handlers';
 import { server } from '@tests/msw/server';
 
 const apiUrl = 'http://localhost:8080/v1';
@@ -47,6 +49,18 @@ function renderSection() {
       <HotelsSection csrfToken="csrf-token" />
     </QueryClientProvider>,
   );
+}
+
+// Fills and submits the "Add hotel" form for the 'New Owner (new@example.com)'
+// account every caller mocks into the users list. Shared by the create test
+// and the two error-mapping tests below, which differ only in what the mocked
+// POST answers.
+async function fillAndSubmitNewHotelForm(user: UserEvent) {
+  await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
+  await user.type(await screen.findByLabelText('Name'), 'Hillside');
+  await user.click(screen.getByRole('combobox'));
+  await user.click(await screen.findByText('New Owner (new@example.com)'));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
 }
 
 describe('HotelsSection', () => {
@@ -99,15 +113,50 @@ describe('HotelsSection', () => {
     const user = userEvent.setup();
     renderSection();
 
-    await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
-    await user.type(await screen.findByLabelText('Name'), 'Hillside');
-    await user.click(screen.getByRole('combobox'));
-    await user.click(await screen.findByText('New Owner (new@example.com)'));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await fillAndSubmitNewHotelForm(user);
 
     await waitFor(() => {
       expect(receivedBody).toMatchObject({ name: 'Hillside', ownerId: 'u2' });
     });
+  });
+
+  // The two branches errorMessageFor keys off ERROR_CODES rather than a
+  // literal — this fails if either code drifts from what apps/api sends.
+  //
+  // pointerEventsCheck is disabled for both: the preceding tests in this file
+  // each unmount with a Select or Dialog still open (spec 0017's page-size
+  // probe never closes its popup; a failed submit here leaves this one's own
+  // dialog open by design), and jsdom carries the resulting pointer-events
+  // lock across the unmount rather than releasing it — an artifact of the
+  // test harness, not of the app.
+  it('shows the owner-not-found message for ERR_USER_NOT_FOUND', async () => {
+    mockLists([], [account({ id: 'u2', name: 'New Owner', email: 'new@example.com' })]);
+    server.use(
+      http.post(`${apiUrl}/hotels`, () =>
+        mockErrorResponse(404, ERROR_CODES.USER_NOT_FOUND, 'User not found'),
+      ),
+    );
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    renderSection();
+
+    await fillAndSubmitNewHotelForm(user);
+
+    expect(await screen.findByText('That owner no longer exists.')).toBeInTheDocument();
+  });
+
+  it('shows the already-owned message for ERR_HOTEL_ALREADY_OWNED', async () => {
+    mockLists([], [account({ id: 'u2', name: 'New Owner', email: 'new@example.com' })]);
+    server.use(
+      http.post(`${apiUrl}/hotels`, () =>
+        mockErrorResponse(409, ERROR_CODES.HOTEL_ALREADY_OWNED, 'This account already has a hotel'),
+      ),
+    );
+    const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
+    renderSection();
+
+    await fillAndSubmitNewHotelForm(user);
+
+    expect(await screen.findByText('That account already owns a hotel.')).toBeInTheDocument();
   });
 
   it('edits a hotel, pre-filling its current values', async () => {

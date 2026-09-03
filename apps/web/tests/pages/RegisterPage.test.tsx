@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { http } from 'msw';
 import { MemoryRouter } from 'react-router';
+import { ERROR_CODES } from 'schemas';
 import { describe, expect, it } from 'vitest';
 import { AuthProvider } from '@/lib/auth-context';
 import RegisterPage from '@/pages/RegisterPage';
+import { mockErrorResponse } from '@tests/msw/handlers';
 import { server } from '@tests/msw/server';
 
 // Matches the msw handlers' own default base URL.
@@ -39,9 +41,7 @@ async function submitRegister(confirmPassword = 'password123', email = 'ada@exam
 describe('RegisterPage error mapping', () => {
   it('shows the invalid-request message for a 400', async () => {
     server.use(
-      http.post(registerUrl, () =>
-        HttpResponse.json({ code: 'FST_ERR_VALIDATION', message: 'bad body' }, { status: 400 }),
-      ),
+      http.post(registerUrl, () => mockErrorResponse(400, 'FST_ERR_VALIDATION', 'bad body')),
     );
     renderRegisterPage();
     await submitRegister();
@@ -50,9 +50,7 @@ describe('RegisterPage error mapping', () => {
 
   it('shows the email-taken message for a 409', async () => {
     server.use(
-      http.post(registerUrl, () =>
-        HttpResponse.json({ code: 'ERR_EMAIL_TAKEN', message: 'conflict' }, { status: 409 }),
-      ),
+      http.post(registerUrl, () => mockErrorResponse(409, ERROR_CODES.EMAIL_TAKEN, 'conflict')),
     );
     renderRegisterPage();
     await submitRegister();
@@ -62,7 +60,7 @@ describe('RegisterPage error mapping', () => {
   it('shows the rate-limit message for a 429', async () => {
     server.use(
       http.post(registerUrl, () =>
-        HttpResponse.json({ code: 'ERR_RATE_LIMITED', message: 'slow down' }, { status: 429 }),
+        mockErrorResponse(429, ERROR_CODES.RATE_LIMIT_EXCEEDED, 'slow down'),
       ),
     );
     renderRegisterPage();
@@ -73,11 +71,7 @@ describe('RegisterPage error mapping', () => {
   });
 
   it('shows a generic message for anything else', async () => {
-    server.use(
-      http.post(registerUrl, () =>
-        HttpResponse.json({ code: 'ERR_INTERNAL', message: 'boom' }, { status: 500 }),
-      ),
-    );
+    server.use(http.post(registerUrl, () => mockErrorResponse(500, ERROR_CODES.INTERNAL, 'boom')));
     renderRegisterPage();
     await submitRegister();
     expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument();
@@ -115,7 +109,7 @@ describe('RegisterPage error mapping', () => {
     server.use(
       http.post(registerUrl, async ({ request }) => {
         sent = (await request.json()) as { email?: string };
-        return HttpResponse.json({ code: 'ERR_INTERNAL', message: 'boom' }, { status: 500 });
+        return mockErrorResponse(500, ERROR_CODES.INTERNAL, 'boom');
       }),
     );
     renderRegisterPage();
