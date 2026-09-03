@@ -1,6 +1,9 @@
 # Spec: Cursor pagination
 
-**Status:** implemented; landed on `main` 2026-08-30. No plan was archived for it.
+**Status:** superseded for `/v1/hotels` and `/v1/users` by `0017-complete-admin-lists.md`, which
+removed their pagination: the collections this was measured for — `rooms` and `bookings` — were
+dropped and never built. The cursor design below stands for `bookings` when it arrives, and the
+implementation is in git. Landed on `main` 2026-08-30; no plan was archived for it.
 **Supersedes:** the pagination decisions in `0001-auth-and-tenancy.md`, which specified
 `limit`/`offset` and a `total` on every list. Everything else in 0001 and 0002 stands.
 

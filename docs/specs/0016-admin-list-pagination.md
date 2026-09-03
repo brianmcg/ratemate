@@ -1,6 +1,10 @@
 # Spec: Admin lists stop truncating — follow the cursor, share the page envelope
 
-**Status:** draft, awaiting review. Not yet implemented.
+**Status:** withdrawn, superseded by `0017-complete-admin-lists.md`. It was implemented on
+`feat/admin-list-pagination` and never merged: making the client honour the cursor exposed that a
+paginated collection cannot serve the picker and the name lookup that read it, and 0017 removed the
+pagination instead. The one part that was never about paging — the owner embedded in the hotel
+response — was carried into 0017 and kept. Everything below is the reasoning as it stood.
 **Source:** confirmed intent via `interview-me`, 2026-09-03.
 
 ## Objective

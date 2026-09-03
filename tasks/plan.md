@@ -101,18 +101,22 @@ Branch: `feat/complete-admin-lists`, cut from `12faf80`, the commit that adds sp
 
 ### Phase 4: Correct the record
 
-- [ ] Task 4: make the documentation true again
+- [x] Task 4: make the documentation true again
   - `0003-cursor-pagination.md` — superseded for these two collections, retained for `bookings`
-  - `0016-admin-list-pagination.md` — withdrawn; implemented on a branch, never merged
-  - `apps/api/CLAUDE.md` — remove the keyset, cursor, index and `limit + 1` rules and restate what a
-    list endpoint does. The `precision: 3` entry KEEPS its rule and loses only its cursor rationale:
-    the columns must not change, and migration 0008's `ACCESS EXCLUSIVE` warning still stands
-  - `packages/schemas/CLAUDE.md` — `page.ts` becomes the list shape
+  - `0016-admin-list-pagination.md` — withdrawn; implemented on a branch, never merged, with the
+    owner embed carried out of it
+  - `apps/api/CLAUDE.md` — the keyset, cursor and `limit + 1` rules replaced by what a list endpoint
+    does now, plus the `noQueryParametersSchema` rule Task 2 turned up. The `precision: 3` entry
+    keeps its rule and loses only its cursor rationale — a Date still cannot hold more, and
+    migration 0008's `ACCESS EXCLUSIVE` warning still stands. Also the project map's `utils` list,
+    the `useDefaults` rationale (it pointed at `paginationQuerySchema`'s `limit`), the scope rule's
+    "including the pagination count", and the OpenAPI 3.1 justification's `nextCursor` example
+  - `packages/schemas/CLAUDE.md` — gains `src/list.ts`
 
 ### Checkpoint: Phase 4
 
-- [ ] No `CLAUDE.md` describes machinery that no longer exists
-- [ ] No spec's `**Status:**` line contradicts the code
+- [x] No `CLAUDE.md` describes machinery that no longer exists — grepped for every removed name
+- [x] No spec's `**Status:**` line contradicts the code
 
 ### Phase 5: Verification
 
