@@ -13,7 +13,7 @@ import {
   startTestApp,
   type TestAuth,
 } from '@tests/helpers.js';
-import type { HotelResponse, SessionResponse } from '@tests/types.js';
+import type { AccountResponse, HotelResponse, SessionResponse } from '@tests/types.js';
 
 describe('own hotel routes', () => {
   let app: AppInstance;
@@ -44,25 +44,31 @@ describe('own hotel routes', () => {
   });
 
   // The operator's table renders the owner's name, so it MUST arrive with the
-  // hotel rather than from a second list the client merges in.
+  // hotel rather than from a second list the client merges in. The embed is the
+  // whole account, so a caller holding one may pass it anywhere an account goes.
   test('a hotel embeds its owner, on create and on read alike', async () => {
     const auth = await loginAs(app, 'owner@example.com');
 
     const created = await createHotel(auth);
     const read = await app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
+    const account = await app.inject({
+      url: `/v1/users/${auth.userId}`,
+      headers: { cookie: (await loginAsAdmin(app)).cookie },
+    });
 
     for (const [verb, response] of [
       ['create', created],
       ['read', read],
     ] as const) {
-      const { owner } = response.json<HotelResponse>();
+      const hotel = response.json<HotelResponse>();
 
       assert.deepEqual(
-        { id: owner.id, email: owner.email, name: owner.name, role: owner.role },
-        { id: auth.userId, email: 'owner@example.com', name: 'Owner', role: 'user' },
-        `${verb} MUST embed the whole owner`,
+        hotel.owner,
+        account.json<AccountResponse>(),
+        `${verb} MUST embed the account exactly as /v1/users answers with it`,
       );
-      assert.ok(!response.payload.includes('ownerId'), `${verb} MUST NOT carry a bare ownerId`);
+      assert.equal(hotel.ownerId, auth.userId, `${verb} MUST carry the owner's id`);
+      assert.ok(!response.payload.includes('passwordHash'), `${verb} MUST NOT leak the hash`);
     }
   });
 

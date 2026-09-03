@@ -157,7 +157,8 @@ describe('the operator traversing the hotels tree', () => {
       { id: listed?.owner.id, email: listed?.owner.email, role: listed?.owner.role },
       { id: owner.userId, email: 'first@example.com', role: 'user' },
     );
-    assert.ok(!response.payload.includes('ownerId'), 'the listing MUST NOT carry a bare ownerId');
+    assert.equal(listed?.ownerId, owner.userId, 'the listing MUST carry the owner id too');
+    assert.ok(!response.payload.includes('passwordHash'), 'the listing MUST NOT leak the hash');
   });
 
   // A reassignment changes the owner the response embeds, so the answer MUST be

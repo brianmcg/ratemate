@@ -23,7 +23,15 @@ const account = (overrides: Partial<Record<string, unknown>> = {}) => ({
 
 const hotel = (overrides: Partial<Record<string, unknown>> = {}) => ({
   id: 'h1',
-  owner: { id: 'u1', name: 'Owner One', email: 'owner@example.com', role: 'user' },
+  ownerId: 'u1',
+  owner: {
+    id: 'u1',
+    email: 'owner@example.com',
+    name: 'Owner One',
+    role: 'user',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  },
   name: 'Seaview',
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',

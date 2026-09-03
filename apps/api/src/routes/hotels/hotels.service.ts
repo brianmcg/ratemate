@@ -37,10 +37,18 @@ const selectHotelsWithOwner = (database: Database) =>
   database
     .select({
       id: hotels.id,
+      ownerId: hotels.ownerId,
       name: hotels.name,
       createdAt: hotels.createdAt,
       updatedAt: hotels.updatedAt,
-      owner: { id: users.id, name: users.name, email: users.email, role: users.role },
+      owner: {
+        id: users.id,
+        email: users.email,
+        name: users.name,
+        role: users.role,
+        createdAt: users.createdAt,
+        updatedAt: users.updatedAt,
+      },
     })
     .from(hotels)
     .innerJoin(users, eq(users.id, hotels.ownerId));

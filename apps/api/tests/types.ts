@@ -7,7 +7,8 @@ type List<T> = {
 // dropped field silently compares undefined.
 export type HotelResponse = {
   id: string;
-  owner: { id: string; name: string; email: string; role: string };
+  ownerId: string;
+  owner: AccountResponse;
   name: string;
   createdAt: string;
   updatedAt: string;
