@@ -124,7 +124,7 @@ Branch: `feat/json-api`, cut from `fc0961c` — the commit that adds spec 0020 t
 
 ### Phase 5: Filtering
 
-- [ ] Task 5: a filter per column
+- [x] Task 5: a filter per column
   - `apps/api`: `filter[name]` on hotels; `filter[name]`, `filter[email]`, `filter[role]` on users.
     Text filters are case-insensitive contains; `filter[role]` is a comma-separated set of exact
     enum values. An unknown `filter[…]` key is a 400.
