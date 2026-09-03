@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent, { PointerEventsCheckLevel } from '@testing-library/user-event';
+import userEvent, { PointerEventsCheckLevel, type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { ERROR_CODES } from 'schemas';
 import { describe, expect, it } from 'vitest';
@@ -49,6 +49,18 @@ function renderSection() {
       <HotelsSection csrfToken="csrf-token" />
     </QueryClientProvider>,
   );
+}
+
+// Fills and submits the "Add hotel" form for the 'New Owner (new@example.com)'
+// account every caller mocks into the users list. Shared by the create test
+// and the two error-mapping tests below, which differ only in what the mocked
+// POST answers.
+async function fillAndSubmitNewHotelForm(user: UserEvent) {
+  await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
+  await user.type(await screen.findByLabelText('Name'), 'Hillside');
+  await user.click(screen.getByRole('combobox'));
+  await user.click(await screen.findByText('New Owner (new@example.com)'));
+  await user.click(screen.getByRole('button', { name: 'Save' }));
 }
 
 describe('HotelsSection', () => {
@@ -101,11 +113,7 @@ describe('HotelsSection', () => {
     const user = userEvent.setup();
     renderSection();
 
-    await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
-    await user.type(await screen.findByLabelText('Name'), 'Hillside');
-    await user.click(screen.getByRole('combobox'));
-    await user.click(await screen.findByText('New Owner (new@example.com)'));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await fillAndSubmitNewHotelForm(user);
 
     await waitFor(() => {
       expect(receivedBody).toMatchObject({ name: 'Hillside', ownerId: 'u2' });
@@ -131,11 +139,7 @@ describe('HotelsSection', () => {
     const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
     renderSection();
 
-    await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
-    await user.type(await screen.findByLabelText('Name'), 'Hillside');
-    await user.click(screen.getByRole('combobox'));
-    await user.click(await screen.findByText('New Owner (new@example.com)'));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await fillAndSubmitNewHotelForm(user);
 
     expect(await screen.findByText('That owner no longer exists.')).toBeInTheDocument();
   });
@@ -150,11 +154,7 @@ describe('HotelsSection', () => {
     const user = userEvent.setup({ pointerEventsCheck: PointerEventsCheckLevel.Never });
     renderSection();
 
-    await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
-    await user.type(await screen.findByLabelText('Name'), 'Hillside');
-    await user.click(screen.getByRole('combobox'));
-    await user.click(await screen.findByText('New Owner (new@example.com)'));
-    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await fillAndSubmitNewHotelForm(user);
 
     expect(await screen.findByText('That account already owns a hotel.')).toBeInTheDocument();
   });
