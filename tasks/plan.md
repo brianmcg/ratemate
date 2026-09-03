@@ -63,7 +63,7 @@ Branch: `feat/json-api`, cut from `fc0961c` — the commit that adds spec 0020 t
 
 ### Phase 2: Response documents
 
-- [ ] Task 2: hotels and users answer resource documents
+- [x] Task 2: hotels and users answer resource documents
   - `packages/schemas`: resource-object, relationship, `links` and document schemas, each with an
     `$id`. `listResponseSchema`, `List` and `ListOf` are deleted. Flat `Hotel`, `Account`,
     `HotelWithOwner` stay.
