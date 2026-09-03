@@ -41,8 +41,10 @@ export type Hotel = Static<typeof hotelResponseSchema>;
 // ruled out its absence, so it names this rather than re-checking for one.
 export type HotelWithOwner = Hotel & { owner: Account };
 
-// The shape `GET /v1/hotels` answers with, so a consumer names what it
-// receives rather than the schema the API validates against.
+// The two shapes `GET /v1/hotels` answers with, so a consumer names what it
+// receives rather than the schema the API validates against. `HotelList` is the
+// listing without the include, which nothing reads yet; the admin table asks for
+// the owner, so it names `HotelWithOwnerList`.
 export type HotelList = List<typeof hotelResponseSchema>;
 
 export type HotelWithOwnerList = ListOf<HotelWithOwner>;

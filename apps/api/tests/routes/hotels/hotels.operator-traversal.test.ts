@@ -178,7 +178,7 @@ describe('the operator traversing the hotels tree', () => {
 
   // A reassignment changes the owner the response names, so the answer MUST be
   // read back rather than assembled from the row that was written.
-  test('reassigning a hotel answers with the new owner embedded', async () => {
+  test('reassigning a hotel answers with the new ownerId, and the include reads the owner back', async () => {
     const first = await tenant('first@example.com', 'Seaview');
     const second = await loginAs(app, 'second@example.com');
     const admin = await loginAsAdmin(app);

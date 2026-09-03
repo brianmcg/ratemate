@@ -129,6 +129,23 @@ describe('own hotel routes', () => {
     }
   });
 
+  // `include` is the only parameter this route has. Before spec 0019 it declared
+  // no querystring at all, which meant unchecked rather than strict, so the
+  // additionalProperties refusal is asserted and not merely assumed.
+  test('a query parameter the read does not have is refused', async () => {
+    const auth = await loginAs(app);
+    await createHotel(auth);
+
+    for (const query of ['limit=1', 'includeOwner=true', 'include=owner&extra=1']) {
+      const response = await app.inject({
+        url: `/v1/hotels/me?${query}`,
+        headers: { cookie: auth.cookie },
+      });
+
+      assert.equal(response.statusCode, 400, `?${query} MUST be refused`);
+    }
+  });
+
   // The account is bound to the hotel it creates.
   test('creating a hotel attaches it to the caller', async () => {
     const auth = await loginAs(app);

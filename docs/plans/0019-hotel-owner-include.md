@@ -56,16 +56,17 @@ Branch: `feat/hotel-owner-include`, cut from the commit that adds spec 0019 to `
 - [x] Task 2: `?include=owner`, and the join it governs
   - `packages/schemas/src/hotel.ts`: add `HOTEL_INCLUDES`, `hotelQuerySchema`; `owner` becomes
     `Type.Optional`; add `HotelWithOwner`
-  - `apps/api/src/routes/hotels/hotels.service.ts`: `selectHotels(database, includeOwner)` joins
-    `users` only when asked; `findHotelById`, `findAllHotels` take the flag; the write read-backs
-    pass `false`
+  - `apps/api/src/routes/hotels/hotels.service.ts`: `selectHotels(database, include)` joins
+    `users` only when asked; `findHotelById`, `findAllHotels` take the include itself rather than
+    a decoded flag, so `'owner'` is read for its meaning in one place; the write read-backs and
+    the scope hook pass `undefined`
   - `apps/api/src/routes/hotels/hotels.routes.ts`: `querystring: hotelQuerySchema` on the two reads;
     `querystring: noQueryParametersSchema` on `POST`, `PATCH` and `DELETE`
   - `apps/api/src/routes/scope.ts`: the cached-row comment is corrected — it carries no owner
   - `apps/web/src/lib/admin-api.ts`: `useHotels()` requests `/hotels?include=owner`, typed
     `HotelWithOwner`
-  - `apps/web/src/pages/AdminHotelsPage/...`: `HotelsSection` and `HotelFormDialog` take
-    `HotelWithOwner`
+  - `apps/web/src/pages/AdminHotelsPage/...`: `HotelsSection` holds `HotelWithOwner`;
+    `HotelFormDialog` keeps `Hotel`, reading `ownerId` in place of the embedded `owner.id`
   - `apps/api/tests/routes/hotels/hotels.test.ts`: default carries `ownerId` and no `owner`;
     `?include=owner` carries the account; `?include=nonsense` is 400; `?include=owner` on `POST`,
     `PATCH` and `DELETE` is 400; `me` and a uuid behave alike

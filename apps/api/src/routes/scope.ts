@@ -33,9 +33,9 @@ export const resolveHotelScope = async (request: FastifyRequest): Promise<string
   const resource = await resolveScope(request, hotelId, {
     ownsById: (user, id) => user.hotelId === id,
     bypassPermission: MANAGE_ANY_HOTEL,
-    // Existence and scope only, so it asks for no owner. A read that wants one
-    // fetches it itself.
-    lookup: (database, id) => findHotelById(database, id, false),
+    // Existence and scope only, so it expands nothing. A read that wants an
+    // owner fetches it itself.
+    lookup: (database, id) => findHotelById(database, id, undefined),
     notFound: () => new HotelNotFound(),
   });
 

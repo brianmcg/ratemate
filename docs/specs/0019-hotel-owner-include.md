@@ -72,8 +72,9 @@ the account.
 
 - `useHotels()` requests `/hotels?include=owner` and is typed `HotelWithOwner`. The admin table
   renders the owner's name, so it MUST ask for one.
-- `HotelsSection` and `HotelFormDialog` take `HotelWithOwner`. No optional chaining is introduced:
-  the screen asks for the owner, so the type says it has one.
+- `HotelsSection` holds `HotelWithOwner`, so the table renders `hotel.owner.name` with no optional
+  chaining: the screen asks for the owner, so the type says it has one. `HotelFormDialog` keeps
+  `Hotel` — it reads only `name` and `ownerId`, so it has no business demanding an embed.
 
 **Documentation**
 

@@ -56,11 +56,13 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const includeOwner = request.query.include === 'owner';
+      const { include } = request.query;
       // The scope hook already read this row when the path named a uuid, but it
-      // joins no owner, so an include is read afresh.
-      const cached = includeOwner ? undefined : request.resolvedHotel;
-      const hotel = cached ?? (await findHotelById(request.db, request.hotelId, includeOwner));
+      // expanded nothing, so any include at all is read afresh. Keyed on the
+      // absence of an include rather than on `!== 'owner'`: a second member of
+      // HOTEL_INCLUDES would otherwise be served this row, which does not carry it.
+      const cached = include === undefined ? request.resolvedHotel : undefined;
+      const hotel = cached ?? (await findHotelById(request.db, request.hotelId, include));
 
       if (!hotel) {
         throw new HotelNotFound();
@@ -166,7 +168,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const rows = await findAllHotels(request.db, request.query.include === 'owner');
+      const rows = await findAllHotels(request.db, request.query.include);
 
       return { items: rows.map((hotel) => toHotelResponse(hotel)) };
     },

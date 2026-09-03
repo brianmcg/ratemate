@@ -1,5 +1,5 @@
 import { asc, eq } from 'drizzle-orm';
-import type { HotelBody, HotelSummary } from './hotels.schema.js';
+import type { HotelBody, HotelInclude, HotelSummary } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
 import { HotelAlreadyOwned, isConstraintViolation, UserNotFound } from '@api/utils/index.js';
@@ -39,12 +39,13 @@ const hotelColumns = {
 };
 
 // The one join behind every embedded owner, so the account a hotel reports is
-// read the same way wherever it is read. It runs only when the caller asked for
-// it: `?include=owner` governs the statement, not just what survives
-// serialization. Inner, not left: `hotels.owner_id` is NOT NULL with an FK, so
-// a hotel without an owner cannot exist and a left join would imply one that can.
-const selectHotels = (database: Database, includeOwner: boolean) =>
-  includeOwner
+// read the same way wherever it is read, and the one place `?include=` is read
+// for its meaning. It runs only when the caller asked for it: the include
+// governs the statement, not just what survives serialization. Inner, not left:
+// `hotels.owner_id` is NOT NULL with an FK, so a hotel without an owner cannot
+// exist and a left join would imply one that can.
+const selectHotels = (database: Database, include: HotelInclude) =>
+  include === 'owner'
     ? database
         .select({
           ...hotelColumns,
@@ -75,7 +76,7 @@ export const createHotelForOwner = async (
       .values({ ...normalise(body), ownerId })
       .returning({ id: hotels.id });
 
-    const hotel = created && (await findHotelById(database, created.id, false));
+    const hotel = created && (await findHotelById(database, created.id, undefined));
 
     if (!hotel) {
       throw new Error('Failed to create hotel');
@@ -90,9 +91,9 @@ export const createHotelForOwner = async (
 export const findHotelById = async (
   database: Database,
   id: string,
-  includeOwner: boolean,
+  include: HotelInclude,
 ): Promise<HotelSummary | undefined> => {
-  const [hotel] = await selectHotels(database, includeOwner).where(eq(hotels.id, id));
+  const [hotel] = await selectHotels(database, include).where(eq(hotels.id, id));
 
   return hotel;
 };
@@ -123,7 +124,7 @@ export const updateHotel = async (
       .where(eq(hotels.id, hotelId))
       .returning({ id: hotels.id });
 
-    return updated ? await findHotelById(database, updated.id, false) : undefined;
+    return updated ? await findHotelById(database, updated.id, undefined) : undefined;
   } catch (error: unknown) {
     return translateOwnerConstraintViolation(error);
   }
@@ -138,6 +139,6 @@ export const deleteOwnHotel = async (database: Database, hotelId: string): Promi
 // Unscoped, and the only query here that is. Reachable only by the operator.
 export const findAllHotels = async (
   database: Database,
-  includeOwner: boolean,
+  include: HotelInclude,
 ): Promise<HotelSummary[]> =>
-  selectHotels(database, includeOwner).orderBy(asc(hotels.createdAt), asc(hotels.id));
+  selectHotels(database, include).orderBy(asc(hotels.createdAt), asc(hotels.id));
