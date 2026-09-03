@@ -6,8 +6,6 @@ import type { List, ListOf } from './list.js';
 // says so and any other value is a 400 rather than a word quietly ignored.
 export const HOTEL_INCLUDES = ['owner'] as const;
 
-export type HotelInclude = (typeof HOTEL_INCLUDES)[number];
-
 // What the two hotel reads accept. Strict: a hotel id belongs in the path,
 // where it is authorized, so one here is a 400.
 export const hotelQuerySchema = Type.Object(
@@ -20,8 +18,6 @@ export const hotelQuerySchema = Type.Object(
   },
   { additionalProperties: false },
 );
-
-export type HotelQuery = Static<typeof hotelQuerySchema>;
 
 // The shape both a hotel's owner and the operator read — and, since the admin
 // UI lists and edits hotels directly, the shape apps/web renders too. `ownerId`

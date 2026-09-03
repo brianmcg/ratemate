@@ -75,7 +75,7 @@ export const createHotelForOwner = async (
       .values({ ...normalise(body), ownerId })
       .returning({ id: hotels.id });
 
-    const hotel = created && (await findHotelById(database, created.id));
+    const hotel = created && (await findHotelById(database, created.id, false));
 
     if (!hotel) {
       throw new Error('Failed to create hotel');
@@ -90,7 +90,7 @@ export const createHotelForOwner = async (
 export const findHotelById = async (
   database: Database,
   id: string,
-  includeOwner = false,
+  includeOwner: boolean,
 ): Promise<HotelSummary | undefined> => {
   const [hotel] = await selectHotels(database, includeOwner).where(eq(hotels.id, id));
 
@@ -123,7 +123,7 @@ export const updateHotel = async (
       .where(eq(hotels.id, hotelId))
       .returning({ id: hotels.id });
 
-    return updated ? await findHotelById(database, updated.id) : undefined;
+    return updated ? await findHotelById(database, updated.id, false) : undefined;
   } catch (error: unknown) {
     return translateOwnerConstraintViolation(error);
   }

@@ -11,10 +11,9 @@ export const listResponseSchema = <T extends TSchema>(item: T) =>
     { description: 'Every row in the collection, oldest first.' },
   );
 
-// Derives in full from the factory, so renaming `items` moves the type with it.
-export type List<T extends TSchema> = Static<ReturnType<typeof listResponseSchema<T>>>;
+// The envelope over a plain type, for a shape narrowed after the wire and so
+// having no schema of its own.
+export type ListOf<T> = { items: T[] };
 
-// The same envelope over a plain type, for a shape narrowed after the wire and
-// so having no schema of its own. Derives from `List`, so it cannot name a
-// different field.
-export type ListOf<T> = { [K in keyof List<TSchema>]: T[] };
+// The same envelope over what a schema describes.
+export type List<T extends TSchema> = ListOf<Static<T>>;
