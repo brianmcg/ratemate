@@ -140,7 +140,7 @@ Branch: `feat/shared-error-contract`, cut from `0433f8a`, the commit that adds s
 
 ### Phase 4: the record
 
-- [ ] Task 4: correct the docs the move invalidates
+- [x] Task 4: correct the docs the move invalidates
   - `apps/api/CLAUDE.md:81` — the vocabulary is no longer "that file"; it is `packages/schemas`,
     and `apps/api` is one of two readers
   - `apps/api/CLAUDE.md:88-89` — `errorResponseSchema` still governs what `fast-json-stringify`
@@ -151,14 +151,15 @@ Branch: `feat/shared-error-contract`, cut from `0433f8a`, the commit that adds s
   - `apps/web/CLAUDE.md:50` — the "MUST NOT restate a body shape locally" rule extends to the error
     shape, which is the case that had escaped it
   - `packages/schemas/CLAUDE.md` — the project-map line for `src/errors.ts` (added in Task 1) and,
-    if the Phase 2 measurement moved it, the recorded bundle figure
+    if the Phase 2 measurement moved it, the recorded bundle figure — done in Tasks 1 and 2
+    respectively, not repeated here
   - spec 0018's `**Status:**` line
 
 ### Checkpoint: Phase 4
 
-- [ ] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
-- [ ] No `CLAUDE.md` still describes the error contract as living in `apps/api`
-- [ ] Spec 0018 reads as implemented, on this branch, awaiting review — not as a draft
+- [x] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root (256 api + 47 web)
+- [x] No `CLAUDE.md` still describes the error contract as living in `apps/api`
+- [x] Spec 0018 reads as implemented, on this branch, awaiting review — not as a draft
 
 ## Out
 
