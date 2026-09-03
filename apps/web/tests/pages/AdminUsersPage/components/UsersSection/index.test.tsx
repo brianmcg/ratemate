@@ -170,6 +170,22 @@ describe('UsersSection', () => {
 });
 
 describe('filtering the users table', () => {
+  // The box belongs under its heading, inside the same cell. Beside it, in a
+  // `h-10 whitespace-nowrap` header, it sat on the heading's line and spilled
+  // over the column to its right.
+  it('puts each column name above its own filter box', async () => {
+    mockLists([account()]);
+    renderSection();
+
+    const box = await screen.findByLabelText('Filter by Name');
+    const cell = box.closest('th');
+
+    expect(cell).not.toBeNull();
+    expect(box).toHaveAttribute('placeholder', 'Search…');
+    // The heading is in the same cell, and reading order puts it above the box.
+    expect(cell?.textContent?.startsWith('Name')).toBe(true);
+  });
+
   it('asks the server for the text typed into a column box', async () => {
     mockLists([account()]);
     const user = userEvent.setup();

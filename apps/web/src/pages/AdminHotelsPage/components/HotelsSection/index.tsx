@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { HotelWithOwner } from 'schemas';
 import { useDeleteHotel, useHotels, useUsers } from '@/lib/admin-api';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
-import ColumnFilter from '@/components/common/ColumnFilter';
+import FilterableHead from '@/components/common/FilterableHead';
 import Translate from '@/components/common/Translate';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -61,20 +61,17 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>
-                  <Translate i18nKey="admin.hotels.columns.name" />
-                  <ColumnFilter
-                    column={t('admin.hotels.columns.name')}
-                    value={nameFilter}
-                    onChange={setNameFilter}
-                  />
-                </TableHead>
+                <FilterableHead
+                  label={t('admin.hotels.columns.name')}
+                  value={nameFilter}
+                  onChange={setNameFilter}
+                />
                 {/* No filter: the owner is a relationship, not a column of this
                     table, and /v1/hotels offers no filter for one. */}
-                <TableHead>
+                <TableHead className="h-auto py-2 align-top">
                   <Translate i18nKey="admin.hotels.columns.owner" />
                 </TableHead>
-                <TableHead className="text-right">
+                <TableHead className="h-auto py-2 text-right align-top">
                   <Translate i18nKey="admin.common.columns.actions" />
                 </TableHead>
               </TableRow>

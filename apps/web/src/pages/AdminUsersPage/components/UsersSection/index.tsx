@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { type Account, ROLES } from 'schemas';
 import { useDeleteUser, useUsers } from '@/lib/admin-api';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
-import ColumnFilter from '@/components/common/ColumnFilter';
+import FilterableHead from '@/components/common/FilterableHead';
 import Translate from '@/components/common/Translate';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -77,31 +77,24 @@ function UsersSection({ csrfToken }: { csrfToken: string }) {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>
-                  <Translate i18nKey="admin.users.columns.name" />
-                  <ColumnFilter
-                    column={t('admin.users.columns.name')}
-                    value={nameFilter}
-                    onChange={setNameFilter}
-                  />
-                </TableHead>
-                <TableHead>
-                  <Translate i18nKey="admin.users.columns.email" />
-                  <ColumnFilter
-                    column={t('admin.users.columns.email')}
-                    value={emailFilter}
-                    onChange={setEmailFilter}
-                  />
-                </TableHead>
-                <TableHead>
-                  <Translate i18nKey="admin.users.columns.role" />
-                  <ColumnFilter
-                    column={t('admin.users.columns.role')}
-                    value={roleFilter}
-                    onChange={setRoleFilter}
-                  />
-                </TableHead>
-                <TableHead className="text-right">
+                <FilterableHead
+                  label={t('admin.users.columns.name')}
+                  value={nameFilter}
+                  onChange={setNameFilter}
+                />
+                <FilterableHead
+                  label={t('admin.users.columns.email')}
+                  value={emailFilter}
+                  onChange={setEmailFilter}
+                />
+                <FilterableHead
+                  label={t('admin.users.columns.role')}
+                  value={roleFilter}
+                  onChange={setRoleFilter}
+                />
+                {/* Aligned with the filtered headings beside it, whose boxes
+                    make the row taller than one line. */}
+                <TableHead className="h-auto py-2 text-right align-top">
                   <Translate i18nKey="admin.common.columns.actions" />
                 </TableHead>
               </TableRow>

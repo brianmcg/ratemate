@@ -62,6 +62,7 @@
       "delete": "Delete",
       "deleting": "Deleting…",
       "filterBy": "Filter by {{column}}",
+      "searchPlaceholder": "Search…",
       "noMatches": "No rows match those filters.",
       "columns": {
         "actions": "Actions"
