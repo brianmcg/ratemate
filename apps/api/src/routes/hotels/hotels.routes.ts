@@ -3,6 +3,7 @@ import { Type } from 'typebox';
 import {
   hotelBodySchema,
   hotelListResponseSchema,
+  hotelQuerySchema,
   hotelResponseSchema,
   toHotelResponse,
 } from './hotels.schema.js';
@@ -42,6 +43,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         tags: ['Hotels'],
         summary: 'Read a hotel',
         params: hotelScopeParametersSchema,
+        querystring: hotelQuerySchema,
         response: {
           200: hotelResponseSchema,
           400: errorResponse[400],
@@ -54,8 +56,11 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      // The scope hook already read this row when the path named a uuid.
-      const hotel = request.resolvedHotel ?? (await findHotelById(request.db, request.hotelId));
+      const includeOwner = request.query.include === 'owner';
+      // The scope hook already read this row when the path named a uuid, but it
+      // joins no owner, so an include is read afresh.
+      const cached = includeOwner ? undefined : request.resolvedHotel;
+      const hotel = cached ?? (await findHotelById(request.db, request.hotelId, includeOwner));
 
       if (!hotel) {
         throw new HotelNotFound();
@@ -74,6 +79,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         description: 'ownerId MAY be set only by a caller with MANAGE_ANY_HOTEL.',
         security: sessionAndCsrf,
         params: hotelScopeParametersSchema,
+        querystring: noQueryParametersSchema,
         body: hotelBodySchema,
         response: {
           200: hotelResponseSchema,
@@ -110,6 +116,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: 'Delete a hotel',
         security: sessionAndCsrf,
         params: hotelScopeParametersSchema,
+        querystring: noQueryParametersSchema,
         response: {
           // Fastify sends no body for a 204 whatever this says. The type provider
           // derives the codes reply.code() accepts here, so omitting it is an error.
@@ -147,7 +154,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       schema: {
         tags: ['Hotels'],
         summary: 'List every hotel',
-        querystring: noQueryParametersSchema,
+        querystring: hotelQuerySchema,
         response: {
           200: hotelListResponseSchema,
           400: errorResponse[400],
@@ -159,7 +166,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const rows = await findAllHotels(request.db);
+      const rows = await findAllHotels(request.db, request.query.include === 'owner');
 
       return { items: rows.map((hotel) => toHotelResponse(hotel)) };
     },
@@ -175,6 +182,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         description:
           'A caller with no hotel creates their own. A caller with MANAGE_ANY_HOTEL instead' +
           ' MUST supply ownerId, creating a hotel for that account.',
+        querystring: noQueryParametersSchema,
         body: hotelBodySchema,
         response: {
           201: hotelResponseSchema,

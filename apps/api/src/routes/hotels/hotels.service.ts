@@ -28,34 +28,42 @@ const translateOwnerConstraintViolation = (error: unknown): never => {
 // write of `hotels.name` MUST pass through this.
 const normalise = ({ name }: HotelBody): { name: string } => ({ name: name.trim() });
 
-// The one join behind every hotel response, so the owner a hotel reports is
-// read the same way wherever it is read. Inner, not left: `hotels.owner_id` is
-// NOT NULL with an FK, so a hotel without an owner cannot exist and a left join
-// would imply one that can. `id` and `createdAt` stay top-level, alongside
-// `owner`, because the response schema reads them from there.
-const selectHotelsWithOwner = (database: Database) =>
-  database
-    .select({
-      id: hotels.id,
-      ownerId: hotels.ownerId,
-      name: hotels.name,
-      createdAt: hotels.createdAt,
-      updatedAt: hotels.updatedAt,
-      owner: {
-        id: users.id,
-        email: users.email,
-        name: users.name,
-        role: users.role,
-        createdAt: users.createdAt,
-        updatedAt: users.updatedAt,
-      },
-    })
-    .from(hotels)
-    .innerJoin(users, eq(users.id, hotels.ownerId));
+// The hotel's own columns, which every read selects. `ownerId` is one of them,
+// so naming the owner never needs the join below.
+const hotelColumns = {
+  id: hotels.id,
+  ownerId: hotels.ownerId,
+  name: hotels.name,
+  createdAt: hotels.createdAt,
+  updatedAt: hotels.updatedAt,
+};
+
+// The one join behind every embedded owner, so the account a hotel reports is
+// read the same way wherever it is read. It runs only when the caller asked for
+// it: `?include=owner` governs the statement, not just what survives
+// serialization. Inner, not left: `hotels.owner_id` is NOT NULL with an FK, so
+// a hotel without an owner cannot exist and a left join would imply one that can.
+const selectHotels = (database: Database, includeOwner: boolean) =>
+  includeOwner
+    ? database
+        .select({
+          ...hotelColumns,
+          owner: {
+            id: users.id,
+            email: users.email,
+            name: users.name,
+            role: users.role,
+            createdAt: users.createdAt,
+            updatedAt: users.updatedAt,
+          },
+        })
+        .from(hotels)
+        .innerJoin(users, eq(users.id, hotels.ownerId))
+    : database.select(hotelColumns).from(hotels);
 
 // A plain insert: `hotels.owner_id` is `NOT NULL UNIQUE`, so the database
 // itself refuses a second hotel for the same owner or an owner naming nobody.
-// `returning()` cannot carry a join, so the owner is read back here.
+// `returning()` names only the id, so the row is read back here.
 export const createHotelForOwner = async (
   database: Database,
   ownerId: string,
@@ -82,8 +90,9 @@ export const createHotelForOwner = async (
 export const findHotelById = async (
   database: Database,
   id: string,
+  includeOwner = false,
 ): Promise<HotelSummary | undefined> => {
-  const [hotel] = await selectHotelsWithOwner(database).where(eq(hotels.id, id));
+  const [hotel] = await selectHotels(database, includeOwner).where(eq(hotels.id, id));
 
   return hotel;
 };
@@ -97,8 +106,8 @@ export const findHotelByOwnerId = async (
   return hotel;
 };
 
-// Like the insert above, `returning()` carries no join, so the owner — which a
-// reassignment may just have changed — is read back rather than assumed.
+// Like the insert above, `returning()` names only the id, so the row — whose
+// owner a reassignment may just have changed — is read back rather than assumed.
 export const updateHotel = async (
   database: Database,
   hotelId: string,
@@ -127,5 +136,8 @@ export const deleteOwnHotel = async (database: Database, hotelId: string): Promi
 };
 
 // Unscoped, and the only query here that is. Reachable only by the operator.
-export const findAllHotels = async (database: Database): Promise<HotelSummary[]> =>
-  selectHotelsWithOwner(database).orderBy(asc(hotels.createdAt), asc(hotels.id));
+export const findAllHotels = async (
+  database: Database,
+  includeOwner: boolean,
+): Promise<HotelSummary[]> =>
+  selectHotels(database, includeOwner).orderBy(asc(hotels.createdAt), asc(hotels.id));

@@ -43,9 +43,17 @@ function list<T>(items: T[]) {
   return { items };
 }
 
+// The owner column is rendered from the hotel's own response, so the request
+// MUST ask for it. Captured here rather than asserted per test.
+let hotelsRequestUrl: string | undefined;
+
 function mockLists(hotels: object[], users: object[]) {
+  hotelsRequestUrl = undefined;
   server.use(
-    http.get(`${apiUrl}/hotels`, () => HttpResponse.json(list(hotels))),
+    http.get(`${apiUrl}/hotels`, ({ request }) => {
+      hotelsRequestUrl = request.url;
+      return HttpResponse.json(list(hotels));
+    }),
     http.get(`${apiUrl}/users`, () => HttpResponse.json(list(users))),
   );
 }
@@ -82,6 +90,7 @@ describe('HotelsSection', () => {
     expect(await screen.findByText('Seaview')).toBeInTheDocument();
     expect(await screen.findByText('Owner One')).toBeInTheDocument();
     expect(screen.queryByText('From The Accounts List')).not.toBeInTheDocument();
+    expect(hotelsRequestUrl).toContain('include=owner');
   });
 
   // 100 was the old page size the client asked for. An account past it used

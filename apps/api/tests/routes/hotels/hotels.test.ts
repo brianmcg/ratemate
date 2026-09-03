@@ -46,29 +46,86 @@ describe('own hotel routes', () => {
   // The operator's table renders the owner's name, so it MUST arrive with the
   // hotel rather than from a second list the client merges in. The embed is the
   // whole account, so a caller holding one may pass it anywhere an account goes.
-  test('a hotel embeds its owner, on create and on read alike', async () => {
+  test('include=owner embeds the account /v1/users answers with', async () => {
+    const auth = await loginAs(app, 'owner@example.com');
+    const admin = await loginAsAdmin(app);
+
+    await createHotel(auth);
+    const read = await app.inject({
+      url: '/v1/hotels/me?include=owner',
+      headers: { cookie: auth.cookie },
+    });
+    const account = await app.inject({
+      url: `/v1/users/${auth.userId}`,
+      headers: { cookie: admin.cookie },
+    });
+
+    const hotel = read.json<HotelResponse>();
+
+    assert.deepEqual(hotel.owner, account.json<AccountResponse>());
+    assert.equal(hotel.ownerId, auth.userId);
+    assert.ok(!read.payload.includes('passwordHash'), 'the embed MUST NOT leak the hash');
+  });
+
+  // The include is what asks for the owner. Without it a hotel names one by id,
+  // which is its own column and needs no join to report.
+  test('a read without the include names the owner by id and embeds nothing', async () => {
+    const auth = await loginAs(app, 'owner@example.com');
+
+    await createHotel(auth);
+    const read = await app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
+
+    assert.equal(read.json<HotelResponse>().ownerId, auth.userId);
+    assert.equal(read.json<HotelResponse>().owner, undefined);
+  });
+
+  // A write takes no include, so one sent to a write is a 400 rather than a
+  // parameter answered as though it had been honoured.
+  test('the writes answer without an owner, and refuse the include outright', async () => {
     const auth = await loginAs(app, 'owner@example.com');
 
     const created = await createHotel(auth);
-    const read = await app.inject({ url: '/v1/hotels/me', headers: { cookie: auth.cookie } });
-    const account = await app.inject({
-      url: `/v1/users/${auth.userId}`,
-      headers: { cookie: (await loginAsAdmin(app)).cookie },
+    const hotelId = created.json<HotelResponse>().id;
+    const patched = await app.inject({
+      method: 'PATCH',
+      url: '/v1/hotels/me',
+      headers: jsonHeaders(auth),
+      payload: { name: 'Seaview Renamed' },
     });
 
-    for (const [verb, response] of [
-      ['create', created],
-      ['read', read],
-    ] as const) {
-      const hotel = response.json<HotelResponse>();
+    assert.equal(created.json<HotelResponse>().owner, undefined);
+    assert.equal(created.json<HotelResponse>().ownerId, auth.userId);
+    assert.equal(patched.json<HotelResponse>().owner, undefined);
 
-      assert.deepEqual(
-        hotel.owner,
-        account.json<AccountResponse>(),
-        `${verb} MUST embed the account exactly as /v1/users answers with it`,
-      );
-      assert.equal(hotel.ownerId, auth.userId, `${verb} MUST carry the owner's id`);
-      assert.ok(!response.payload.includes('passwordHash'), `${verb} MUST NOT leak the hash`);
+    for (const [method, url] of [
+      ['POST', '/v1/hotels'],
+      ['PATCH', '/v1/hotels/me'],
+      ['DELETE', `/v1/hotels/${hotelId}`],
+    ] as const) {
+      const response = await app.inject({
+        method,
+        url: `${url}?include=owner`,
+        headers: jsonHeaders(auth),
+        ...(method === 'DELETE' ? {} : { payload: { name: 'Seaview' } }),
+      });
+
+      assert.equal(response.statusCode, 400, `${method} MUST refuse an include`);
+    }
+  });
+
+  // The enum is the whole vocabulary, so an unknown or repeated value is a 400
+  // rather than a word silently dropped.
+  test('an include the API does not have is refused', async () => {
+    const auth = await loginAs(app);
+    await createHotel(auth);
+
+    for (const include of ['nonsense', 'owner,owner', '']) {
+      const response = await app.inject({
+        url: `/v1/hotels/me?include=${include}`,
+        headers: { cookie: auth.cookie },
+      });
+
+      assert.equal(response.statusCode, 400, `?include=${include} MUST be refused`);
     }
   });
 

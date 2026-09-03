@@ -145,23 +145,38 @@ describe('the operator traversing the hotels tree', () => {
   });
 
   // The listing is what the admin table renders, so every row MUST carry the
-  // owner it displays.
-  test('every listed hotel embeds its owner', async () => {
+  // owner it displays — once the table asks for it.
+  test('every listed hotel embeds its owner under include=owner', async () => {
     const owner = await tenant('first@example.com', 'Seaview');
     const admin = await loginAsAdmin(app);
 
-    const response = await app.inject({ url: '/v1/hotels', headers: { cookie: admin.cookie } });
+    const response = await app.inject({
+      url: '/v1/hotels?include=owner',
+      headers: { cookie: admin.cookie },
+    });
     const listed = response.json<HotelListResponse>().items[0];
 
     assert.deepEqual(
-      { id: listed?.owner.id, email: listed?.owner.email, role: listed?.owner.role },
+      { id: listed?.owner?.id, email: listed?.owner?.email, role: listed?.owner?.role },
       { id: owner.userId, email: 'first@example.com', role: 'user' },
     );
     assert.equal(listed?.ownerId, owner.userId, 'the listing MUST carry the owner id too');
     assert.ok(!response.payload.includes('passwordHash'), 'the listing MUST NOT leak the hash');
   });
 
-  // A reassignment changes the owner the response embeds, so the answer MUST be
+  // The default listing does the hotels query alone: no include, no join.
+  test('the listing embeds nothing without the include', async () => {
+    const owner = await tenant('first@example.com', 'Seaview');
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({ url: '/v1/hotels', headers: { cookie: admin.cookie } });
+    const listed = response.json<HotelListResponse>().items[0];
+
+    assert.equal(listed?.ownerId, owner.userId);
+    assert.equal(listed?.owner, undefined);
+  });
+
+  // A reassignment changes the owner the response names, so the answer MUST be
   // read back rather than assembled from the row that was written.
   test('reassigning a hotel answers with the new owner embedded', async () => {
     const first = await tenant('first@example.com', 'Seaview');
@@ -175,11 +190,17 @@ describe('the operator traversing the hotels tree', () => {
       payload: { name: 'Seaview', ownerId: second.userId },
     });
 
+    const listed = await app.inject({
+      url: `/v1/hotels/${first.hotelId}?include=owner`,
+      headers: { cookie: admin.cookie },
+    });
+
     assert.equal(response.statusCode, 200);
+    assert.equal(response.json<HotelResponse>().ownerId, second.userId);
     assert.deepEqual(
       {
-        id: response.json<HotelResponse>().owner.id,
-        email: response.json<HotelResponse>().owner.email,
+        id: listed.json<HotelResponse>().owner?.id,
+        email: listed.json<HotelResponse>().owner?.email,
       },
       { id: second.userId, email: 'second@example.com' },
     );

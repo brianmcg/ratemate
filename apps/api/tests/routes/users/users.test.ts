@@ -189,7 +189,7 @@ describe('account CRUD', () => {
 
     const hotel = await postHotel(app, admin, { name: 'Seaview', ownerId: id });
     assert.equal(hotel.statusCode, 201);
-    assert.equal(hotel.json<HotelResponse>().owner.id, id);
+    assert.equal(hotel.json<HotelResponse>().ownerId, id);
   });
 
   test('a non-admin cannot create an account', async () => {

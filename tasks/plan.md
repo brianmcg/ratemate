@@ -32,7 +32,7 @@ Branch: `feat/hotel-owner-include`, cut from the commit that adds spec 0019 to `
 
 ### Phase 1: The owner is the whole account
 
-- [ ] Task 1: `ownerId` returns, and the embed becomes `accountSchema`
+- [x] Task 1: `ownerId` returns, and the embed becomes `accountSchema`
   - `packages/schemas/src/hotel.ts`: `hotelResponseSchema` gains `ownerId`; `owner` becomes
     `accountSchema` in place of the `Type.Pick`, still required
   - `apps/api/src/routes/hotels/hotels.schema.ts`: `HotelSummary` gains `ownerId`, and its `owner`

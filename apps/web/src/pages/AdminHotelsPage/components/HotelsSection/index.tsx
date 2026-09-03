@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Hotel } from 'schemas';
+import type { HotelWithOwner } from 'schemas';
 import { useDeleteHotel, useHotels, useUsers } from '@/lib/admin-api';
 import Translate from '@/components/common/Translate';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -21,8 +21,8 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
   const hotels = useHotels();
   const users = useUsers();
   const deleteHotel = useDeleteHotel(csrfToken);
-  const [editing, setEditing] = useState<Hotel | null | 'new'>(null);
-  const [deleting, setDeleting] = useState<Hotel | null>(null);
+  const [editing, setEditing] = useState<HotelWithOwner | null | 'new'>(null);
+  const [deleting, setDeleting] = useState<HotelWithOwner | null>(null);
 
   return (
     <Card>

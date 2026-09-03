@@ -8,7 +8,8 @@ type List<T> = {
 export type HotelResponse = {
   id: string;
   ownerId: string;
-  owner: AccountResponse;
+  // Present only under ?include=owner.
+  owner?: AccountResponse;
   name: string;
   createdAt: string;
   updatedAt: string;

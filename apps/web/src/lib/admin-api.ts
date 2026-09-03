@@ -4,7 +4,7 @@ import type {
   AccountList,
   Hotel,
   HotelBody,
-  HotelList,
+  HotelWithOwnerList,
   UserCreateBody,
   UserUpdateBody,
 } from 'schemas';
@@ -14,11 +14,13 @@ const hotelsKey = ['admin', 'hotels'] as const;
 const usersKey = ['admin', 'users'] as const;
 
 // Both collections answer whole, so a screen reading one never has to ask
-// whether it is looking at all of it — see spec 0017.
+// whether it is looking at all of it — see spec 0017. The hotels table renders
+// the owner's name, so it asks for the owner: without the include a hotel
+// response names one only by id.
 export function useHotels() {
   return useQuery({
     queryKey: hotelsKey,
-    queryFn: () => api.get<HotelList>('/hotels'),
+    queryFn: () => api.get<HotelWithOwnerList>('/hotels?include=owner'),
   });
 }
 
