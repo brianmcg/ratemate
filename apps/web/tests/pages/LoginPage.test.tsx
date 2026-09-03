@@ -1,11 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { http } from 'msw';
 import { MemoryRouter } from 'react-router';
+import { ERROR_CODES } from 'schemas';
 import { describe, expect, it } from 'vitest';
 import { AuthProvider } from '@/lib/auth-context';
 import LoginPage from '@/pages/LoginPage';
+import { mockErrorResponse } from '@tests/msw/handlers';
 import { server } from '@tests/msw/server';
 
 // Matches the msw handlers' own default base URL.
@@ -37,9 +39,7 @@ async function submitLogin() {
 describe('LoginPage error mapping', () => {
   it('shows the invalid-credentials message for a 401', async () => {
     server.use(
-      http.post(loginUrl, () =>
-        HttpResponse.json({ code: 'ERR_INVALID_CREDENTIALS', message: 'nope' }, { status: 401 }),
-      ),
+      http.post(loginUrl, () => mockErrorResponse(401, ERROR_CODES.INVALID_CREDENTIALS, 'nope')),
     );
     renderLoginPage();
     await submitLogin();
@@ -49,7 +49,7 @@ describe('LoginPage error mapping', () => {
   it('shows the rate-limit message for a 429', async () => {
     server.use(
       http.post(loginUrl, () =>
-        HttpResponse.json({ code: 'ERR_RATE_LIMITED', message: 'slow down' }, { status: 429 }),
+        mockErrorResponse(429, ERROR_CODES.RATE_LIMIT_EXCEEDED, 'slow down'),
       ),
     );
     renderLoginPage();
@@ -60,11 +60,7 @@ describe('LoginPage error mapping', () => {
   });
 
   it('shows a generic message for anything else', async () => {
-    server.use(
-      http.post(loginUrl, () =>
-        HttpResponse.json({ code: 'ERR_INTERNAL', message: 'boom' }, { status: 500 }),
-      ),
-    );
+    server.use(http.post(loginUrl, () => mockErrorResponse(500, ERROR_CODES.INTERNAL, 'boom')));
     renderLoginPage();
     await submitLogin();
     expect(await screen.findByText('Something went wrong. Try again.')).toBeInTheDocument();

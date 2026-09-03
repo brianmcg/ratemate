@@ -1,18 +1,27 @@
+import { ERROR_CODES, type ErrorResponse } from 'schemas';
+
 // Defaults to apps/api's own default PORT, so this runs with no .env at all —
 // matching apps/api's own "everything has a development default" convention.
 const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 
 // A client branches on `code`, never on `message` — matching apps/api's own rule
 // for its error schema. `message` is prose meant for a log line, not the UI.
+// `code` is `string`, not `schemas`' `ErrorCode`: Fastify sets its own codes
+// (`FST_ERR_VALIDATION`) that apps/api's own registry does not own, and a
+// narrower type here would deny a code the wire legitimately carries.
 export class ApiError extends Error {
   status: number;
   code: string;
+  // Absent when the body was not a well-formed envelope — nothing apps/api
+  // itself ever sends unrequested.
+  requestId?: string;
 
-  constructor(status: number, code: string, message: string) {
+  constructor(status: number, code: string, message: string, requestId?: string) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
+    this.requestId = requestId;
   }
 }
 
@@ -43,11 +52,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const data: unknown = await response.json();
 
   if (!response.ok) {
-    const error = data as { code?: string; message?: string };
+    const error = data as ErrorResponse;
     throw new ApiError(
       response.status,
-      error.code ?? 'ERR_UNKNOWN',
+      error.code ?? ERROR_CODES.UNKNOWN,
       error.message ?? 'Request failed',
+      error.requestId,
     );
   }
 
