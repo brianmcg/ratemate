@@ -1,10 +1,12 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { Type } from 'typebox';
 import {
-  hotelBodySchema,
   hotelCollectionDocumentSchema,
+  hotelCreateDocumentSchema,
   hotelDocumentSchema,
   hotelQuerySchema,
+  hotelUpdateDocumentSchema,
+  toHotelBody,
   toHotelCollectionDocument,
   toHotelDocument,
 } from './hotels.schema.js';
@@ -17,7 +19,10 @@ import {
 } from './hotels.service.js';
 import { sessionAndCsrf } from '@api/openapi.js';
 import { hotelScopeParametersSchema, resolveHotelScope } from '@api/routes/scope.js';
+import { HOTEL_TYPE } from 'schemas';
 import {
+  assertCreateDocument,
+  assertUpdateDocument,
   authenticate,
   errorResponse,
   hasPermission,
@@ -28,6 +33,7 @@ import {
   PermissionRequired,
   requirePermission,
   requireCsrf,
+  selfLink,
 } from '@api/utils/index.js';
 
 // The scope hook is registered once here, so a route added beneath it inherits
@@ -83,7 +89,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         security: sessionAndCsrf,
         params: hotelScopeParametersSchema,
         querystring: noQueryParametersSchema,
-        body: hotelBodySchema,
+        body: hotelUpdateDocumentSchema,
         response: {
           200: hotelDocumentSchema,
           400: errorResponse[400],
@@ -97,11 +103,15 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      if (request.body.ownerId !== undefined && !hasPermission(request, MANAGE_ANY_HOTEL)) {
+      assertUpdateDocument(request.body.data, HOTEL_TYPE, request.hotelId);
+
+      const body = toHotelBody(request.body.data);
+
+      if (body.ownerId !== undefined && !hasPermission(request, MANAGE_ANY_HOTEL)) {
         throw new PermissionRequired();
       }
 
-      const hotel = await updateHotel(request.db, request.hotelId, request.body);
+      const hotel = await updateHotel(request.db, request.hotelId, body);
 
       if (!hotel) {
         throw new HotelNotFound();
@@ -186,7 +196,7 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
           'A caller with no hotel creates their own. A caller with MANAGE_ANY_HOTEL instead' +
           ' MUST supply ownerId, creating a hotel for that account.',
         querystring: noQueryParametersSchema,
-        body: hotelBodySchema,
+        body: hotelCreateDocumentSchema,
         response: {
           201: hotelDocumentSchema,
           400: errorResponse[400],
@@ -200,23 +210,33 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
+      assertCreateDocument(request.body.data, HOTEL_TYPE);
+
+      const body = toHotelBody(request.body.data);
+      // The specification requires a Location naming what was created, so the
+      // send is one path rather than one per branch.
+      const created = async (ownerId: string) => {
+        const hotel = await createHotelForOwner(request.db, ownerId, body);
+
+        return reply
+          .code(201)
+          .header('location', selfLink(HOTEL_TYPE, hotel.id))
+          .send(toHotelDocument(hotel));
+      };
+
       if (hasPermission(request, MANAGE_ANY_HOTEL)) {
-        if (request.body.ownerId === undefined) {
+        if (body.ownerId === undefined) {
           throw new OwnerRequired();
         }
 
-        const hotel = await createHotelForOwner(request.db, request.body.ownerId, request.body);
-
-        return reply.code(201).send(toHotelDocument(hotel));
+        return created(body.ownerId);
       }
 
-      if (request.body.ownerId !== undefined) {
+      if (body.ownerId !== undefined) {
         throw new PermissionRequired();
       }
 
-      const hotel = await createHotelForOwner(request.db, request.user.id, request.body);
-
-      return reply.code(201).send(toHotelDocument(hotel));
+      return created(request.user.id);
     },
   );
 

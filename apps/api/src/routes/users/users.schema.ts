@@ -8,8 +8,8 @@ import {
   type AccountResource,
   accountResourceSchema,
   type Role,
-  userCreateBodySchema,
-  userUpdateBodySchema,
+  userCreateDocumentSchema,
+  userUpdateDocumentSchema,
 } from 'schemas';
 import { selfLink } from '@api/utils/index.js';
 
@@ -17,8 +17,8 @@ export {
   accountCollectionDocumentSchema,
   accountDocumentSchema,
   accountResourceSchema,
-  userCreateBodySchema,
-  userUpdateBodySchema,
+  userCreateDocumentSchema,
+  userUpdateDocumentSchema,
 };
 
 export const userParametersSchema = Type.Object({

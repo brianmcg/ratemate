@@ -1,5 +1,5 @@
 import { type Static, Type } from 'typebox';
-import { selfLinkSchema } from './document.js';
+import { requestIdSchema, requestTypeSchema, selfLinkSchema } from './document.js';
 import { emailSchema } from './email.js';
 import { roleSchema } from './roles.js';
 
@@ -50,7 +50,7 @@ export type Account = { id: string } & Static<typeof accountAttributesSchema>;
 
 // What the operator's create form sends. Strict, so a caller cannot smuggle a
 // field past it; `role` is the one only an admin may set.
-export const userCreateBodySchema = Type.Object(
+export const userCreateAttributesSchema = Type.Object(
   {
     email: emailSchema,
     name: Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` }),
@@ -63,7 +63,7 @@ export const userCreateBodySchema = Type.Object(
 // Every field optional, but at least one MUST be present — an empty body is a
 // no-op the caller almost certainly did not intend. TypeScript cannot express
 // that last rule, so `UserUpdateBody` alone does not carry it.
-export const userUpdateBodySchema = Type.Object(
+export const userUpdateAttributesSchema = Type.Object(
   {
     email: Type.Optional(emailSchema),
     name: Type.Optional(Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` })),
@@ -73,5 +73,39 @@ export const userUpdateBodySchema = Type.Object(
   { additionalProperties: false, minProperties: 1 },
 );
 
-export type UserCreateBody = Static<typeof userCreateBodySchema>;
-export type UserUpdateBody = Static<typeof userUpdateBodySchema>;
+export const userCreateDocumentSchema = Type.Object(
+  {
+    data: Type.Object(
+      {
+        type: requestTypeSchema,
+        id: Type.Optional(requestIdSchema),
+        attributes: userCreateAttributesSchema,
+      },
+      { additionalProperties: false },
+    ),
+  },
+  { additionalProperties: false },
+);
+
+// `id` is required, and MUST name the account the path addresses.
+export const userUpdateDocumentSchema = Type.Object(
+  {
+    data: Type.Object(
+      {
+        type: requestTypeSchema,
+        id: requestIdSchema,
+        attributes: userUpdateAttributesSchema,
+      },
+      { additionalProperties: false },
+    ),
+  },
+  { additionalProperties: false },
+);
+
+// The forms' own shapes, flat either side of the wire. The document is what
+// travels between them.
+export type UserCreateBody = Static<typeof userCreateAttributesSchema>;
+export type UserUpdateBody = Static<typeof userUpdateAttributesSchema>;
+
+export type UserCreateDocument = Static<typeof userCreateDocumentSchema>;
+export type UserUpdateDocument = Static<typeof userUpdateDocumentSchema>;

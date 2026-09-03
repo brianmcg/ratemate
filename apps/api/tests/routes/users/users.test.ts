@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import type { AppInstance } from '@api/app.js';
 import { hotels, users } from '@api/db/schema/index.js';
 import {
+  accountDocument,
   authHeaders,
   createHotel,
   jsonHeaders,
@@ -17,6 +18,7 @@ import {
 import type {
   AccountListResponse,
   AccountResponse,
+  ErrorResponse,
   HotelResponse,
   SessionResponse,
 } from '@tests/types.js';
@@ -147,12 +149,15 @@ describe('account CRUD', () => {
 
   const validBody = { email: 'new@example.com', name: 'New Person', password: 'a good password' };
 
-  const createAccount = async (admin: { cookie: string; csrfToken: string }, body: object) =>
+  const createAccount = async (
+    admin: { cookie: string; csrfToken: string },
+    body: Record<string, unknown>,
+  ) =>
     app.inject({
       method: 'POST',
       url: '/v1/users',
       headers: jsonHeaders(admin),
-      payload: body,
+      payload: accountDocument(body),
     });
 
   test('creates an account', async () => {
@@ -223,13 +228,13 @@ describe('account CRUD', () => {
       method: 'POST',
       url: '/v1/users',
       headers: { 'content-type': 'application/json' },
-      payload: { ...validBody, role: 'user' },
+      payload: accountDocument({ ...validBody, role: 'user' }),
     });
     const noToken = await app.inject({
       method: 'POST',
       url: '/v1/users',
       headers: { cookie: admin.cookie, 'content-type': 'application/json' },
-      payload: { ...validBody, role: 'user' },
+      payload: accountDocument({ ...validBody, role: 'user' }),
     });
 
     assert.equal(anonymous.statusCode, 401);
@@ -270,7 +275,7 @@ describe('account CRUD', () => {
       method: 'PATCH',
       url: `/v1/users/${id}`,
       headers: jsonHeaders(admin),
-      payload: { name: 'Renamed', role: 'admin' },
+      payload: accountDocument({ name: 'Renamed', role: 'admin' }, id),
     });
 
     assert.equal(response.statusCode, 200);
@@ -288,7 +293,7 @@ describe('account CRUD', () => {
       method: 'PATCH',
       url: `/v1/users/${id}`,
       headers: jsonHeaders(admin),
-      payload: {},
+      payload: accountDocument({}, id),
     });
 
     assert.equal(response.statusCode, 400);
@@ -301,7 +306,7 @@ describe('account CRUD', () => {
       method: 'PATCH',
       url: '/v1/users/00000000-0000-4000-8000-000000000000',
       headers: jsonHeaders(admin),
-      payload: { name: 'Nobody' },
+      payload: accountDocument({ name: 'Nobody' }, '00000000-0000-4000-8000-000000000000'),
     });
 
     assert.equal(response.statusCode, 404);
@@ -316,7 +321,7 @@ describe('account CRUD', () => {
       method: 'PATCH',
       url: `/v1/users/${id}`,
       headers: jsonHeaders(admin),
-      payload: { password: 'a different password' },
+      payload: accountDocument({ password: 'a different password' }, id),
     });
 
     const oldPassword = await app.inject({
@@ -407,7 +412,7 @@ describe('account CRUD', () => {
       method: 'PATCH',
       url: `/v1/users/${id}`,
       headers: jsonHeaders(owner),
-      payload: { name: 'Nope' },
+      payload: accountDocument({ name: 'Nope' }, id),
     });
     const remove = await app.inject({
       method: 'DELETE',
@@ -418,5 +423,92 @@ describe('account CRUD', () => {
     assert.equal(read.statusCode, 403);
     assert.equal(edit.statusCode, 403);
     assert.equal(remove.statusCode, 403);
+  });
+});
+
+describe('an account write document names what it addresses', () => {
+  let app: AppInstance;
+
+  before(async () => {
+    app = await startTestApp();
+  });
+
+  beforeEach(async () => {
+    await resetState(app);
+  });
+
+  after(async () => {
+    await app.close();
+  });
+
+  const body = {
+    email: 'new@example.com',
+    name: 'New Person',
+    password: 'a good password',
+    role: 'user',
+  };
+
+  test('a create names the account it made in Location', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/users',
+      headers: jsonHeaders(admin),
+      payload: accountDocument(body),
+    });
+    const { id } = response.json<AccountResponse>().data;
+
+    assert.equal(response.statusCode, 201);
+    assert.equal(response.headers.location, `/v1/users/${id}`);
+  });
+
+  test('a create for the wrong collection answers 409', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/users',
+      headers: jsonHeaders(admin),
+      payload: { data: { type: 'hotels', attributes: body } },
+    });
+
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.json<ErrorResponse>().errors[0]?.code, 'ERR_RESOURCE_TYPE_MISMATCH');
+  });
+
+  test('a create carrying its own id answers 403', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/users',
+      headers: jsonHeaders(admin),
+      payload: accountDocument(body, '00000000-0000-4000-8000-000000000001'),
+    });
+
+    assert.equal(response.statusCode, 403);
+    assert.equal(response.json<ErrorResponse>().errors[0]?.code, 'ERR_CLIENT_ID_UNSUPPORTED');
+  });
+
+  test('an edit naming another account answers 409', async () => {
+    const admin = await loginAsAdmin(app);
+    const created = await app.inject({
+      method: 'POST',
+      url: '/v1/users',
+      headers: jsonHeaders(admin),
+      payload: accountDocument(body),
+    });
+    const { id } = created.json<AccountResponse>().data;
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/users/${id}`,
+      headers: jsonHeaders(admin),
+      payload: accountDocument({ name: 'Renamed' }, '00000000-0000-4000-8000-000000000001'),
+    });
+
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.json<ErrorResponse>().errors[0]?.code, 'ERR_RESOURCE_ID_MISMATCH');
   });
 });

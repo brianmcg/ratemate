@@ -1,6 +1,12 @@
 import { type Static, Type } from 'typebox';
 import { type Account, ACCOUNT_TYPE, accountResourceSchema } from './account.js';
-import { relationshipSchema, selfLinkSchema } from './document.js';
+import {
+  linkageSchema,
+  relationshipSchema,
+  requestIdSchema,
+  requestTypeSchema,
+  selfLinkSchema,
+} from './document.js';
 
 export const HOTEL_TYPE = 'hotels';
 
@@ -79,15 +85,60 @@ export type Hotel = { id: string; ownerId: string; owner?: Account } & Static<
 // ruled out its absence, so it names this rather than re-checking for one.
 export type HotelWithOwner = Hotel & { owner: Account };
 
-// What both the owner's and the operator's forms send. Carries no id: a hotel
-// is addressed by the path. `ownerId` is read only for a caller with
-// MANAGE_ANY_HOTEL — see apps/api's hotels.routes.ts.
-export const hotelBodySchema = Type.Object(
+// Everything a write may set on a hotel itself. The owner is a relationship,
+// not an attribute, so it is not here.
+export const hotelWriteAttributesSchema = Type.Object(
   {
     name: Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` }),
-    ownerId: Type.Optional(Type.String({ format: 'uuid' })),
   },
   { additionalProperties: false },
 );
 
-export type HotelBody = Static<typeof hotelBodySchema>;
+// The owner relationship is read only for a caller with MANAGE_ANY_HOTEL — see
+// apps/api's hotels.routes.ts. A caller without it sending one is refused, not
+// ignored.
+export const hotelCreateDocumentSchema = Type.Object(
+  {
+    data: Type.Object(
+      {
+        type: requestTypeSchema,
+        id: Type.Optional(requestIdSchema),
+        attributes: hotelWriteAttributesSchema,
+        relationships: Type.Optional(
+          Type.Object({ owner: linkageSchema(ACCOUNT_TYPE) }, { additionalProperties: false }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+  },
+  { additionalProperties: false },
+);
+
+// `id` is required, and MUST name the resource the path addresses: the
+// specification says a PATCH document carries `type` and `id`, and a server
+// answers 409 when either disagrees with the endpoint.
+export const hotelUpdateDocumentSchema = Type.Object(
+  {
+    data: Type.Object(
+      {
+        type: requestTypeSchema,
+        id: requestIdSchema,
+        attributes: hotelWriteAttributesSchema,
+        relationships: Type.Optional(
+          Type.Object({ owner: linkageSchema(ACCOUNT_TYPE) }, { additionalProperties: false }),
+        ),
+      },
+      { additionalProperties: false },
+    ),
+  },
+  { additionalProperties: false },
+);
+
+// What both the owner's and the operator's forms hold, flat, either side of the
+// wire. `apps/web` builds this and `apps/api`'s service consumes it; the
+// document is what travels between them.
+export type HotelBody = Static<typeof hotelWriteAttributesSchema> & { ownerId?: string };
+
+export type HotelCreateDocument = Static<typeof hotelCreateDocumentSchema>;
+
+export type HotelUpdateDocument = Static<typeof hotelUpdateDocumentSchema>;

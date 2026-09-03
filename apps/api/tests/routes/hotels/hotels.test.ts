@@ -5,15 +5,22 @@ import type { AppInstance } from '@api/app.js';
 import { hotels } from '@api/db/schema/index.js';
 import {
   authHeaders,
+  hotelDocument,
   jsonHeaders,
   loginAs,
   loginAsAdmin,
   postHotel,
+  readOwnHotel,
   resetState,
   startTestApp,
   type TestAuth,
 } from '@tests/helpers.js';
-import type { AccountResponse, HotelResponse, SessionResponse } from '@tests/types.js';
+import type {
+  AccountResponse,
+  ErrorResponse,
+  HotelResponse,
+  SessionResponse,
+} from '@tests/types.js';
 
 describe('own hotel routes', () => {
   let app: AppInstance;
@@ -90,7 +97,7 @@ describe('own hotel routes', () => {
       method: 'PATCH',
       url: '/v1/hotels/me',
       headers: jsonHeaders(auth),
-      payload: { name: 'Seaview Renamed' },
+      payload: hotelDocument({ name: 'Seaview Renamed' }, hotelId),
     });
 
     assert.equal(created.json<HotelResponse>().included, undefined);
@@ -106,7 +113,12 @@ describe('own hotel routes', () => {
         method,
         url: `${url}?include=owner`,
         headers: jsonHeaders(auth),
-        ...(method === 'DELETE' ? {} : { payload: { name: 'Seaview' } }),
+        // A well-formed document, so the 400 can only be the include.
+        ...(method === 'DELETE'
+          ? {}
+          : {
+              payload: hotelDocument({ name: 'Seaview' }, method === 'PATCH' ? hotelId : undefined),
+            }),
       });
 
       assert.equal(response.statusCode, 400, `${method} MUST refuse an include`);
@@ -191,7 +203,7 @@ describe('own hotel routes', () => {
       method: 'POST',
       url: '/v1/hotels',
       headers: { 'content-type': 'application/json' },
-      payload: { name: 'Seaview' },
+      payload: hotelDocument({ name: 'Seaview' }),
     });
 
     assert.equal(response.statusCode, 401);
@@ -204,7 +216,7 @@ describe('own hotel routes', () => {
       method: 'POST',
       url: '/v1/hotels',
       headers: { cookie: auth.cookie, 'content-type': 'application/json' },
-      payload: { name: 'Seaview' },
+      payload: hotelDocument({ name: 'Seaview' }),
     });
 
     assert.equal(response.statusCode, 403);
@@ -333,7 +345,7 @@ describe('own hotel routes', () => {
       method: 'PATCH',
       url: `/v1/hotels/${theirHotel.id}`,
       headers: jsonHeaders(mine),
-      payload: { name: 'Stolen' },
+      payload: hotelDocument({ name: 'Stolen' }, theirHotel.id),
     });
     const deleted = await app.inject({
       method: 'DELETE',
@@ -400,13 +412,22 @@ describe('own hotel routes', () => {
     assert.equal(response.statusCode, 404);
   });
 
-  const rename = async (auth: TestAuth, name: unknown) =>
-    app.inject({
+  // A PATCH document names the resource it addresses, so the id is read back
+  // first. A caller with no hotel has none to read: it sends this one, and the
+  // scope hook refuses before the id is ever compared.
+  const noHotelId = '00000000-0000-4000-8000-0000000000ff';
+
+  const rename = async (auth: TestAuth, name: unknown) => {
+    const current = await readOwnHotel(app, auth);
+    const id = current.statusCode === 200 ? current.json<HotelResponse>().data.id : noHotelId;
+
+    return app.inject({
       method: 'PATCH',
       url: '/v1/hotels/me',
       headers: jsonHeaders(auth),
-      payload: { name },
+      payload: hotelDocument({ name }, id),
     });
+  };
 
   const remove = async (auth: TestAuth) =>
     app.inject({
@@ -508,13 +529,13 @@ describe('own hotel routes', () => {
       method: 'PATCH',
       url: '/v1/hotels/me',
       headers: { 'content-type': 'application/json' },
-      payload: { name: 'The Grand' },
+      payload: hotelDocument({ name: 'The Grand' }, noHotelId),
     });
     const noToken = await app.inject({
       method: 'PATCH',
       url: '/v1/hotels/me',
       headers: { cookie: auth.cookie, 'content-type': 'application/json' },
-      payload: { name: 'The Grand' },
+      payload: hotelDocument({ name: 'The Grand' }, noHotelId),
     });
 
     assert.equal(noHotel.statusCode, 403);
@@ -574,5 +595,113 @@ describe('own hotel routes', () => {
     assert.equal(noHotel.statusCode, 403);
     assert.equal(anonymous.statusCode, 401);
     assert.equal(noToken.statusCode, 403);
+  });
+});
+
+// The identity rules are the specification's, and none of them is a validation
+// failure: each document below is well-formed, and the endpoint it was sent to
+// is what makes it wrong.
+describe('a write document names what it addresses', () => {
+  let app: AppInstance;
+
+  before(async () => {
+    app = await startTestApp();
+  });
+
+  beforeEach(async () => {
+    await resetState(app);
+  });
+
+  after(async () => {
+    await app.close();
+  });
+
+  test('a create names the resource it made in Location', async () => {
+    const auth = await loginAs(app);
+
+    const response = await postHotel(app, auth);
+    const id = response.json<HotelResponse>().data.id;
+
+    assert.equal(response.statusCode, 201);
+    assert.equal(response.headers.location, `/v1/hotels/${id}`);
+  });
+
+  test('a create for the wrong collection answers 409', async () => {
+    const auth = await loginAs(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/hotels',
+      headers: jsonHeaders(auth),
+      payload: { data: { type: 'users', attributes: { name: 'Seaview' } } },
+    });
+
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.json<ErrorResponse>().errors[0]?.code, 'ERR_RESOURCE_TYPE_MISMATCH');
+  });
+
+  // The server assigns ids. 403 rather than 409: the request is unsupported,
+  // not in conflict with anything already here.
+  test('a create carrying its own id answers 403', async () => {
+    const auth = await loginAs(app);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/hotels',
+      headers: jsonHeaders(auth),
+      payload: hotelDocument({ name: 'Seaview' }, '00000000-0000-4000-8000-000000000001'),
+    });
+
+    assert.equal(response.statusCode, 403);
+    assert.equal(response.json<ErrorResponse>().errors[0]?.code, 'ERR_CLIENT_ID_UNSUPPORTED');
+  });
+
+  test('a rename naming another hotel answers 409', async () => {
+    const auth = await loginAs(app);
+    const created = (await postHotel(app, auth)).json<HotelResponse>().data;
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/hotels/${created.id}`,
+      headers: jsonHeaders(auth),
+      payload: hotelDocument({ name: 'Stolen' }, '00000000-0000-4000-8000-000000000001'),
+    });
+
+    assert.equal(response.statusCode, 409);
+    assert.equal(response.json<ErrorResponse>().errors[0]?.code, 'ERR_RESOURCE_ID_MISMATCH');
+  });
+
+  // `me` addresses the hotel the session owns, so a document naming that uuid
+  // names the same resource and MUST be accepted.
+  test('a rename through me accepts the uuid it resolves to', async () => {
+    const auth = await loginAs(app);
+    const created = (await postHotel(app, auth)).json<HotelResponse>().data;
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: '/v1/hotels/me',
+      headers: jsonHeaders(auth),
+      payload: hotelDocument({ name: 'The Grand' }, created.id),
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.json<HotelResponse>().data.attributes.name, 'The Grand');
+  });
+
+  // The message names the type the collection is made of, never the one the
+  // caller sent: that text is theirs, and a frontend may render it.
+  test('the refusal does not echo the type the caller sent', async () => {
+    const auth = await loginAs(app);
+    const hostile = '<img src=x onerror=alert(1)>';
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/hotels',
+      headers: jsonHeaders(auth),
+      payload: { data: { type: hostile, attributes: { name: 'Seaview' } } },
+    });
+
+    assert.equal(response.statusCode, 409);
+    assert.doesNotMatch(response.payload, /<img|onerror/v);
   });
 });

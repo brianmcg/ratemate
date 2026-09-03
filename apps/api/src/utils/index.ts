@@ -1,5 +1,6 @@
 export * from './auth.js';
 export * from './db-errors.js';
+export * from './documents.js';
 export * from './errors.js';
 export * from './env.js';
 export * from './logger.js';

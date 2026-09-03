@@ -48,6 +48,16 @@ const hotel = ({
   links: { self: `/v1/hotels/${String(id)}` },
 });
 
+// What a write sends: the primary data of the document the client built.
+type SentDocument = {
+  data: {
+    type: string;
+    id?: string;
+    attributes: Record<string, unknown>;
+    relationships?: { owner: { data: { type: string; id: string } } };
+  };
+};
+
 // A compound document: the rows, and each owner they point at exactly once.
 function document(data: object | object[], included: object[] = []) {
   return { data, ...(included.length > 0 && { included }) };
@@ -126,13 +136,14 @@ describe('HotelsSection', () => {
 
   it('creates a hotel for the selected owner', async () => {
     mockLists([], [account({ id: 'u2', name: 'New Owner', email: 'new@example.com' })]);
-    let receivedBody: Record<string, unknown> | undefined;
+    let sent: SentDocument | undefined;
     server.use(
       http.post(`${apiUrl}/hotels`, async ({ request }) => {
-        receivedBody = (await request.json()) as Record<string, unknown>;
+        sent = (await request.json()) as SentDocument;
+        const ownerId = sent.data.relationships?.owner.data.id;
         return HttpResponse.json(
-          document(hotel({ id: 'h2', ownerId: receivedBody.ownerId, name: receivedBody.name }), [
-            account({ id: receivedBody.ownerId, name: 'New Owner' }),
+          document(hotel({ id: 'h2', ownerId, ...sent.data.attributes }), [
+            account({ id: ownerId, name: 'New Owner' }),
           ]),
           { status: 201 },
         );
@@ -144,7 +155,14 @@ describe('HotelsSection', () => {
     await fillAndSubmitNewHotelForm(user);
 
     await waitFor(() => {
-      expect(receivedBody).toMatchObject({ name: 'Hillside', ownerId: 'u2' });
+      // The owner is linkage, which is where JSON:API puts a foreign key.
+      expect(sent).toMatchObject({
+        data: {
+          type: 'hotels',
+          attributes: { name: 'Hillside' },
+          relationships: { owner: { data: { type: 'users', id: 'u2' } } },
+        },
+      });
     });
   });
 
@@ -189,11 +207,11 @@ describe('HotelsSection', () => {
 
   it('edits a hotel, pre-filling its current values', async () => {
     mockLists([hotel()], [account()]);
-    let receivedBody: Record<string, unknown> | undefined;
+    let sent: SentDocument | undefined;
     server.use(
       http.patch(`${apiUrl}/hotels/h1`, async ({ request }) => {
-        receivedBody = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json(document(hotel({ name: receivedBody.name })));
+        sent = (await request.json()) as SentDocument;
+        return HttpResponse.json(document(hotel(sent.data.attributes)));
       }),
     );
     const user = userEvent.setup();
@@ -207,7 +225,15 @@ describe('HotelsSection', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
-      expect(receivedBody).toMatchObject({ name: 'Seaview Renamed', ownerId: 'u1' });
+      // An update names the hotel it addresses, as the specification requires.
+      expect(sent).toMatchObject({
+        data: {
+          type: 'hotels',
+          id: 'h1',
+          attributes: { name: 'Seaview Renamed' },
+          relationships: { owner: { data: { type: 'users', id: 'u1' } } },
+        },
+      });
     });
   });
 

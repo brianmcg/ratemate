@@ -167,6 +167,27 @@ export const jsonHeaders = (auth: TestAuth) => ({
   'content-type': 'application/json',
 });
 
+// A write sends a document. Suites keep naming the flat body they mean, and
+// this is where it becomes one — so a test about behaviour does not spell the
+// envelope, and one about the envelope builds it itself.
+export const hotelDocument = (
+  { ownerId, ...attributes }: Record<string, unknown>,
+  id?: string,
+) => ({
+  data: {
+    type: 'hotels',
+    ...(id !== undefined && { id }),
+    attributes,
+    ...(ownerId !== undefined && {
+      relationships: { owner: { data: { type: 'users', id: ownerId } } },
+    }),
+  },
+});
+
+export const accountDocument = (attributes: Record<string, unknown>, id?: string) => ({
+  data: { type: 'users', ...(id !== undefined && { id }), attributes },
+});
+
 // The only place the hotel-creation URL appears, so a change to it is one edit.
 export const postHotel = async (
   app: AppInstance,
@@ -177,7 +198,7 @@ export const postHotel = async (
     method: 'POST',
     url: '/v1/hotels',
     headers: jsonHeaders(auth),
-    payload: payload ?? { name: 'Seaview' },
+    payload: hotelDocument(payload ?? { name: 'Seaview' }),
   });
 
 export const createHotel = async (

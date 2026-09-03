@@ -60,7 +60,7 @@ export const PermissionRequired = createError(
 
 export const OwnerRequired = createError(
   ERROR_CODES.OWNER_REQUIRED,
-  'ownerId is required when creating or reassigning a hotel as an administrator',
+  'An owner relationship is required when creating a hotel as an administrator',
   400,
 );
 
@@ -88,6 +88,29 @@ export const HotelAlreadyOwned = createError(
   ERROR_CODES.HOTEL_ALREADY_OWNED,
   'This account already has a hotel',
   409,
+);
+
+// The three identity rules a write document MUST satisfy. Each is a refusal the
+// specification names, and none is a validation failure: the schema accepts the
+// document, and the endpoint it was sent to is what makes it wrong.
+// Names the type the collection IS made of, never the one the caller sent: that
+// text is theirs, and the rule against echoing it holds here as anywhere.
+export const ResourceTypeMismatch = createError(
+  ERROR_CODES.RESOURCE_TYPE_MISMATCH,
+  'This collection is made of %s resources',
+  409,
+);
+
+export const ResourceIdMismatch = createError(
+  ERROR_CODES.RESOURCE_ID_MISMATCH,
+  'The document names a different resource than the path does',
+  409,
+);
+
+export const ClientIdUnsupported = createError(
+  ERROR_CODES.CLIENT_ID_UNSUPPORTED,
+  'The server assigns ids; a create MUST NOT carry one',
+  403,
 );
 
 // Raised by the rate-limit plugin, not by this codebase. Without a declared code

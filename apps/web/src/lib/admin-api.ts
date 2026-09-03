@@ -9,7 +9,16 @@ import type {
   UserUpdateBody,
 } from 'schemas';
 import { api } from '@/lib/api';
-import { accountFrom, accountsFrom, hotelFrom, hotelsWithOwnerFrom } from '@/lib/jsonapi';
+import {
+  accountFrom,
+  accountsFrom,
+  hotelCreateDocument,
+  hotelFrom,
+  hotelsWithOwnerFrom,
+  hotelUpdateDocument,
+  userCreateDocument,
+  userUpdateDocument,
+} from '@/lib/jsonapi';
 
 const hotelsKey = ['admin', 'hotels'] as const;
 const usersKey = ['admin', 'users'] as const;
@@ -38,7 +47,7 @@ export function useCreateHotel(csrfToken: string) {
 
   return useMutation({
     mutationFn: async (body: HotelBody) =>
-      hotelFrom(await api.post<HotelDocument>('/hotels', body, csrfToken)),
+      hotelFrom(await api.post<HotelDocument>('/hotels', hotelCreateDocument(body), csrfToken)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: hotelsKey }),
   });
 }
@@ -48,7 +57,9 @@ export function useUpdateHotel(csrfToken: string) {
 
   return useMutation({
     mutationFn: async ({ id, body }: { id: string; body: HotelBody }) =>
-      hotelFrom(await api.patch<HotelDocument>(`/hotels/${id}`, body, csrfToken)),
+      hotelFrom(
+        await api.patch<HotelDocument>(`/hotels/${id}`, hotelUpdateDocument(id, body), csrfToken),
+      ),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: hotelsKey }),
   });
 }
@@ -67,7 +78,7 @@ export function useCreateUser(csrfToken: string) {
 
   return useMutation({
     mutationFn: async (body: UserCreateBody) =>
-      accountFrom(await api.post<AccountDocument>('/users', body, csrfToken)),
+      accountFrom(await api.post<AccountDocument>('/users', userCreateDocument(body), csrfToken)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: usersKey }),
   });
 }
@@ -77,7 +88,9 @@ export function useUpdateUser(csrfToken: string) {
 
   return useMutation({
     mutationFn: async ({ id, body }: { id: string; body: UserUpdateBody }) =>
-      accountFrom(await api.patch<AccountDocument>(`/users/${id}`, body, csrfToken)),
+      accountFrom(
+        await api.patch<AccountDocument>(`/users/${id}`, userUpdateDocument(id, body), csrfToken),
+      ),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: usersKey });
       // A role or owner-relevant edit can change which hotel an account owns

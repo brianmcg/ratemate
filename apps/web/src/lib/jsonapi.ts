@@ -1,13 +1,21 @@
+import { ACCOUNT_TYPE, HOTEL_TYPE } from 'schemas';
 import type {
   Account,
   AccountCollectionDocument,
   AccountDocument,
   AccountResource,
   Hotel,
+  HotelBody,
   HotelCollectionDocument,
+  HotelCreateDocument,
   HotelDocument,
   HotelResource,
+  HotelUpdateDocument,
   HotelWithOwner,
+  UserCreateBody,
+  UserCreateDocument,
+  UserUpdateBody,
+  UserUpdateDocument,
 } from 'schemas';
 
 // The boundary between the wire and the app. Components hold flat objects, so
@@ -61,3 +69,30 @@ export const hotelsWithOwnerFrom = (document: HotelCollectionDocument): HotelWit
 
     return { ...hotel, owner: hotel.owner };
   });
+
+// The other direction. A write sends a document too, so the forms keep building
+// the flat bodies they always have and this is the one place they become one.
+
+export const hotelCreateDocument = (body: HotelBody): HotelCreateDocument => ({
+  data: {
+    type: HOTEL_TYPE,
+    attributes: { name: body.name },
+    ...(body.ownerId && {
+      relationships: { owner: { data: { type: ACCOUNT_TYPE, id: body.ownerId } } },
+    }),
+  },
+});
+
+// `id` is required on an update: the specification has a PATCH document name the
+// resource it addresses, and the server answers 409 if it names another.
+export const hotelUpdateDocument = (id: string, body: HotelBody): HotelUpdateDocument => ({
+  data: { ...hotelCreateDocument(body).data, id },
+});
+
+export const userCreateDocument = (body: UserCreateBody): UserCreateDocument => ({
+  data: { type: ACCOUNT_TYPE, attributes: body },
+});
+
+export const userUpdateDocument = (id: string, body: UserUpdateBody): UserUpdateDocument => ({
+  data: { type: ACCOUNT_TYPE, id, attributes: body },
+});

@@ -5,21 +5,25 @@ import {
   accountDocumentSchema,
   toAccountCollectionDocument,
   toAccountDocument,
-  userCreateBodySchema,
+  userCreateDocumentSchema,
   userParametersSchema,
-  userUpdateBodySchema,
+  userUpdateDocumentSchema,
 } from './users.schema.js';
 import { createUser, deleteUser, findAllUsers, findUserById, updateUser } from './users.service.js';
 import { sessionAndCsrf } from '@api/openapi.js';
 import {
+  assertCreateDocument,
+  assertUpdateDocument,
   authenticate,
   errorResponse,
   MANAGE_ANY_USER,
   noQueryParametersSchema,
   requireCsrf,
   requirePermission,
+  selfLink,
   UserNotFound,
 } from '@api/utils/index.js';
+import { ACCOUNT_TYPE } from 'schemas';
 
 // Not hotel-scoped, so it sits outside the hotels tree with its own guard.
 export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -58,7 +62,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         tags: ['Users'],
         summary: 'Create an account',
         security: sessionAndCsrf,
-        body: userCreateBodySchema,
+        body: userCreateDocumentSchema,
         response: {
           201: accountDocumentSchema,
           400: errorResponse[400],
@@ -71,9 +75,14 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const user = await createUser(request.db, request.body);
+      assertCreateDocument(request.body.data, ACCOUNT_TYPE);
 
-      return reply.code(201).send(toAccountDocument(user));
+      const user = await createUser(request.db, request.body.data.attributes);
+
+      return reply
+        .code(201)
+        .header('location', selfLink(ACCOUNT_TYPE, user.id))
+        .send(toAccountDocument(user));
     },
   );
 
@@ -114,7 +123,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: 'Edit an account',
         security: sessionAndCsrf,
         params: userParametersSchema,
-        body: userUpdateBodySchema,
+        body: userUpdateDocumentSchema,
         response: {
           200: accountDocumentSchema,
           400: errorResponse[400],
@@ -128,7 +137,13 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const user = await updateUser(request.db, request.params.userId, request.body);
+      assertUpdateDocument(request.body.data, ACCOUNT_TYPE, request.params.userId);
+
+      const user = await updateUser(
+        request.db,
+        request.params.userId,
+        request.body.data.attributes,
+      );
 
       if (!user) {
         throw new UserNotFound();

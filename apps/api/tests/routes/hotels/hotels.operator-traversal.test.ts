@@ -6,6 +6,7 @@ import { hotels, users } from '@api/db/schema/index.js';
 import {
   authHeaders,
   createHotel,
+  hotelDocument,
   jsonHeaders,
   loginAs,
   loginAsAdmin,
@@ -193,7 +194,7 @@ describe('the operator traversing the hotels tree', () => {
       method: 'PATCH',
       url: `/v1/hotels/${first.hotelId}`,
       headers: jsonHeaders(admin),
-      payload: { name: 'Seaview', ownerId: second.userId },
+      payload: hotelDocument({ name: 'Seaview', ownerId: second.userId }, first.hotelId),
     });
 
     const listed = await app.inject({
@@ -220,7 +221,7 @@ describe('the operator traversing the hotels tree', () => {
       method: 'PATCH',
       url: `/v1/hotels/${owner.hotelId}`,
       headers: jsonHeaders(admin),
-      payload: { name: 'Renamed by the operator' },
+      payload: hotelDocument({ name: 'Renamed by the operator' }, owner.hotelId),
     });
 
     const asOwner = await readOwnHotel(app, owner);

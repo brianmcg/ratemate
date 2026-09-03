@@ -28,6 +28,9 @@ function document(data: object | object[]) {
   return { data };
 }
 
+// What a write sends: the primary data of the document the client built.
+type SentDocument = { data: { type: string; id?: string; attributes: Record<string, unknown> } };
+
 // No /hotels handler is registered anywhere in this file. tests/setup.ts runs
 // MSW with onUnhandledRequest: 'error', so this page requesting hotels at all
 // fails the suite on its own, rather than needing its own assertion for it.
@@ -57,20 +60,13 @@ describe('UsersSection', () => {
 
   it('creates a user with the selected role', async () => {
     mockLists([]);
-    let receivedBody: Record<string, unknown> | undefined;
+    let sent: SentDocument | undefined;
     server.use(
       http.post(`${apiUrl}/users`, async ({ request }) => {
-        receivedBody = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json(
-          {
-            ...account(),
-            id: 'u2',
-            email: receivedBody.email,
-            name: receivedBody.name,
-            role: receivedBody.role,
-          },
-          { status: 201 },
-        );
+        sent = (await request.json()) as SentDocument;
+        return HttpResponse.json(document(account({ id: 'u2', ...sent.data.attributes })), {
+          status: 201,
+        });
       }),
     );
     const user = userEvent.setup();
@@ -83,22 +79,29 @@ describe('UsersSection', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
-      expect(receivedBody).toMatchObject({
-        email: 'new@example.com',
-        name: 'New Person',
-        password: 'a good password',
-        role: 'user',
+      expect(sent).toMatchObject({
+        data: {
+          type: 'users',
+          attributes: {
+            email: 'new@example.com',
+            name: 'New Person',
+            password: 'a good password',
+            role: 'user',
+          },
+        },
       });
     });
+    // The server assigns ids, so a create MUST NOT name one.
+    expect(sent?.data).not.toHaveProperty('id');
   });
 
   it('edits a user without sending a password when left blank', async () => {
     mockLists([account()]);
-    let receivedBody: Record<string, unknown> | undefined;
+    let sent: SentDocument | undefined;
     server.use(
       http.patch(`${apiUrl}/users/u1`, async ({ request }) => {
-        receivedBody = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json({ ...account(), name: receivedBody.name });
+        sent = (await request.json()) as SentDocument;
+        return HttpResponse.json(document(account(sent.data.attributes)));
       }),
     );
     const user = userEvent.setup();
@@ -111,9 +114,12 @@ describe('UsersSection', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
-      expect(receivedBody).toMatchObject({ name: 'Renamed Owner' });
-      expect(receivedBody).not.toHaveProperty('password');
+      // An update names the account it addresses, as the specification requires.
+      expect(sent).toMatchObject({
+        data: { type: 'users', id: 'u1', attributes: { name: 'Renamed Owner' } },
+      });
     });
+    expect(sent?.data.attributes).not.toHaveProperty('password');
   });
 
   it('deletes a user only after the confirmation dialog is accepted', async () => {

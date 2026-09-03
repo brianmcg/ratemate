@@ -17,6 +17,13 @@ export const ERROR_CODES = {
   EMAIL_TAKEN: 'ERR_EMAIL_TAKEN',
   HOTEL_ALREADY_OWNED: 'ERR_HOTEL_ALREADY_OWNED',
   RATE_LIMIT_EXCEEDED: 'ERR_RATE_LIMIT_EXCEEDED',
+  // A write whose document names a type the collection is not made of, or an
+  // id that is not the resource the path addresses.
+  RESOURCE_TYPE_MISMATCH: 'ERR_RESOURCE_TYPE_MISMATCH',
+  RESOURCE_ID_MISMATCH: 'ERR_RESOURCE_ID_MISMATCH',
+  // The server assigns ids. A create naming its own is refused rather than
+  // honoured or quietly ignored.
+  CLIENT_ID_UNSUPPORTED: 'ERR_CLIENT_ID_UNSUPPORTED',
   // Substituted for a 5xx's own code and message alike: apps/api's own rule is
   // that a driver failure's message is the failing SQL, so its code is withheld
   // with it.

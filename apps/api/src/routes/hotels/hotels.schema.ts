@@ -2,21 +2,41 @@ import type { Static } from 'typebox';
 import {
   ACCOUNT_TYPE,
   type AccountResource,
-  hotelBodySchema,
+  type HotelCreateDocument,
+  hotelCreateDocumentSchema,
   type HotelCollectionDocument,
   hotelCollectionDocumentSchema,
   type HotelDocument,
   hotelDocumentSchema,
   hotelQuerySchema,
+  type HotelBody,
   type HotelResource,
+  type HotelUpdateDocument,
+  hotelUpdateDocumentSchema,
   HOTEL_TYPE,
 } from 'schemas';
 import { type AccountSummary, toAccountResource } from '@api/routes/users/users.schema.js';
 import { selfLink } from '@api/utils/index.js';
 
-export { hotelBodySchema, hotelCollectionDocumentSchema, hotelDocumentSchema, hotelQuerySchema };
+export {
+  hotelCollectionDocumentSchema,
+  hotelCreateDocumentSchema,
+  hotelDocumentSchema,
+  hotelQuerySchema,
+  hotelUpdateDocumentSchema,
+};
 
-export type { HotelBody } from 'schemas';
+export type { HotelBody };
+
+// The document flattened into what the service already takes. The owner arrives
+// as linkage, which is where JSON:API puts a foreign key, and becomes the plain
+// id a column is written from.
+export const toHotelBody = (
+  data: (HotelCreateDocument | HotelUpdateDocument)['data'],
+): HotelBody => ({
+  ...data.attributes,
+  ...(data.relationships && { ownerId: data.relationships.owner.data.id }),
+});
 
 // What a read was asked to expand, straight off `?include=`. `undefined` is
 // the default: the hotel's own columns and no join. The routes hand it down
