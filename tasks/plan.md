@@ -42,7 +42,7 @@ Branch: `feat/shared-error-contract`, cut from `0433f8a`, the commit that adds s
 
 ### Phase 1: the shared declaration, and `apps/api` reads it
 
-- [ ] Task 1: `packages/schemas/src/errors.ts`, and `apps/api` stops declaring its own
+- [x] Task 1: `packages/schemas/src/errors.ts`, and `apps/api` stops declaring its own
   - new `src/errors.ts` exporting:
     - `ERROR_CODES`, a `const` object keyed without the prefix, so that `AUTHENTICATION_REQUIRED`
       carries `'ERR_AUTHENTICATION_REQUIRED'`. Fifteen entries: the twelve currently in
@@ -60,16 +60,17 @@ Branch: `feat/shared-error-contract`, cut from `0433f8a`, the commit that adds s
 
 ### Checkpoint: Phase 1
 
-- [ ] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
-- [ ] `apps/api`'s suite passes **with no test edited**. Every existing code assertion —
+- [x] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
+- [x] `apps/api`'s suite passes **with no test edited**. Every existing code assertion —
       `ERR_HOTEL_NOT_FOUND`, `ERR_RATE_LIMIT_EXCEEDED`, `ERR_INTERNAL`, `ERR_ROUTE_NOT_FOUND`,
       `ERR_UNSPECIFIED`, `FST_ERR_VALIDATION` — still holds, which is what proves this a move
-- [ ] `tests/utils/errors.test.ts`'s 400/429/500 body assertions still pass, so the envelope did not
+      (256/256, zero test files touched)
+- [x] `tests/utils/errors.test.ts`'s 400/429/500 body assertions still pass, so the envelope did not
       lose a field in the move. `fast-json-stringify` drops what the schema does not declare, so a
       field lost here would vanish from the wire rather than fail
-- [ ] The generated OpenAPI document still carries one `Error` definition, referenced rather than
+- [x] The generated OpenAPI document still carries one `Error` definition, referenced rather than
       copied per response — `tests/` already asserts the `$ref`
-- [ ] `grep` finds no bare `'ERR_` literal in `apps/api/src/`
+- [x] `grep` finds no bare `'ERR_` literal in `apps/api/src/`
 
 ### Phase 2: `apps/web` reads the shared contract
 
