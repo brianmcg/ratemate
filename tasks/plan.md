@@ -105,7 +105,7 @@ Branch: `feat/json-api`, cut from `fc0961c` — the commit that adds spec 0020 t
 
 ### Phase 4: Pagination
 
-- [ ] Task 4: cursor pagination, and the tables that scroll
+- [x] Task 4: cursor pagination, and the tables that scroll
   - `apps/api`: `page[cursor]` and `page[size]` (default 25, max 100 — over-cap is a 400, not a
     clamp) on `GET /v1/hotels` and `GET /v1/users`. Ordering flips to `(created_at DESC, id DESC)`;
     the seek is `(created_at, id) < ($t, $i)`; the query asks for `size + 1` so `links.next` costs
