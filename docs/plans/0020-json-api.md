@@ -143,7 +143,7 @@ Branch: `feat/json-api`, cut from `fc0961c` — the commit that adds spec 0020 t
 
 ### Phase 6: Documentation
 
-- [ ] Task 6: the record catches up
+- [x] Task 6: the record catches up
   - `apps/api/CLAUDE.md`: the response-shape rules, the error contract, the query conventions.
   - `apps/web/CLAUDE.md`: "When calling the API" — the boundary converts, components hold flat types.
   - `docs/specs/0020-json-api.md`: `**Status:**` corrected on landing.

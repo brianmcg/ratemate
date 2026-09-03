@@ -1,8 +1,13 @@
 # Spec: Complete lists — remove pagination from the admin collections
 
-**Status:** implemented on `feat/complete-admin-lists`, awaiting human review and merge.
-**Supersedes:** `0003-cursor-pagination.md` for `/v1/hotels` and `/v1/users`. Its cursor design
-stands for `bookings`, and is what to return to when that table arrives.
+**Status:** implemented; landed on `main` 2026-09-03. **Its central rule no longer holds**:
+`0020-json-api.md` pages both collections with a cursor, so a consumer no longer receives a whole
+collection. What survives is everything else — the owner reaching the table in the hotel's own
+response, the `(created_at, id)` indexes, and the argument that a partially loaded list produces a
+confident, wrong answer, which is now why a cursor refuses to be replayed under different filters.
+**Superseded by:** `0020-json-api.md`, on completeness and pagination.
+**Supersedes:** `0003-cursor-pagination.md` for `/v1/hotels` and `/v1/users` — reversed by 0020,
+which revives that design.
 **Withdraws:** `0016-admin-list-pagination.md`, implemented on a branch and never merged.
 **Source:** design discussion, 2026-09-03.
 

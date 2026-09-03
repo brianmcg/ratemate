@@ -1,6 +1,8 @@
 # Spec: The resource API speaks JSON:API
 
-**Status:** draft, awaiting review
+**Status:** implemented on `feat/json-api`, awaiting human review and merge. The media type is
+deliberately not part of it — see "What is adopted, and the one deliberate deviation" — and MUST
+follow as its own spec.
 **Supersedes:** `0018-shared-error-contract.md` entirely — its error _vocabulary_ survives, its
 envelope does not. `0017-complete-admin-lists.md`'s rule that a collection answers whole, which
 this replaces with a cursor. `0003-cursor-pagination.md`, whose design this revives in JSON:API's
@@ -339,8 +341,13 @@ Every route not listing a parameter keeps `noQueryParametersSchema`, so sending 
 - No response carries a password or a password hash.
 - The admin tables filter per column and scroll; the hotels table still renders the owner's name
   from the hotel's own request, never by merging `/v1/users`.
-- The generated OpenAPI document describes the document schemas by `$id`, and states that the API
-  serves `application/json` rather than the JSON:API media type.
+- The generated OpenAPI document states that the API serves `application/json` rather than the
+  JSON:API media type, and which routes answer documents. It names one registered schema,
+  `ErrorDocument`; the resource documents are inlined, as `hotelResponseSchema` and `accountSchema`
+  already were. Registering those under their own `$id` would make the document more readable and is
+  worth doing — but it is a change to how schemas are registered, not to what is on the wire, and
+  `tests/app.test.ts` pins the registered list, so it belongs to its own decision rather than
+  riding along here.
 
 ## Out of scope
 
