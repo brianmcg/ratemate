@@ -128,6 +128,38 @@ Branch: `feat/complete-admin-lists`, cut from `12faf80`, the commit that adds sp
     refusal tests' parameter lists (`cursor=abc`, proving it is rejected)
   - updated the spec's `**Status:**` line
 
+### Phase 6: The account response drops `hotelId`
+
+- [ ] Task 6: `accountSchema` loses `hotelId`, the Users table loses its Hotel column, and the
+      Users page stops fetching hotels
+  - `packages/schemas/src/account.ts`: `accountSchema` loses `hotelId`. **Not** `sessionResponseSchema`
+    in `session.ts` — it declares its own `hotelId` independently, and is what `/v1/auth/me`, login
+    and register answer with, unrelated to `/v1/users`. That field is untouched
+  - `apps/api/src/routes/users/users.schema.ts`: `AccountSummary` loses `hotelId`
+  - `apps/api/src/routes/users/users.service.ts`: `accountColumns` loses `hotelId: hotels.id`, and
+    with it the only reason `findAllUsers`/`findUserById` joined `hotels` at all — the join goes.
+    `createUser`'s `return { ...user, hotelId: null }` becomes `return user;`. `updateUser` currently
+    re-reads via `findUserById` because `.returning()` cannot carry a join; with no join left, it can
+    return its own `.returning()` result directly and drop the extra query
+  - `request.user.hotelId` (`AuthenticatedUser` in `utils/auth.ts`) and `scope.ts`'s use of it for
+    `ownsById` are untouched — that is the caller's own identity, read for authorization on every
+    request, not the `/v1/users` response
+  - `apps/web`: `UsersSection` drops the Hotel column, the `hotelName` helper, and the `useHotels()`
+    call — nothing else in the section used it. `admin.users.columns.hotel` (i18n) goes
+  - Tests: `apps/api/tests/types.ts`'s `AccountResponse` loses `hotelId`; the `hotelId` assertions in
+    `users.test.ts` and `app.test.ts`'s fixture go. The web test drops its `/hotels` mock entirely —
+    `tests/setup.ts` runs MSW with `onUnhandledRequest: 'error'`, so if `UsersSection` ever calls it
+    again the suite fails on its own, which is a stronger guarantee than asserting the column is gone
+
+### Checkpoint: Phase 6
+
+- [ ] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
+- [ ] `hotelId` appears nowhere in an account response; `sessionResponseSchema`'s own `hotelId` is
+      unchanged and `/v1/auth/me` still answers with it
+- [ ] The Users table has no Hotel column
+- [ ] The Users screen's test suite never mocks `GET /v1/hotels`, and still passes
+- [ ] `findAllUsers`/`findUserById` no longer join `hotels`; `updateUser` makes one query, not two
+
 ### Checkpoint: Complete
 
 - [x] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
