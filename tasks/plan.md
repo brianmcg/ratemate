@@ -112,11 +112,14 @@ Branch: `feat/shared-error-contract`, cut from `0433f8a`, the commit that adds s
 
 ### Phase 3: the read becomes honest
 
-- [ ] Task 3: parse defensively, guard the shape
-  - a shape guard returning `ErrorResponse | undefined` — an object whose `code` and `message` are
-    strings. Not a schema check; see the decision above
-  - `response.json()` no longer throws out of `request()`. Both outcomes become an `ApiError`
-    carrying the real HTTP status:
+- [x] Task 3: parse defensively, guard the shape
+  - a type-predicate guard, `isErrorResponse(value): value is ErrorResponse` — an object whose
+    `code` and `message` are strings. Not a schema check; see the decision above. (Implemented as a
+    predicate rather than literally returning `ErrorResponse | undefined` as first sketched; the
+    call site — `isErrorResponse(data) ? data : undefined` — produces the same union either way)
+  - `response.json()` no longer throws out of `request()`: a new `parseJsonBody()` catches the parse
+    and returns `undefined` on failure — unambiguous, since JSON itself has no `undefined`. Both
+    outcomes become an `ApiError` carrying the real HTTP status:
     - **not ok**, unparseable or not an envelope → `ERROR_CODES.UNKNOWN`
     - **ok**, unparseable → also an `ApiError`, never `return undefined as T`. Handing a caller
       `undefined` typed as `T` is a quieter defect than the `SyntaxError` it replaces
@@ -124,16 +127,16 @@ Branch: `feat/shared-error-contract`, cut from `0433f8a`, the commit that adds s
   - one sentinel covers every unreadable body. They differ only by HTTP status, which `ApiError`
     already carries
   - `tests/lib/api.test.ts` gains the failure modes: a non-JSON 502, a JSON-but-not-envelope 4xx,
-    and a non-JSON 200
+    and a non-JSON 200 (6 tests total, up from 3)
 
 ### Checkpoint: Phase 3
 
-- [ ] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root
-- [ ] No response body reaches `request()`'s caller as a thrown `SyntaxError`. Each of the three
+- [x] `pnpm run {typecheck,lint,format:check,test,build}` passes at the root (256 api + 47 web)
+- [x] No response body reaches `request()`'s caller as a thrown `SyntaxError`. Each of the three
       failure modes raises an `ApiError` with the real status and `ERR_UNKNOWN`
-- [ ] A 204 still resolves with no body and raises nothing
-- [ ] A well-formed envelope is unaffected — `code`, `message` and `requestId` all still arrive
-- [ ] `apps/api`'s suite is untouched by this phase
+- [x] A 204 still resolves with no body and raises nothing
+- [x] A well-formed envelope is unaffected — `code`, `message` and `requestId` all still arrive
+- [x] `apps/api`'s suite is untouched by this phase (no file under `apps/api` touched; 256/256 held)
 
 ### Phase 4: the record
 
