@@ -39,8 +39,19 @@ type SentDocument = { data: { type: string; id?: string; attributes: Record<stri
 // No /hotels handler is registered anywhere in this file. tests/setup.ts runs
 // MSW with onUnhandledRequest: 'error', so this page requesting hotels at all
 // fails the suite on its own, rather than needing its own assertion for it.
+// The filter boxes are the point of these tests, so every list request records
+// what it was asked for.
+let usersRequestUrls: string[] = [];
+
 function mockLists(users: object[]) {
-  server.use(http.get(`${apiUrl}/users`, () => HttpResponse.json(collection(users))));
+  usersRequestUrls = [];
+  server.use(
+    http.get(`${apiUrl}/users`, ({ request }) => {
+      usersRequestUrls.push(request.url);
+
+      return HttpResponse.json(collection(users));
+    }),
+  );
 }
 
 function renderSection() {
@@ -155,5 +166,61 @@ describe('UsersSection', () => {
 
     expect(await screen.findByText('No users yet.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+});
+
+describe('filtering the users table', () => {
+  it('asks the server for the text typed into a column box', async () => {
+    mockLists([account()]);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.type(await screen.findByLabelText('Filter by Name'), 'Ada');
+
+    await waitFor(() => {
+      expect(usersRequestUrls.at(-1)).toContain('filter%5Bname%5D=Ada');
+    });
+  });
+
+  // The table shows a translated label, so the box matches against those and
+  // sends what they resolved to. Matching `admin` on the server would match a
+  // token the reader never sees.
+  it('resolves a typed role against its label, not its wire value', async () => {
+    mockLists([account({ role: 'admin' })]);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.type(await screen.findByLabelText('Filter by Role'), 'aD');
+
+    await waitFor(() => {
+      expect(usersRequestUrls.at(-1)).toContain('filter%5Brole%5D=admin');
+    });
+  });
+
+  // Role is a closed set matched exhaustively, so text matching no label can
+  // match no row — there is nothing to ask the server.
+  it('asks for nothing when the typed role matches no label', async () => {
+    mockLists([account()]);
+    const user = userEvent.setup();
+    renderSection();
+
+    await screen.findByText('Owner One');
+    const before = usersRequestUrls.length;
+    await user.type(await screen.findByLabelText('Filter by Role'), 'zzz');
+
+    expect(await screen.findByText('No rows match those filters.')).toBeInTheDocument();
+    expect(usersRequestUrls.length).toBe(before);
+  });
+
+  // The boxes are the only way to clear a filter, so they outlive the rows.
+  it('keeps the filter boxes when nothing matches', async () => {
+    mockLists([account()]);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.type(await screen.findByLabelText('Filter by Role'), 'zzz');
+
+    expect(await screen.findByLabelText('Filter by Role')).toBeInTheDocument();
+    expect(screen.getByLabelText('Filter by Name')).toBeInTheDocument();
   });
 });

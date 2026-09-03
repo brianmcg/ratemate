@@ -2,12 +2,13 @@ import { type Static, Type } from 'typebox';
 import {
   collectionLinksSchema,
   pageQueryProperties,
+  textFilterSchema,
   requestIdSchema,
   requestTypeSchema,
   selfLinkSchema,
 } from './document.js';
 import { emailSchema } from './email.js';
-import { roleSchema } from './roles.js';
+import { ROLE_SET_PATTERN, roleSchema } from './roles.js';
 
 // The `type` every account resource carries, and what a hotel's owner
 // relationship points at. One spelling, so linkage and resource cannot disagree.
@@ -43,10 +44,26 @@ export const accountCollectionDocumentSchema = Type.Object(
   { description: 'One page of accounts, newest first.' },
 );
 
+// `filter[role]` is a set of exact values, not free text: the table renders a
+// translated label, so matching the typed text against `admin`/`user` here
+// would match a token the reader never sees — correct in English by
+// coincidence, and wrong in the next locale. apps/web resolves the text against
+// its own labels and sends what it resolved to. See spec 0020.
+export const accountFilterQueryProperties = {
+  'filter[name]': textFilterSchema('name'),
+  'filter[email]': textFilterSchema('email address'),
+  'filter[role]': Type.Optional(
+    Type.String({
+      pattern: ROLE_SET_PATTERN,
+      description: 'One role, or several separated by commas. Each MUST be an exact role.',
+    }),
+  ),
+};
+
 // `sort` is deliberately absent, so `?sort=` is a 400 rather than a parameter
-// answered as though it had been honoured.
+// answered as though it had been honoured. An unknown `filter[…]` is too.
 export const accountCollectionQuerySchema = Type.Object(
-  { ...pageQueryProperties },
+  { ...pageQueryProperties, ...accountFilterQueryProperties },
   { additionalProperties: false },
 );
 

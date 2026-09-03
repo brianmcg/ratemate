@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
   AccountCollectionDocument,
+  Role,
   AccountDocument,
   HotelBody,
   HotelCollectionDocument,
@@ -23,32 +24,56 @@ import {
 const hotelsKey = ['admin', 'hotels'] as const;
 const usersKey = ['admin', 'users'] as const;
 
+// What each table's filter boxes resolve to. Undefined means "no filter on that
+// column", which is what an empty box is.
+export type HotelFilters = { name?: string };
+
+export type AccountFilters = { name?: string; email?: string; roles?: Role[] };
+
+// The query the first page is asked for. Every later page follows `links.next`,
+// which carries these forward on its own.
+const withFilters = (path: string, filters: Record<string, string | undefined>) => {
+  const query = new URLSearchParams();
+
+  for (const [key, value] of Object.entries(filters)) {
+    if (value !== undefined && value !== '') {
+      query.set(`filter[${key}]`, value);
+    }
+  }
+
+  const search = query.toString();
+
+  return search === '' ? path : `${path}${path.includes('?') ? '&' : '?'}${search}`;
+};
+
 // Both collections page, so a screen reads them a page at a time and follows
 // `links.next` rather than building the next query itself — see spec 0020. The
 // hotels table renders the owner's name, so it asks for the owner: without the
 // include a hotel response names one only by linkage.
-const hotelsFirstPage = '/v1/hotels?include=owner';
-const usersFirstPage = '/v1/users';
-
-export function useHotels() {
+// The filters are part of the key, so changing one starts a new query rather
+// than appending to the pages already loaded under the old one.
+export function useHotels(filters: HotelFilters = {}) {
   return useInfiniteQuery({
-    queryKey: hotelsKey,
+    queryKey: [...hotelsKey, filters] as const,
     // `pageParam` is the first page's path, then whatever `links.next` said —
     // a whole path either way, so one call serves both.
     queryFn: async ({ pageParam }) =>
       hotelPageFrom(await api.get<HotelCollectionDocument>(pageParam)),
-    initialPageParam: hotelsFirstPage,
+    initialPageParam: withFilters('/v1/hotels?include=owner', filters),
     getNextPageParam: (page: { next: string | null }) => page.next,
   });
 }
 
-export function useUsers() {
+export function useUsers(filters: AccountFilters = {}, enabled = true) {
+  const { roles, ...text } = filters;
+
   return useInfiniteQuery({
-    queryKey: usersKey,
+    queryKey: [...usersKey, filters] as const,
     queryFn: async ({ pageParam }) =>
       accountPageFrom(await api.get<AccountCollectionDocument>(pageParam)),
-    initialPageParam: usersFirstPage,
+    initialPageParam: withFilters('/v1/users', { ...text, role: roles?.join(',') }),
     getNextPageParam: (page: { next: string | null }) => page.next,
+    enabled,
   });
 }
 

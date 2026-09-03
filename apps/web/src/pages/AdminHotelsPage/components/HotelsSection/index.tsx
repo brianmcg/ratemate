@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HotelWithOwner } from 'schemas';
 import { useDeleteHotel, useHotels, useUsers } from '@/lib/admin-api';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import ColumnFilter from '@/components/common/ColumnFilter';
 import Translate from '@/components/common/Translate';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -19,7 +21,12 @@ import LoadMore from '@/components/common/LoadMore';
 
 function HotelsSection({ csrfToken }: { csrfToken: string }) {
   const { t } = useTranslation();
-  const hotels = useHotels();
+  const [nameFilter, setNameFilter] = useState('');
+  const name = useDebouncedValue(nameFilter);
+  const filtered = name.trim() !== '';
+  const hotels = useHotels(filtered ? { name: name.trim() } : {});
+  // The owner picker reads its own list, unfiltered: it offers every account,
+  // not only the ones a hotel filter happens to match.
   const users = useUsers();
   // The pages, flattened: a table renders rows, not the pages they arrived in.
   const rows = hotels.data?.pages.flatMap((page) => page.rows) ?? [];
@@ -43,18 +50,27 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
         {hotels.isError && (
           <p className="text-destructive">{t('admin.common.errors.loadFailed')}</p>
         )}
-        {hotels.data && rows.length === 0 && (
+        {!filtered && hotels.data && rows.length === 0 && (
           <p className="text-muted-foreground">
             <Translate i18nKey="admin.hotels.empty" />
           </p>
         )}
-        {hotels.data && rows.length > 0 && (
+        {/* The table survives a filter that matches nothing: its box is the only
+            way to clear one, so it MUST NOT disappear with the rows. */}
+        {(filtered || rows.length > 0) && (
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>
                   <Translate i18nKey="admin.hotels.columns.name" />
+                  <ColumnFilter
+                    column={t('admin.hotels.columns.name')}
+                    value={nameFilter}
+                    onChange={setNameFilter}
+                  />
                 </TableHead>
+                {/* No filter: the owner is a relationship, not a column of this
+                    table, and /v1/hotels offers no filter for one. */}
                 <TableHead>
                   <Translate i18nKey="admin.hotels.columns.owner" />
                 </TableHead>
@@ -64,6 +80,13 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
               </TableRow>
             </TableHeader>
             <TableBody>
+              {rows.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={3} className="text-muted-foreground">
+                    <Translate i18nKey="admin.common.noMatches" />
+                  </TableCell>
+                </TableRow>
+              )}
               {rows.map((hotel) => (
                 <TableRow key={hotel.id}>
                   <TableCell>{hotel.name}</TableCell>

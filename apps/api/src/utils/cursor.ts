@@ -1,4 +1,4 @@
-import { InvalidCursor } from './errors.js';
+import { CursorStale, InvalidCursor } from './errors.js';
 
 // The seek position: the sort key of the last row a page carried. Every
 // collection is ordered by `(created_at, id)` — `created_at` alone can tie, and
@@ -10,15 +10,28 @@ type SortKey = { createdAt: Date; id: string };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iv;
 
+// The filters a page was read under, in one stable string. Sorted by key, so
+// two requests asking the same thing produce the same value however the query
+// was ordered.
+export const canonicalFilters = (filters: Record<string, string | undefined>): string =>
+  Object.entries(filters)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `${key}=${String(value)}`)
+    .toSorted()
+    .join('&');
+
 // Opaque, so the sort key can change without breaking a client that only ever
 // echoes what `links.next` gave it. Timestamps are `precision: 3`, so an
-// instant survives this round trip exactly — see db/schema/columns.ts.
-export const encodeCursor = ({ createdAt, id }: SortKey): string =>
-  Buffer.from(JSON.stringify({ t: createdAt.toISOString(), i: id })).toString('base64url');
+// instant survives this round trip exactly — see db/schema/columns.ts. The
+// filters travel with it so a cursor cannot be replayed under different ones.
+export const encodeCursor = ({ createdAt, id }: SortKey, filters: string): string =>
+  Buffer.from(JSON.stringify({ t: createdAt.toISOString(), i: id, f: filters })).toString(
+    'base64url',
+  );
 
 // Client input, so nothing here may reach a query unchecked: a value that is
 // not this API's own cursor is a 400, never a guess at what was meant.
-export const decodeCursor = (value: string): Cursor => {
+export const decodeCursor = (value: string, filters: string): Cursor => {
   let parsed: unknown;
 
   try {
@@ -31,10 +44,17 @@ export const decodeCursor = (value: string): Cursor => {
     throw new InvalidCursor();
   }
 
-  const { t, i } = parsed as { t?: unknown; i?: unknown };
+  const { t, i, f } = parsed as { t?: unknown; i?: unknown; f?: unknown };
 
   if (typeof t !== 'string' || typeof i !== 'string' || !UUID_PATTERN.test(i)) {
     throw new InvalidCursor();
+  }
+
+  // A cursor is a position in one filtered ordering. Seeking with it into
+  // another would answer a confidently wrong list rather than an error, which
+  // is the failure spec 0017 named and this refuses.
+  if (f !== filters) {
+    throw new CursorStale();
   }
 
   const createdAt = new Date(t);
@@ -52,12 +72,13 @@ export const decodeCursor = (value: string): Cursor => {
 export const takePage = <T extends SortKey>(
   rows: T[],
   size: number,
+  filters: string,
 ): { rows: T[]; next: string | null } => {
   const hasMore = rows.length > size;
   const page = hasMore ? rows.slice(0, size) : rows;
   const last = page.at(-1);
 
-  return { rows: page, next: hasMore && last ? encodeCursor(last) : null };
+  return { rows: page, next: hasMore && last ? encodeCursor(last, filters) : null };
 };
 
 // `self` is the request as it arrived; `next` is that same request with the

@@ -24,6 +24,10 @@ export const ERROR_CODES = {
   // A cursor that did not come from this API's own `links.next`. It is client
   // input, so it MUST NOT reach a query.
   INVALID_CURSOR: 'ERR_INVALID_CURSOR',
+  // A cursor replayed under filters other than the ones it was minted with. It
+  // would seek validly into a different result set, which is a confidently
+  // wrong list rather than an error.
+  CURSOR_STALE: 'ERR_CURSOR_STALE',
   // The server assigns ids. A create naming its own is refused rather than
   // honoured or quietly ignored.
   CLIENT_ID_UNSUPPORTED: 'ERR_CLIENT_ID_UNSUPPORTED',

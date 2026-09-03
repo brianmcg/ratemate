@@ -299,3 +299,29 @@ describe('HotelsSection', () => {
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 });
+
+describe('filtering the hotels table', () => {
+  it('asks the server for the text typed into the name box', async () => {
+    mockLists([hotel()], [account()]);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.type(await screen.findByLabelText('Filter by Name'), 'Sea');
+
+    await waitFor(() => {
+      expect(hotelsRequestUrl).toContain('filter%5Bname%5D=Sea');
+    });
+    // The include travels with it: the table still renders the owner's name.
+    expect(hotelsRequestUrl).toContain('include=owner');
+  });
+
+  // The owner is a relationship, not a column of this table, and /v1/hotels
+  // offers no filter for one — see spec 0020.
+  it('offers no filter on the owner column', async () => {
+    mockLists([hotel()], [account()]);
+    renderSection();
+
+    expect(await screen.findByLabelText('Filter by Name')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Filter by Owner')).not.toBeInTheDocument();
+  });
+});

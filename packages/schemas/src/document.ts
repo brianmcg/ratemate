@@ -76,3 +76,15 @@ export const pageQueryProperties = {
     }),
   ),
 };
+
+// Free text a caller typed, matched case-insensitively as "contains". The
+// length cap is the column's, so a filter cannot be longer than anything it
+// could match.
+export const textFilterSchema = (field: string) =>
+  Type.Optional(
+    Type.String({
+      minLength: 1,
+      maxLength: 256,
+      description: `Rows whose ${field} contains this, ignoring case.`,
+    }),
+  );

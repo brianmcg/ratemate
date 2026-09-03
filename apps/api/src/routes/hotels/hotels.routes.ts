@@ -25,6 +25,7 @@ import {
   assertCreateDocument,
   assertUpdateDocument,
   authenticate,
+  canonicalFilters,
   collectionLinks,
   decodeCursor,
   errorResponse,
@@ -185,11 +186,20 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const size = request.query['page[size]'] ?? PAGE_SIZE_DEFAULT;
       const cursor = request.query['page[cursor]'];
-      const rows = await findAllHotels(request.db, request.query.include, {
-        limit: size + 1,
-        ...(cursor !== undefined && { after: decodeCursor(cursor) }),
-      });
-      const { rows: page, next } = takePage(rows, size);
+      const name = request.query['filter[name]'];
+      // The cursor carries these, so one minted under different filters is
+      // refused rather than seeked into a different result set.
+      const filters = canonicalFilters({ name });
+      const rows = await findAllHotels(
+        request.db,
+        request.query.include,
+        {
+          limit: size + 1,
+          ...(cursor !== undefined && { after: decodeCursor(cursor, filters) }),
+        },
+        { ...(name !== undefined && { name }) },
+      );
+      const { rows: page, next } = takePage(rows, size, filters);
 
       return toHotelCollectionDocument(page, collectionLinks(request.url, next));
     },

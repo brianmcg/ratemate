@@ -1,8 +1,9 @@
-import { desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, sql, type SQL } from 'drizzle-orm';
 import type { HotelBody, HotelInclude, HotelSummary } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
 import {
+  containsPattern,
   type Cursor,
   HotelAlreadyOwned,
   isConstraintViolation,
@@ -150,12 +151,20 @@ const before = (cursor: Cursor): SQL =>
 // Unscoped, and the only query here that is. Reachable only by the operator.
 // `limit` is the page size plus one: the extra row is what says whether another
 // page exists, at no cost of a second statement.
+export type HotelFilters = { name?: string };
+
 export const findAllHotels = async (
   database: Database,
   include: HotelInclude,
   page: { limit: number; after?: Cursor },
+  filters: HotelFilters = {},
 ): Promise<HotelSummary[]> =>
   selectHotels(database, include)
-    .where(page.after ? before(page.after) : undefined)
+    .where(
+      and(
+        filters.name === undefined ? undefined : ilike(hotels.name, containsPattern(filters.name)),
+        page.after ? before(page.after) : undefined,
+      ),
+    )
     .orderBy(desc(hotels.createdAt), desc(hotels.id))
     .limit(page.limit);

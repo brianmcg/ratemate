@@ -4,6 +4,7 @@ import {
   collectionLinksSchema,
   linkageSchema,
   pageQueryProperties,
+  textFilterSchema,
   relationshipSchema,
   requestIdSchema,
   requestTypeSchema,
@@ -32,11 +33,19 @@ export const hotelQuerySchema = Type.Object(includeQueryProperty, {
   additionalProperties: false,
 });
 
-// The collection additionally pages. `sort` is deliberately absent, so `?sort=`
-// is a 400 rather than a parameter answered as though it had been honoured:
-// the ordering is fixed at `(created_at, id)`, which is what a cursor encodes.
+// Every filter this collection offers. The owner is not among them: filtering a
+// hotel by its owner's name would filter on a joined table, which this does not
+// do — see spec 0020.
+export const hotelFilterQueryProperties = {
+  'filter[name]': textFilterSchema('name'),
+};
+
+// The collection additionally pages and filters. `sort` is deliberately absent,
+// so `?sort=` is a 400 rather than a parameter answered as though it had been
+// honoured: the ordering is fixed at `(created_at, id)`, which is what a cursor
+// encodes. An unknown `filter[…]` is a 400 for the same reason.
 export const hotelCollectionQuerySchema = Type.Object(
-  { ...includeQueryProperty, ...pageQueryProperties },
+  { ...includeQueryProperty, ...pageQueryProperties, ...hotelFilterQueryProperties },
   { additionalProperties: false },
 );
 

@@ -1,8 +1,9 @@
-import { desc, eq, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, inArray, sql, type SQL } from 'drizzle-orm';
 import type { AccountSummary, UserCreateBody, UserUpdateBody } from './users.schema.js';
 import type { Database } from '@api/db/index.js';
 import { users } from '@api/db/schema/index.js';
 import {
+  containsPattern,
   type Cursor,
   EmailAlreadyRegistered,
   hashPassword,
@@ -41,14 +42,28 @@ const before = (cursor: Cursor): SQL =>
 
 // `limit` is the page size plus one: the extra row is what says whether another
 // page exists.
+// `roles` is a set of exact values; the two text filters are case-insensitive
+// contains. The route resolves each from the query, so this takes them decoded.
+export type AccountFilters = { name?: string; email?: string; roles?: string[] };
+
 export const findAllUsers = async (
   database: Database,
   page: { limit: number; after?: Cursor },
+  filters: AccountFilters = {},
 ): Promise<AccountSummary[]> =>
   database
     .select(accountColumns)
     .from(users)
-    .where(page.after ? before(page.after) : undefined)
+    .where(
+      and(
+        filters.name === undefined ? undefined : ilike(users.name, containsPattern(filters.name)),
+        filters.email === undefined
+          ? undefined
+          : ilike(users.email, containsPattern(filters.email)),
+        filters.roles === undefined ? undefined : inArray(users.role, filters.roles),
+        page.after ? before(page.after) : undefined,
+      ),
+    )
     .orderBy(desc(users.createdAt), desc(users.id))
     .limit(page.limit);
 

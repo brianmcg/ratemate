@@ -61,6 +61,8 @@
       "edit": "Edit",
       "delete": "Delete",
       "deleting": "Deleting…",
+      "filterBy": "Filter by {{column}}",
+      "noMatches": "No rows match those filters.",
       "columns": {
         "actions": "Actions"
       },

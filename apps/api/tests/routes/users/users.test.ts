@@ -558,3 +558,167 @@ describe('an account write document names what it addresses', () => {
     assert.equal(response.json<ErrorResponse>().errors[0]?.code, 'ERR_RESOURCE_ID_MISMATCH');
   });
 });
+
+describe('filtering the account listing', () => {
+  let app: AppInstance;
+
+  before(async () => {
+    app = await startTestApp();
+  });
+
+  beforeEach(async () => {
+    await resetState(app);
+  });
+
+  after(async () => {
+    await app.close();
+  });
+
+  const seed = async (rows: { name: string; email: string; role?: string }[]) => {
+    await app.db.insert(users).values(
+      rows.map((row, index) => ({
+        email: row.email,
+        name: row.name,
+        role: row.role ?? 'user',
+        passwordHash: 'not-a-real-hash',
+        createdAt: new Date(Date.UTC(2026, 0, 1 + index)),
+      })),
+    );
+  };
+
+  const names = async (admin: { cookie: string }, query: string) => {
+    const response = await app.inject({
+      url: `/v1/users?${query}`,
+      headers: { cookie: admin.cookie },
+    });
+
+    return {
+      status: response.statusCode,
+      names: response
+        .json<AccountListResponse>()
+        .data.map((account) => account.attributes.name)
+        .toSorted(),
+    };
+  };
+
+  test('matches a name anywhere in it, ignoring case', async () => {
+    const admin = await loginAsAdmin(app);
+    await seed([
+      { name: 'Adam', email: 'adam@example.com' },
+      { name: 'Vlad', email: 'vlad@example.com' },
+      { name: 'Someone', email: 'someone@example.com' },
+    ]);
+
+    assert.deepEqual((await names(admin, 'filter%5Bname%5D=AD')).names, ['Adam', 'Admin', 'Vlad']);
+  });
+
+  test('matches an email address the same way', async () => {
+    const admin = await loginAsAdmin(app);
+    await seed([
+      { name: 'First', email: 'first@example.com' },
+      { name: 'Second', email: 'second@elsewhere.com' },
+    ]);
+
+    assert.deepEqual((await names(admin, 'filter%5Bemail%5D=ELSEWHERE')).names, ['Second']);
+  });
+
+  // A wildcard typed into a filter is text, not syntax: `%` matches a per cent
+  // sign, and a filter of `%` alone matches nothing rather than everything.
+  test('treats a LIKE wildcard as the character it is', async () => {
+    const admin = await loginAsAdmin(app);
+    await seed([
+      { name: '50% off', email: 'sale@example.com' },
+      { name: 'Ordinary', email: 'ordinary@example.com' },
+    ]);
+
+    // Escaped, `%` matches the one name carrying a per cent sign. Unescaped it
+    // would be a wildcard, and every row would come back.
+    assert.deepEqual((await names(admin, 'filter%5Bname%5D=50%25')).names, ['50% off']);
+    assert.deepEqual((await names(admin, 'filter%5Bname%5D=%25')).names, ['50% off']);
+    assert.deepEqual((await names(admin, 'filter%5Bname%5D=_rdinary')).names, []);
+  });
+
+  test('takes a set of roles, and refuses anything that is not one', async () => {
+    const admin = await loginAsAdmin(app);
+    await seed([
+      { name: 'An admin', email: 'a@example.com', role: 'admin' },
+      { name: 'A user', email: 'u@example.com' },
+    ]);
+
+    const both = await names(admin, 'filter%5Brole%5D=admin,user');
+    const admins = await names(admin, 'filter%5Brole%5D=admin');
+    // Read directly: a refusal answers `errors`, so it has no rows to name.
+    const nonsense = await app.inject({
+      url: '/v1/users?filter%5Brole%5D=nonsense',
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(both.names.length, 3, 'the two seeded and the operator');
+    assert.deepEqual(admins.names, ['Admin', 'An admin']);
+    assert.equal(nonsense.statusCode, 400);
+  });
+
+  test('an unknown filter is refused, not quietly ignored', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      url: '/v1/users?filter%5Bnope%5D=x',
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(response.statusCode, 400);
+  });
+
+  test('filters and pages together, and every page keeps the filter', async () => {
+    const admin = await loginAsAdmin(app);
+    await seed(
+      Array.from({ length: 5 }, (_, index) => ({
+        name: `Match ${index}`,
+        email: `match${index}@example.com`,
+      })),
+    );
+    await seed([{ name: 'Other', email: 'other@example.com' }]);
+
+    const first = await app.inject({
+      url: '/v1/users?filter%5Bname%5D=Match&page%5Bsize%5D=2',
+      headers: { cookie: admin.cookie },
+    });
+    const firstBody = first.json<AccountListResponse>();
+    const second = await app.inject({
+      url: firstBody.links.next ?? '',
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.ok(firstBody.links.next?.includes('filter'), 'the link MUST carry the filter forward');
+    assert.deepEqual(
+      [
+        ...firstBody.data.map((account) => account.attributes.name),
+        ...second.json<AccountListResponse>().data.map((account) => account.attributes.name),
+      ],
+      ['Match 4', 'Match 3', 'Match 2', 'Match 1'],
+    );
+  });
+
+  // Seeking with it would answer a confidently wrong list: a valid position in
+  // one filtered ordering, read as a position in another.
+  test('a cursor replayed under different filters is refused', async () => {
+    const admin = await loginAsAdmin(app);
+    await seed([
+      { name: 'An admin', email: 'a@example.com', role: 'admin' },
+      { name: 'First user', email: 'u1@example.com' },
+      { name: 'Second user', email: 'u2@example.com' },
+    ]);
+
+    const first = await app.inject({
+      url: '/v1/users?filter%5Brole%5D=user&page%5Bsize%5D=1',
+      headers: { cookie: admin.cookie },
+    });
+    const next = first.json<AccountListResponse>().links.next ?? '';
+    const replayed = next.replace('filter%5Brole%5D=user', 'filter%5Brole%5D=admin');
+
+    const response = await app.inject({ url: replayed, headers: { cookie: admin.cookie } });
+
+    assert.equal(response.statusCode, 400);
+    assert.equal(response.json<ErrorResponse>().errors[0]?.code, 'ERR_CURSOR_STALE');
+  });
+});

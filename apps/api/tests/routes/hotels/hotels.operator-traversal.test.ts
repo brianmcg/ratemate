@@ -390,3 +390,98 @@ describe('the operator traversing the hotels tree', () => {
     assert.equal(response.statusCode, 403);
   });
 });
+
+describe('filtering the hotel listing', () => {
+  let app: AppInstance;
+
+  before(async () => {
+    app = await startTestApp();
+  });
+
+  beforeEach(async () => {
+    await resetState(app);
+  });
+
+  after(async () => {
+    await app.close();
+  });
+
+  const seedHotelsNamed = async (names: string[]) => {
+    const owners = await app.db
+      .insert(users)
+      .values(
+        names.map((_, index) => ({
+          email: `owner${index}@example.com`,
+          name: `Owner ${index}`,
+          passwordHash: 'not-a-real-hash',
+        })),
+      )
+      .returning({ id: users.id });
+
+    await app.db.insert(hotels).values(
+      names.map((name, index) => ({
+        name,
+        ownerId: owners[index]?.id ?? '',
+        createdAt: new Date(Date.UTC(2026, 0, 1 + index)),
+      })),
+    );
+  };
+
+  test('matches a hotel name anywhere in it, ignoring case', async () => {
+    const admin = await loginAsAdmin(app);
+    await seedHotelsNamed(['Seaview', 'Lakeside', 'The Grand Seaview']);
+
+    const response = await app.inject({
+      url: '/v1/hotels?filter%5Bname%5D=seaview',
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.deepEqual(
+      response
+        .json<HotelListResponse>()
+        .data.map((hotel) => hotel.attributes.name)
+        .toSorted(),
+      ['Seaview', 'The Grand Seaview'],
+    );
+  });
+
+  // The owner is a relationship, not a column of this table, so there is no
+  // filter for it — see spec 0020.
+  test('an unknown filter is refused, not quietly ignored', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      url: '/v1/hotels?filter%5Bowner%5D=someone',
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(response.statusCode, 400);
+  });
+
+  test('a filter survives the include and the paging together', async () => {
+    const admin = await loginAsAdmin(app);
+    await seedHotelsNamed(['Seaview One', 'Seaview Two', 'Lakeside']);
+
+    const first = await app.inject({
+      url: '/v1/hotels?include=owner&filter%5Bname%5D=Seaview&page%5Bsize%5D=1',
+      headers: { cookie: admin.cookie },
+    });
+    const firstBody = first.json<HotelListResponse>();
+    const second = await app.inject({
+      url: firstBody.links.next ?? '',
+      headers: { cookie: admin.cookie },
+    });
+    const secondBody = second.json<HotelListResponse>();
+
+    assert.equal(firstBody.included?.length, 1, 'the include survives into the next page');
+    assert.equal(secondBody.included?.length, 1);
+    assert.deepEqual(
+      [
+        ...firstBody.data.map((hotel) => hotel.attributes.name),
+        ...secondBody.data.map((hotel) => hotel.attributes.name),
+      ],
+      ['Seaview Two', 'Seaview One'],
+    );
+    assert.equal(secondBody.links.next, null);
+  });
+});

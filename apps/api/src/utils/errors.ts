@@ -98,6 +98,15 @@ export const InvalidCursor = createError(
   400,
 );
 
+// Its own code, not InvalidCursor's: the cursor is well-formed, and it is the
+// filters around it that changed. A client restarts paging rather than
+// re-reading the same one.
+export const CursorStale = createError(
+  ERROR_CODES.CURSOR_STALE,
+  'That page cursor belongs to a different set of filters',
+  400,
+);
+
 // The three identity rules a write document MUST satisfy. Each is a refusal the
 // specification names, and none is a validation failure: the schema accepts the
 // document, and the endpoint it was sent to is what makes it wrong.
