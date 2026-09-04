@@ -1,5 +1,5 @@
 import { and, desc, eq, ilike, sql, type SQL } from 'drizzle-orm';
-import type { HotelBody, HotelInclude, HotelSummary } from './hotels.schema.js';
+import type { HotelBody, HotelInclude, HotelPatch, HotelSummary } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
 import {
@@ -33,6 +33,14 @@ const translateOwnerConstraintViolation = (error: unknown): never => {
 // JSON Schema refuses an all-whitespace name but cannot rewrite one, so every
 // write of `hotels.name` MUST pass through this.
 const normalise = ({ name }: HotelBody): { name: string } => ({ name: name.trim() });
+
+// A PATCH writes only the columns its document named: an absent member means
+// "leave this alone", never "set it to nothing". Mirrors updateUser's own
+// field-by-field build for the same reason.
+const patchValues = (body: HotelPatch): { name?: string; ownerId?: string } => ({
+  ...(body.name !== undefined && { name: body.name.trim() }),
+  ...(body.ownerId !== undefined && { ownerId: body.ownerId }),
+});
 
 // The hotel's own columns, which every read selects. `ownerId` is one of them,
 // so naming the owner never needs the join below.
@@ -118,15 +126,12 @@ export const findHotelByOwnerId = async (
 export const updateHotel = async (
   database: Database,
   hotelId: string,
-  body: HotelBody,
+  body: HotelPatch,
 ): Promise<HotelSummary | undefined> => {
   try {
-    const values =
-      body.ownerId === undefined ? normalise(body) : { ...normalise(body), ownerId: body.ownerId };
-
     const [updated] = await database
       .update(hotels)
-      .set(values)
+      .set(patchValues(body))
       .where(eq(hotels.id, hotelId))
       .returning({ id: hotels.id });
 

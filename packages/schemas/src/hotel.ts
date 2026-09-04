@@ -139,18 +139,27 @@ export const hotelCreateDocumentSchema = Type.Object(
 // `id` is required, and MUST name the resource the path addresses: the
 // specification says a PATCH document carries `type` and `id`, and a server
 // answers 409 when either disagrees with the endpoint.
+//
+// `attributes` is optional, because a PATCH is a partial update: a document
+// carrying only `relationships` reassigns the owner and leaves the name alone.
+// The `anyOf` is what keeps an empty edit out — the document MUST carry at
+// least one attribute or relationship, which is `minProperties: 1` expressed
+// across two members rather than within one.
 export const hotelUpdateDocumentSchema = Type.Object(
   {
     data: Type.Object(
       {
         type: requestTypeSchema,
         id: requestIdSchema,
-        attributes: hotelWriteAttributesSchema,
+        attributes: Type.Optional(hotelWriteAttributesSchema),
         relationships: Type.Optional(
           Type.Object({ owner: linkageSchema(ACCOUNT_TYPE) }, { additionalProperties: false }),
         ),
       },
-      { additionalProperties: false },
+      {
+        additionalProperties: false,
+        anyOf: [{ required: ['attributes'] }, { required: ['relationships'] }],
+      },
     ),
   },
   { additionalProperties: false },
@@ -160,6 +169,12 @@ export const hotelUpdateDocumentSchema = Type.Object(
 // wire. `apps/web` builds this and `apps/api`'s service consumes it; the
 // document is what travels between them.
 export type HotelBody = Static<typeof hotelWriteAttributesSchema> & { ownerId?: string };
+
+// What a PATCH may carry: any part of a hotel, and at least one of them. The
+// schema enforces the "at least one" rule, which TypeScript cannot express —
+// so this type alone does not carry it, exactly as `UserUpdateBody` does not
+// carry its own `minProperties`.
+export type HotelPatch = Partial<HotelBody>;
 
 export type HotelCreateDocument = Static<typeof hotelCreateDocumentSchema>;
 

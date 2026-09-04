@@ -299,6 +299,46 @@ describe('the operator traversing the hotels tree', () => {
     );
   });
 
+  // A PATCH is a partial update: a document naming only the relationship
+  // reassigns the owner and MUST leave every attribute as it was.
+  test('reassigning without naming the name leaves the name alone', async () => {
+    const first = await tenant('first@example.com', 'Seaview');
+    const second = await loginAs(app, 'second@example.com');
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/hotels/${first.hotelId}`,
+      headers: jsonHeaders(admin),
+      payload: hotelDocument({ ownerId: second.userId }, first.hotelId),
+    });
+
+    assert.equal(response.statusCode, 200);
+    assert.deepEqual(
+      {
+        owner: response.json<HotelResponse>().data.relationships.owner.data.id,
+        name: response.json<HotelResponse>().data.attributes.name,
+      },
+      { owner: second.userId, name: 'Seaview' },
+    );
+  });
+
+  // The other half of the same rule: partial does not mean empty. A document
+  // carrying neither an attribute nor a relationship names no edit at all.
+  test('an edit naming neither an attribute nor a relationship is refused', async () => {
+    const first = await tenant('first@example.com', 'Seaview');
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/hotels/${first.hotelId}`,
+      headers: jsonHeaders(admin),
+      payload: hotelDocument({}, first.hotelId),
+    });
+
+    assert.equal(response.statusCode, 400);
+  });
+
   test('renames a hotel it does not own', async () => {
     const owner = await tenant('first@example.com', 'Seaview');
     const admin = await loginAsAdmin(app);

@@ -11,6 +11,7 @@ import {
   hotelDocumentSchema,
   hotelQuerySchema,
   type HotelBody,
+  type HotelPatch,
   type HotelResource,
   type HotelUpdateDocument,
   hotelUpdateDocumentSchema,
@@ -28,14 +29,20 @@ export {
   hotelUpdateDocumentSchema,
 };
 
-export type { HotelBody };
+export type { HotelBody, HotelPatch };
 
 // The document flattened into what the service already takes. The owner arrives
 // as linkage, which is where JSON:API puts a foreign key, and becomes the plain
 // id a column is written from.
-export const toHotelBody = (
-  data: (HotelCreateDocument | HotelUpdateDocument)['data'],
-): HotelBody => ({
+export const toHotelBody = (data: HotelCreateDocument['data']): HotelBody => ({
+  ...data.attributes,
+  ...(data.relationships && { ownerId: data.relationships.owner.data.id }),
+});
+
+// The same, for a partial edit. `attributes` is optional on a PATCH, so an
+// absent one spreads nothing and the name is left as it is — which is what
+// distinguishes this from the create above.
+export const toHotelPatch = (data: HotelUpdateDocument['data']): HotelPatch => ({
   ...data.attributes,
   ...(data.relationships && { ownerId: data.relationships.owner.data.id }),
 });

@@ -170,6 +170,9 @@ export const jsonHeaders = (auth: TestAuth) => ({
 // A write sends a document. Suites keep naming the flat body they mean, and
 // this is where it becomes one — so a test about behaviour does not spell the
 // envelope, and one about the envelope builds it itself.
+// A PATCH may carry a relationship and no attributes at all, so an empty set
+// is omitted rather than sent as `{}` — which the schema refuses, since a
+// present `attributes` MUST carry the name.
 export const hotelDocument = (
   { ownerId, ...attributes }: Record<string, unknown>,
   id?: string,
@@ -177,7 +180,7 @@ export const hotelDocument = (
   data: {
     type: 'hotels',
     ...(id !== undefined && { id }),
-    attributes,
+    ...(Object.keys(attributes).length > 0 && { attributes }),
     ...(ownerId !== undefined && {
       relationships: { owner: { data: { type: 'users', id: ownerId } } },
     }),

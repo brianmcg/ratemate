@@ -10,6 +10,7 @@ import {
   toHotelBody,
   toHotelCollectionDocument,
   toHotelDocument,
+  toHotelPatch,
 } from './hotels.schema.js';
 import {
   createHotelForOwner,
@@ -107,7 +108,7 @@ export const hotelScopedRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       assertUpdateDocument(request.body.data, HOTEL_TYPE, request.hotelId);
 
-      const body = toHotelBody(request.body.data);
+      const body = toHotelPatch(request.body.data);
 
       if (body.ownerId !== undefined && !hasPermission(request, MANAGE_ANY_HOTEL)) {
         throw new PermissionRequired();
