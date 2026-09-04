@@ -652,15 +652,18 @@ describe('searching the account listing', () => {
   test('an unknown filter is refused, not quietly ignored', async () => {
     const admin = await loginAsAdmin(app);
 
-    for (const query of ['filter%5Bnope%5D=x', 'filter%5Bname%5D=x', 'filter%5Brole%5D=admin']) {
-      // oxlint-disable-next-line no-await-in-loop -- one assertion per parameter
-      const response = await app.inject({
-        url: `/v1/users?${query}`,
-        headers: { cookie: admin.cookie },
-      });
+    const refused = ['filter%5Bnope%5D=x', 'filter%5Bname%5D=x', 'filter%5Brole%5D=admin'];
+    const responses = await Promise.all(
+      refused.map(async (query) =>
+        app.inject({ url: `/v1/users?${query}`, headers: { cookie: admin.cookie } }),
+      ),
+    );
 
-      assert.equal(response.statusCode, 400, `?${query} MUST be refused`);
-    }
+    assert.deepEqual(
+      responses.map((response) => response.statusCode),
+      refused.map(() => 400),
+      'every parameter this collection does not offer MUST be refused',
+    );
   });
 
   test('searches and pages together, and every page keeps the search', async () => {

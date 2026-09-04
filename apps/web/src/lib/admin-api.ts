@@ -1,13 +1,12 @@
-import {
-  type QueryKey,
-  useInfiniteQuery,
-  useMutation,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
+  Account,
+  AccountCollectionDocument,
   AccountDocument,
   HotelBody,
+  HotelCollectionDocument,
   HotelDocument,
+  HotelWithOwner,
   UserCreateBody,
   UserUpdateBody,
 } from 'schemas';
@@ -56,37 +55,29 @@ const withFilters = (path: string, filters: Record<string, string | undefined>) 
 // include a hotel response names one only by linkage.
 // The filters are part of the key, so changing one starts a new query rather
 // than appending to the pages already loaded under the old one.
-// How this app reads a paged collection: the first page from a path it builds,
-// and every page after it from the link the one before carried. `pageParam` is
-// a whole path either way, so one call serves both.
-// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- `Document` is used in the body, which the rule does not count: it is what makes api.get return what `toPage` reads
-function usePagedCollection<Document, Row>(
-  queryKey: QueryKey,
-  firstPage: string,
-  toPage: (document: Document) => Page<Row>,
-) {
+// `pageParam` is the first page's path, then whatever `links.next` said — a
+// whole path either way, so one call serves both. The two hooks below are
+// deliberately spelled out rather than sharing a generic: the shared version
+// needed a lint suppression to express, which is a worse thing to read than
+// eight parallel lines.
+export function useHotels(filters: HotelFilters = {}) {
   return useInfiniteQuery({
-    queryKey,
-    queryFn: async ({ pageParam }) => toPage(await api.get<Document>(pageParam)),
-    initialPageParam: firstPage,
-    getNextPageParam: (page: Page<Row>) => page.next,
+    queryKey: [...hotelsKey, filters] as const,
+    queryFn: async ({ pageParam }) =>
+      hotelPageFrom(await api.get<HotelCollectionDocument>(pageParam)),
+    initialPageParam: withFilters('/v1/hotels?include=owner', filters),
+    getNextPageParam: (page: Page<HotelWithOwner>) => page.next,
   });
 }
 
-export function useHotels(filters: HotelFilters = {}) {
-  return usePagedCollection(
-    [...hotelsKey, filters],
-    withFilters('/v1/hotels?include=owner', filters),
-    hotelPageFrom,
-  );
-}
-
 export function useUsers(filters: AccountFilters = {}) {
-  return usePagedCollection(
-    [...usersKey, filters],
-    withFilters('/v1/users', filters),
-    accountPageFrom,
-  );
+  return useInfiniteQuery({
+    queryKey: [...usersKey, filters] as const,
+    queryFn: async ({ pageParam }) =>
+      accountPageFrom(await api.get<AccountCollectionDocument>(pageParam)),
+    initialPageParam: withFilters('/v1/users', filters),
+    getNextPageParam: (page: Page<Account>) => page.next,
+  });
 }
 
 export function useCreateHotel(csrfToken: string) {
