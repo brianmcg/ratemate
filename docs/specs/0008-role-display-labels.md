@@ -1,7 +1,22 @@
 # Spec: role display-label map
 
-**Status:** implemented; landed on `feat/role-display-labels` 2026-08-31. Its plan is archived
-under `docs/plans/`.
+**Status:** implemented 2026-08-31, **withdrawn by `0020-json-api.md`** 2026-09-04. The label map,
+its two `en.json` strings and the exhaustiveness check are gone; the users table and the role picker
+show the stored `admin`/`user` value.
+
+Two things this spec was written against had changed by then. Its own site — `RoleLandingPage`'s
+"Signed in as {{email}} ({{role}})" — no longer exists, so the only labels left were on the
+operator's admin screens. And the labels that shipped were "Admin" and "User", not the
+"Administrator" the objective below promised, so what they bought over the raw value was
+capitalisation.
+
+What withdrew them was the users search: matching a translated label against a stored token is a
+bug that appears in the second locale, and showing the stored value removes it rather than working
+around it. The cost is real and recorded here — a third role now needs no label, so nothing fails to
+compile when one is added, and roles read in wire format on those two screens. Reintroducing labels
+means reintroducing client-side resolution in the search; they are a pair.
+
+Its plan is archived under `docs/plans/`.
 **Source:** follow-up requested in chat, 2026-08-31 — flagged as a non-blocking future item in
 `docs/specs/0007-i18n.md`'s Open Questions.
 **Conventions:** `CLAUDE.md` (root and `apps/web/`) governs. This spec adds to it and MUST NOT
@@ -71,21 +86,21 @@ generic UI copy, same category as `common.logOut`):
 
 ```ts
 // src/i18n/roles.ts
-import type { ParseKeys } from 'i18next';
-import type { Role } from '@/lib/auth-context';
+import type { ParseKeys } from "i18next";
+import type { Role } from "@/lib/auth-context";
 
 // A Record over Role, not a switch: TypeScript already rejects a missing key or an
 // extra one, so ROLES gaining a third value is a compile error here with no separate
 // exhaustiveness check needed.
 const roleLabelKey: Record<Role, ParseKeys> = {
-  admin: 'common.roles.admin',
-  user: 'common.roles.user',
+  admin: "common.roles.admin",
+  user: "common.roles.user",
 };
 
 export { roleLabelKey };
 ```
 
-`RoleLandingPage` needs the *resolved* label as a plain string to interpolate into
+`RoleLandingPage` needs the _resolved_ label as a plain string to interpolate into
 `roleLanding.signedInAs`, not a second `<Translate>` node — i18next's `t()` doesn't recurse into
 another translation key found inside an interpolated value. That means this file goes back to
 calling `useTranslation()` directly (it dropped it in `0007-i18n.md`'s Task 4, since until now it
@@ -93,8 +108,8 @@ only ever rendered JSX text):
 
 ```tsx
 // src/components/RoleLandingPage.tsx
-import { useTranslation } from 'react-i18next';
-import { roleLabelKey } from '@/i18n/roles';
+import { useTranslation } from "react-i18next";
+import { roleLabelKey } from "@/i18n/roles";
 
 function RoleLandingPage({ title }: RoleLandingPageProps) {
   const { t } = useTranslation();
@@ -102,7 +117,10 @@ function RoleLandingPage({ title }: RoleLandingPageProps) {
   // ...
   <Translate
     i18nKey="roleLanding.signedInAs"
-    values={{ email: auth.session.email, role: t(roleLabelKey[auth.session.role]) }}
+    values={{
+      email: auth.session.email,
+      role: t(roleLabelKey[auth.session.role]),
+    }}
   />;
 }
 ```

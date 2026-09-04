@@ -315,6 +315,22 @@ describe('filtering the hotels table', () => {
     expect(hotelsRequestUrl).toContain('include=owner');
   });
 
+  // The box belongs under its heading, inside the same cell. Beside it, in a
+  // `h-10 whitespace-nowrap` header, it sat on the heading's line and spilled
+  // over the column to its right.
+  it('puts the column name above its filter box', async () => {
+    mockLists([hotel()], [account()]);
+    renderSection();
+
+    const box = await screen.findByLabelText('Filter by Name');
+    const cell = box.closest('th');
+
+    expect(cell).not.toBeNull();
+    expect(box).toHaveAttribute('placeholder', 'Search…');
+    // The heading is in the same cell, and reading order puts it above the box.
+    expect(cell?.textContent?.startsWith('Name')).toBe(true);
+  });
+
   // The owner is a relationship, not a column of this table, and /v1/hotels
   // offers no filter for one — see spec 0020.
   it('offers no filter on the owner column', async () => {

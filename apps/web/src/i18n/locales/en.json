@@ -102,13 +102,10 @@
     "users": {
       "title": "Users",
       "create": "Add user",
+      "searchAll": "Search all columns",
       "deleteTitle": "Delete user",
       "deleteDescription": "Delete \"{{name}}\"? This cannot be undone, and any hotel they own is deleted with them.",
       "empty": "No users yet.",
-      "roles": {
-        "admin": "Admin",
-        "user": "User"
-      },
       "columns": {
         "name": "Name",
         "email": "Email",

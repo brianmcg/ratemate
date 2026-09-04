@@ -55,23 +55,15 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const size = request.query['page[size]'] ?? PAGE_SIZE_DEFAULT;
       const cursor = request.query['page[cursor]'];
-      const name = request.query['filter[name]'];
-      const email = request.query['filter[email]'];
-      const role = request.query['filter[role]'];
-      const filters = canonicalFilters({ name, email, role });
+      const q = request.query['filter[q]'];
+      const filters = canonicalFilters({ q });
       const rows = await findAllUsers(
         request.db,
         {
           limit: size + 1,
           ...(cursor !== undefined && { after: decodeCursor(cursor, filters) }),
         },
-        {
-          ...(name !== undefined && { name }),
-          ...(email !== undefined && { email }),
-          // The schema already refused anything that is not a role, so the
-          // split needs no second check.
-          ...(role !== undefined && { roles: role.split(',') }),
-        },
+        { ...(q !== undefined && { q }) },
       );
       const { rows: page, next } = takePage(rows, size, filters);
 

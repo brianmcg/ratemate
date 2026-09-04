@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, inArray, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
 import type { AccountSummary, UserCreateBody, UserUpdateBody } from './users.schema.js';
 import type { Database } from '@api/db/index.js';
 import { users } from '@api/db/schema/index.js';
@@ -42,9 +42,18 @@ const before = (cursor: Cursor): SQL =>
 
 // `limit` is the page size plus one: the extra row is what says whether another
 // page exists.
-// `roles` is a set of exact values; the two text filters are case-insensitive
-// contains. The route resolves each from the query, so this takes them decoded.
-export type AccountFilters = { name?: string; email?: string; roles?: string[] };
+export type AccountFilters = { q?: string };
+
+// ORed, not ANDed: one box over the table finds a row that matches on any
+// column, so a name, an address and a role are three ways for one search to
+// hit. `role` is matched as the value it is stored and displayed as — see
+// spec 0020 on why the table stopped translating it.
+const matchesSearch = (q: string): SQL | undefined =>
+  or(
+    ilike(users.name, containsPattern(q)),
+    ilike(users.email, containsPattern(q)),
+    ilike(users.role, containsPattern(q)),
+  );
 
 export const findAllUsers = async (
   database: Database,
@@ -56,11 +65,7 @@ export const findAllUsers = async (
     .from(users)
     .where(
       and(
-        filters.name === undefined ? undefined : ilike(users.name, containsPattern(filters.name)),
-        filters.email === undefined
-          ? undefined
-          : ilike(users.email, containsPattern(filters.email)),
-        filters.roles === undefined ? undefined : inArray(users.role, filters.roles),
+        filters.q === undefined ? undefined : matchesSearch(filters.q),
         page.after ? before(page.after) : undefined,
       ),
     )

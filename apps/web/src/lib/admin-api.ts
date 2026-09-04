@@ -1,7 +1,6 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
   AccountCollectionDocument,
-  Role,
   AccountDocument,
   HotelBody,
   HotelCollectionDocument,
@@ -28,7 +27,9 @@ const usersKey = ['admin', 'users'] as const;
 // column", which is what an empty box is.
 export type HotelFilters = { name?: string };
 
-export type AccountFilters = { name?: string; email?: string; roles?: Role[] };
+// One search over every column the table shows, matched by the server against
+// name, email and role alike.
+export type AccountFilters = { q?: string };
 
 // The query the first page is asked for. Every later page follows `links.next`,
 // which carries these forward on its own.
@@ -64,16 +65,13 @@ export function useHotels(filters: HotelFilters = {}) {
   });
 }
 
-export function useUsers(filters: AccountFilters = {}, enabled = true) {
-  const { roles, ...text } = filters;
-
+export function useUsers(filters: AccountFilters = {}) {
   return useInfiniteQuery({
     queryKey: [...usersKey, filters] as const,
     queryFn: async ({ pageParam }) =>
       accountPageFrom(await api.get<AccountCollectionDocument>(pageParam)),
-    initialPageParam: withFilters('/v1/users', { ...text, role: roles?.join(',') }),
+    initialPageParam: withFilters('/v1/users', filters),
     getNextPageParam: (page: { next: string | null }) => page.next,
-    enabled,
   });
 }
 

@@ -3,6 +3,8 @@
 **Status:** implemented on `feat/json-api`, awaiting human review and merge. The media type is
 deliberately not part of it — see "What is adopted, and the one deliberate deviation" — and MUST
 follow as its own spec.
+**Withdraws:** `0008-role-display-labels.md` — the users table and its role picker show the stored
+value, so a search matches what the reader sees.
 **Supersedes:** `0018-shared-error-contract.md` entirely — its error _vocabulary_ survives, its
 envelope does not. `0017-complete-admin-lists.md`'s rule that a collection answers whole, which
 this replaces with a cursor. `0003-cursor-pagination.md`, whose design this revives in JSON:API's
@@ -211,24 +213,36 @@ Timestamps are already `precision: 3` (`db/schema/columns.ts`), so a value round
 
 ## Filtering
 
-Per-column, ANDed:
+The two collections ask differently, because their screens do.
 
-| Collection   | Filters                         | Semantics                                     |
-| ------------ | ------------------------------- | --------------------------------------------- |
-| `/v1/hotels` | `filter[name]`                  | case-insensitive contains                     |
-| `/v1/users`  | `filter[name]`, `filter[email]` | case-insensitive contains                     |
-| `/v1/users`  | `filter[role]`                  | comma-separated set, each an exact enum value |
+| Collection   | Parameter      | Semantics                                                  |
+| ------------ | -------------- | ---------------------------------------------------------- |
+| `/v1/hotels` | `filter[name]` | case-insensitive contains, on one column                   |
+| `/v1/users`  | `filter[q]`    | case-insensitive contains on **name, email or role**, ORed |
 
 JSON:API reserves the `filter` family and defines nothing inside it, so this grammar is ours and
 the OpenAPI document is where it is published. An unknown `filter[…]` key is a 400, matching the
-strictness the query schemas already have.
+strictness the query schemas already have — including `filter[name]` on `/v1/users`, which this
+collection does not offer.
 
-**`filter[role]` is a set of exact values, and the substring match happens in `apps/web`.** The
-table renders `t('admin.users.roles.admin')` — "Admin" — not the wire value `admin`. Matching the
-typed text against the enum on the server would be matching a token the user never sees: correct in
-English by coincidence, and silently broken in the second locale, which is precisely what 0007 set
-the repo up for. The client matches the typed text against the localized labels it already has from
-0008 and sends the resolved values, so typing "aD" filters to admins in every language.
+**`/v1/users` takes one search, not one filter per column.** Its screen offers a single box above
+the table, and a row it should find may match on any column — so the three predicates are ORed,
+where an ordinary pair of filters would be ANDed. `q` carries the term and nothing else: the server
+owns which columns are searched, because it is the only side that knows the schema and the indexes,
+and a client naming them would be an arbitrary field list to validate for no gain.
+
+`/v1/hotels` keeps a per-column filter, because its screen still has one, under the name column.
+
+**The role is searched as the value it is stored as, and the table now shows that value.** An
+earlier draft of this spec had the client resolve the typed text against the localized labels from
+`0008-role-display-labels.md` and send exact enum values, because matching `admin` on the server
+would have matched a token the reader never sees — right in English by coincidence, wrong in the
+next locale. Showing the stored value instead removes the mismatch rather than working around it:
+what the reader sees is what is matched, so a search that hits a role is explicable from the row it
+returned. That withdraws 0008 — see its own status line for what it cost.
+
+A search over a two-value role column is eager either way: "s" matches every `user` row, because
+`user` contains an "s". Showing the stored value is what makes that legible rather than mysterious.
 
 A contains-filter cannot use the `(created_at, id)` index for its predicate, so Postgres scans in
 keyset order and discards non-matches. Always correct, and slower as the tables grow. The fix, if it
@@ -251,18 +265,18 @@ row is a filtering job.
 
 ## Endpoints
 
-| Method | Path                       | Query                                                                         |
-| ------ | -------------------------- | ----------------------------------------------------------------------------- |
-| GET    | `/v1/hotels`               | `include`, `page[cursor]`, `page[size]`, `filter[name]`                       |
-| POST   | `/v1/hotels`               | none                                                                          |
-| GET    | `/v1/hotels/{hotelId\|me}` | `include`                                                                     |
-| PATCH  | `/v1/hotels/{hotelId\|me}` | none                                                                          |
-| DELETE | `/v1/hotels/{hotelId\|me}` | none                                                                          |
-| GET    | `/v1/users`                | `page[cursor]`, `page[size]`, `filter[name]`, `filter[email]`, `filter[role]` |
-| POST   | `/v1/users`                | none                                                                          |
-| GET    | `/v1/users/{id}`           | none                                                                          |
-| PATCH  | `/v1/users/{id}`           | none                                                                          |
-| DELETE | `/v1/users/{id}`           | none                                                                          |
+| Method | Path                       | Query                                                   |
+| ------ | -------------------------- | ------------------------------------------------------- |
+| GET    | `/v1/hotels`               | `include`, `page[cursor]`, `page[size]`, `filter[name]` |
+| POST   | `/v1/hotels`               | none                                                    |
+| GET    | `/v1/hotels/{hotelId\|me}` | `include`                                               |
+| PATCH  | `/v1/hotels/{hotelId\|me}` | none                                                    |
+| DELETE | `/v1/hotels/{hotelId\|me}` | none                                                    |
+| GET    | `/v1/users`                | `page[cursor]`, `page[size]`, `filter[q]`               |
+| POST   | `/v1/users`                | none                                                    |
+| GET    | `/v1/users/{id}`           | none                                                    |
+| PATCH  | `/v1/users/{id}`           | none                                                    |
+| DELETE | `/v1/users/{id}`           | none                                                    |
 
 Every route not listing a parameter keeps `noQueryParametersSchema`, so sending one is a 400.
 
@@ -306,8 +320,9 @@ Every route not listing a parameter keeps `noQueryParametersSchema`, so sending 
 - `ApiError` reads `errors[0]`: `code` from `code`, `message` from `detail`, `requestId` from `id`.
   It keeps the whole array for the case where a later `allErrors` change starts sending several.
 - `useHotels`/`useUsers` become `useInfiniteQuery`, following `links.next`.
-- Both admin tables get a filter input per column and infinite scrolling in place of the current
-  whole-collection render.
+- Both admin tables get infinite scrolling in place of the current whole-collection render. The
+  hotels table gets a filter box under its name column; the users table gets one search box above
+  it, over every column, and shows the stored role rather than a translated label.
 
 **Documentation**
 
@@ -327,10 +342,11 @@ Every route not listing a parameter keeps `noQueryParametersSchema`, so sending 
 - `GET /v1/users?page[size]=2` answers two rows and a `links.next`; following it yields the next two
   with no row seen twice and none skipped, and the final page answers `links.next: null`.
 - Inserting a row between two page fetches does not duplicate or skip a row in the sequence.
-- `GET /v1/users?filter[role]=admin,user` answers every account; `filter[role]=nonsense` is a 400.
-- `GET /v1/users?filter[name]=AD` matches "Adam" and "vlad".
-- A cursor from `filter[role]=admin` replayed with `filter[role]=user` answers 400
-  `ERR_CURSOR_STALE`. A truncated cursor answers 400 `ERR_INVALID_CURSOR`.
+- `GET /v1/users?filter[q]=AD` matches "Adam", "vlad" and every admin — one term, three columns.
+- `GET /v1/users?filter[name]=AD` answers 400: this collection offers one search, not per-column
+  filters.
+- A cursor from one search replayed under another answers 400 `ERR_CURSOR_STALE`. A truncated cursor
+  answers 400 `ERR_INVALID_CURSOR`.
 - `?sort=name`, `?page[number]=2`, and an unknown `filter[nope]` each answer 400.
 - `POST /v1/hotels` with `data.type: "users"` answers 409; with a client-supplied `data.id` answers
   403; on success answers 201 with a `Location` header.
@@ -339,7 +355,8 @@ Every route not listing a parameter keeps `noQueryParametersSchema`, so sending 
   `id` equal to the request id and `code` from `ERROR_CODES`.
 - `/v1/auth/*` success bodies are unchanged from today.
 - No response carries a password or a password hash.
-- The admin tables filter per column and scroll; the hotels table still renders the owner's name
+- The users table searches every column from one box and the hotels table filters its name column;
+  both scroll, and the hotels table still renders the owner's name
   from the hotel's own request, never by merging `/v1/users`.
 - The generated OpenAPI document states that the API serves `application/json` rather than the
   JSON:API media type, and which routes answer documents. It names one registered schema,
@@ -366,5 +383,5 @@ Every route not listing a parameter keeps `noQueryParametersSchema`, so sending 
 - Extensions and profiles.
 - Making the owner dropdown on the hotel form a filtered, infinite-scrolling combobox. Deliberately
   deferred — but it is the reason 0017's whole-collection rule had to go, and this spec's
-  `filter[name]` plus `page[cursor]` on `/v1/users` is exactly what it will consume, with no further
+  `filter[q]` plus `page[cursor]` on `/v1/users` is exactly what it will consume, with no further
   API change.

@@ -70,7 +70,8 @@ describe('UsersSection', () => {
 
     expect(await screen.findByText('Owner One')).toBeInTheDocument();
     expect(await screen.findByText('owner@example.com')).toBeInTheDocument();
-    expect(await screen.findByText('User')).toBeInTheDocument();
+    // The role reads as it is stored, so a search for it matches what is shown.
+    expect(await screen.findByText('user')).toBeInTheDocument();
     expect(screen.queryByText('Hotel')).not.toBeInTheDocument();
   });
 
@@ -169,74 +170,44 @@ describe('UsersSection', () => {
   });
 });
 
-describe('filtering the users table', () => {
-  // The box belongs under its heading, inside the same cell. Beside it, in a
-  // `h-10 whitespace-nowrap` header, it sat on the heading's line and spilled
-  // over the column to its right.
-  it('puts each column name above its own filter box', async () => {
-    mockLists([account()]);
-    renderSection();
-
-    const box = await screen.findByLabelText('Filter by Name');
-    const cell = box.closest('th');
-
-    expect(cell).not.toBeNull();
-    expect(box).toHaveAttribute('placeholder', 'Search…');
-    // The heading is in the same cell, and reading order puts it above the box.
-    expect(cell?.textContent?.startsWith('Name')).toBe(true);
-  });
-
-  it('asks the server for the text typed into a column box', async () => {
+describe('searching the users table', () => {
+  it('asks the server for the text typed into the search box', async () => {
     mockLists([account()]);
     const user = userEvent.setup();
     renderSection();
 
-    await user.type(await screen.findByLabelText('Filter by Name'), 'Ada');
+    await user.type(await screen.findByLabelText('Search all columns'), 'Ada');
 
     await waitFor(() => {
-      expect(usersRequestUrls.at(-1)).toContain('filter%5Bname%5D=Ada');
+      expect(usersRequestUrls.at(-1)).toContain('filter%5Bq%5D=Ada');
     });
   });
 
-  // The table shows a translated label, so the box matches against those and
-  // sends what they resolved to. Matching `admin` on the server would match a
-  // token the reader never sees.
-  it('resolves a typed role against its label, not its wire value', async () => {
-    mockLists([account({ role: 'admin' })]);
-    const user = userEvent.setup();
-    renderSection();
-
-    await user.type(await screen.findByLabelText('Filter by Role'), 'aD');
-
-    await waitFor(() => {
-      expect(usersRequestUrls.at(-1)).toContain('filter%5Brole%5D=admin');
-    });
-  });
-
-  // Role is a closed set matched exhaustively, so text matching no label can
-  // match no row — there is nothing to ask the server.
-  it('asks for nothing when the typed role matches no label', async () => {
+  // One term over every column: the server decides which, so this app sends no
+  // field list and holds no per-column state.
+  it('sends one term and no per-column parameters', async () => {
     mockLists([account()]);
     const user = userEvent.setup();
     renderSection();
 
-    await screen.findByText('Owner One');
-    const before = usersRequestUrls.length;
-    await user.type(await screen.findByLabelText('Filter by Role'), 'zzz');
+    await user.type(await screen.findByLabelText('Search all columns'), 'admin');
+
+    await waitFor(() => {
+      expect(usersRequestUrls.at(-1)).toContain('filter%5Bq%5D=admin');
+    });
+    expect(usersRequestUrls.at(-1)).not.toContain('filter%5Bname%5D');
+    expect(usersRequestUrls.at(-1)).not.toContain('filter%5Brole%5D');
+  });
+
+  // The box is the only way to clear a search, so it outlives the rows.
+  it('keeps the search box when nothing matches', async () => {
+    server.use(http.get(`${apiUrl}/users`, () => HttpResponse.json(collection([]))));
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.type(await screen.findByLabelText('Search all columns'), 'zzz');
 
     expect(await screen.findByText('No rows match those filters.')).toBeInTheDocument();
-    expect(usersRequestUrls.length).toBe(before);
-  });
-
-  // The boxes are the only way to clear a filter, so they outlive the rows.
-  it('keeps the filter boxes when nothing matches', async () => {
-    mockLists([account()]);
-    const user = userEvent.setup();
-    renderSection();
-
-    await user.type(await screen.findByLabelText('Filter by Role'), 'zzz');
-
-    expect(await screen.findByLabelText('Filter by Role')).toBeInTheDocument();
-    expect(screen.getByLabelText('Filter by Name')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search all columns')).toBeInTheDocument();
   });
 });
