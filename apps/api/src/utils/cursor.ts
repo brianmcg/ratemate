@@ -12,12 +12,20 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 // The filters a page was read under, in one stable string. Sorted by key, so
 // two requests asking the same thing produce the same value however the query
 // was ordered.
+//
+// JSON, not `key=value` pairs joined on `&`: that spelling is not injective,
+// because a value may contain the separators. `{ name: 'a&b=c' }` and
+// `{ name: 'a', b: 'c' }` both flatten to `name=a&b=c`, so a cursor minted
+// under one would be accepted under the other — the confidently wrong list
+// this string exists to refuse. Each collection offers a single filter today,
+// which is the only reason that collision is out of reach; the second one
+// would put it back.
 const canonicalFilters = (filters: Record<string, string | undefined>): string =>
-  Object.entries(filters)
-    .filter(([, value]) => value !== undefined)
-    .map(([key, value]) => `${key}=${String(value)}`)
-    .toSorted()
-    .join('&');
+  JSON.stringify(
+    Object.entries(filters)
+      .filter(([, value]) => value !== undefined)
+      .toSorted(([left], [right]) => (left < right ? -1 : 1)),
+  );
 
 // Opaque, so the sort key can change without breaking a client that only ever
 // echoes what `links.next` gave it. Timestamps are `precision: 3`, so an
