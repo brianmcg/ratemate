@@ -57,17 +57,22 @@ const decodeCursor = (value: string, filters: string): Cursor => {
     throw new InvalidCursor();
   }
 
+  const createdAt = new Date(t);
+
+  if (Number.isNaN(createdAt.getTime())) {
+    throw new InvalidCursor();
+  }
+
+  // Last, because the two codes mean different things to a client: stale says
+  // the token is this API's own and the filters moved under it, so restarting
+  // the paging is the fix. A token that is not well-formed is not stale, and
+  // MUST NOT be reported as though restarting would help.
+  //
   // A cursor is a position in one filtered ordering. Seeking with it into
   // another would answer a confidently wrong list rather than an error, which
   // is the failure spec 0017 named and this refuses.
   if (f !== filters) {
     throw new CursorStale();
-  }
-
-  const createdAt = new Date(t);
-
-  if (Number.isNaN(createdAt.getTime())) {
-    throw new InvalidCursor();
   }
 
   return { createdAt, id: i };

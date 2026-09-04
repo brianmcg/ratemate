@@ -65,6 +65,19 @@ describe('a cursor and the filters it was minted under', () => {
     });
   });
 
+  // The two codes are deliberately distinct, so a cursor that is malformed
+  // *and* replayed under other filters MUST report the malformation: a client
+  // told it is stale would restart its paging, which fixes nothing.
+  test('a malformed timestamp is reported as malformed, not as stale', () => {
+    const forged = Buffer.from(
+      JSON.stringify({ t: 'not-a-date', i: rows[0]?.id, f: 'whatever' }),
+    ).toString('base64url');
+
+    assert.throws(() => replay(forged, { name: 'seaview' }), {
+      code: ERROR_CODES.INVALID_CURSOR,
+    });
+  });
+
   test('a token this API did not issue is refused before any filter is compared', () => {
     assert.throws(() => replay('not-a-cursor', { name: 'seaview' }), {
       code: ERROR_CODES.INVALID_CURSOR,
