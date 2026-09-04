@@ -301,6 +301,51 @@ describe('account CRUD', () => {
     assert.equal(response.json<AccountResponse>().data.attributes.email, 'new@example.com');
   });
 
+  // Every users route but the collection takes no query at all. Dropping the
+  // schema would not make them strict, it would make them unchecked — so the
+  // refusal is asserted on each rather than assumed from the collection's.
+  test('a query parameter no single-account route has is refused', async () => {
+    const admin = await loginAsAdmin(app);
+    const created = await createAccount(admin, { ...validBody, role: 'user' });
+    const { id } = created.json<AccountResponse>().data;
+
+    const reads = await Promise.all(
+      ['sort=name', 'filter%5Bnope%5D=x', 'page%5Bsize%5D=1'].map(async (query) => ({
+        query,
+        response: await app.inject({
+          url: `/v1/users/${id}?${query}`,
+          headers: { cookie: admin.cookie },
+        }),
+      })),
+    );
+
+    for (const { query, response } of reads) {
+      assert.equal(response.statusCode, 400, `GET /v1/users/:id?${query} MUST be refused`);
+    }
+
+    const create = await app.inject({
+      method: 'POST',
+      url: '/v1/users?sort=name',
+      headers: jsonHeaders(admin),
+      payload: accountDocument({ ...validBody, email: 'another@example.com', role: 'user' }),
+    });
+    const edit = await app.inject({
+      method: 'PATCH',
+      url: `/v1/users/${id}?sort=name`,
+      headers: jsonHeaders(admin),
+      payload: accountDocument({ name: 'Renamed' }, id),
+    });
+    const remove = await app.inject({
+      method: 'DELETE',
+      url: `/v1/users/${id}?sort=name`,
+      headers: authHeaders(admin),
+    });
+
+    assert.equal(create.statusCode, 400, 'POST /v1/users?sort=name MUST be refused');
+    assert.equal(edit.statusCode, 400, 'PATCH /v1/users/:id?sort=name MUST be refused');
+    assert.equal(remove.statusCode, 400, 'DELETE /v1/users/:id?sort=name MUST be refused');
+  });
+
   test('reading a nonexistent account 404s', async () => {
     const admin = await loginAsAdmin(app);
 

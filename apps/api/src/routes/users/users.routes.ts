@@ -18,6 +18,7 @@ import {
   authenticate,
   errorResponse,
   MANAGE_ANY_USER,
+  noQueryParametersSchema,
   requireCsrf,
   requirePermission,
   paginate,
@@ -66,6 +67,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         tags: ['Users'],
         summary: 'Create an account',
         security: sessionAndCsrf,
+        querystring: noQueryParametersSchema,
         body: userCreateDocumentSchema,
         response: {
           201: accountDocumentSchema,
@@ -97,6 +99,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         tags: ['Users'],
         summary: 'Read an account',
         params: userParametersSchema,
+        querystring: noQueryParametersSchema,
         response: {
           200: accountDocumentSchema,
           400: errorResponse[400],
@@ -127,6 +130,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: 'Edit an account',
         security: sessionAndCsrf,
         params: userParametersSchema,
+        querystring: noQueryParametersSchema,
         body: userUpdateDocumentSchema,
         response: {
           200: accountDocumentSchema,
@@ -165,6 +169,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: 'Delete an account',
         security: sessionAndCsrf,
         params: userParametersSchema,
+        querystring: noQueryParametersSchema,
         response: {
           // Fastify sends no body for a 204 whatever this says. The type provider
           // derives the codes reply.code() accepts here, so omitting it is an error.
