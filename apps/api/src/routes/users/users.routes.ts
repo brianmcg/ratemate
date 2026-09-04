@@ -16,18 +16,15 @@ import {
   assertCreateDocument,
   assertUpdateDocument,
   authenticate,
-  canonicalFilters,
-  collectionLinks,
-  decodeCursor,
   errorResponse,
   MANAGE_ANY_USER,
   requireCsrf,
   requirePermission,
+  paginate,
   selfLink,
-  takePage,
   UserNotFound,
 } from '@api/utils/index.js';
-import { ACCOUNT_TYPE, PAGE_SIZE_DEFAULT } from 'schemas';
+import { ACCOUNT_TYPE } from 'schemas';
 
 // Not hotel-scoped, so it sits outside the hotels tree with its own guard.
 export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -53,21 +50,12 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const size = request.query['page[size]'] ?? PAGE_SIZE_DEFAULT;
-      const cursor = request.query['page[cursor]'];
       const q = request.query['filter[q]'];
-      const filters = canonicalFilters({ q });
-      const rows = await findAllUsers(
-        request.db,
-        {
-          limit: size + 1,
-          ...(cursor !== undefined && { after: decodeCursor(cursor, filters) }),
-        },
-        { ...(q !== undefined && { q }) },
-      );
-      const { rows: page, next } = takePage(rows, size, filters);
+      const { seek, page } = paginate(request.query, { q });
+      const found = await findAllUsers(request.db, seek, { ...(q !== undefined && { q }) });
+      const { rows, links } = page(found, request.url);
 
-      return toAccountCollectionDocument(page, collectionLinks(request.url, next));
+      return toAccountCollectionDocument(rows, links);
     },
   );
 

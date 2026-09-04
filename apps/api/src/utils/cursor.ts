@@ -1,19 +1,18 @@
+import { PAGE_SIZE_DEFAULT } from 'schemas';
 import { CursorStale, InvalidCursor } from './errors.js';
 
 // The seek position: the sort key of the last row a page carried. Every
 // collection is ordered by `(created_at, id)` — `created_at` alone can tie, and
-// `id` is what makes the ordering total and the seek correct.
+// `id` is what makes the ordering total and the seek correct. A row carries
+// more than this; only this is encoded.
 export type Cursor = { createdAt: Date; id: string };
-
-// A row carries more than the sort key; only the key is encoded.
-type SortKey = { createdAt: Date; id: string };
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iv;
 
 // The filters a page was read under, in one stable string. Sorted by key, so
 // two requests asking the same thing produce the same value however the query
 // was ordered.
-export const canonicalFilters = (filters: Record<string, string | undefined>): string =>
+const canonicalFilters = (filters: Record<string, string | undefined>): string =>
   Object.entries(filters)
     .filter(([, value]) => value !== undefined)
     .map(([key, value]) => `${key}=${String(value)}`)
@@ -24,14 +23,14 @@ export const canonicalFilters = (filters: Record<string, string | undefined>): s
 // echoes what `links.next` gave it. Timestamps are `precision: 3`, so an
 // instant survives this round trip exactly — see db/schema/columns.ts. The
 // filters travel with it so a cursor cannot be replayed under different ones.
-export const encodeCursor = ({ createdAt, id }: SortKey, filters: string): string =>
+const encodeCursor = ({ createdAt, id }: Cursor, filters: string): string =>
   Buffer.from(JSON.stringify({ t: createdAt.toISOString(), i: id, f: filters })).toString(
     'base64url',
   );
 
 // Client input, so nothing here may reach a query unchecked: a value that is
 // not this API's own cursor is a 400, never a guess at what was meant.
-export const decodeCursor = (value: string, filters: string): Cursor => {
+const decodeCursor = (value: string, filters: string): Cursor => {
   let parsed: unknown;
 
   try {
@@ -69,7 +68,7 @@ export const decodeCursor = (value: string, filters: string): Cursor => {
 // A page is read one row longer than it answers with, so whether another page
 // exists costs no second statement. The extra row is dropped here, and the
 // last row kept is what the next cursor points at.
-export const takePage = <T extends SortKey>(
+const takePage = <T extends Cursor>(
   rows: T[],
   size: number,
   filters: string,
@@ -84,7 +83,7 @@ export const takePage = <T extends SortKey>(
 // `self` is the request as it arrived; `next` is that same request with the
 // cursor moved on. A client follows the link rather than assembling a query,
 // which is what lets the cursor stay opaque.
-export const collectionLinks = (url: string, next: string | null) => {
+const collectionLinks = (url: string, next: string | null) => {
   // The base is never used: only the path and query are read back out.
   const parsed = new URL(url, 'http://links.invalid');
   const self = `${parsed.pathname}${parsed.search}`;
@@ -96,4 +95,34 @@ export const collectionLinks = (url: string, next: string | null) => {
   parsed.searchParams.set('page[cursor]', next);
 
   return { self, next: `${parsed.pathname}${parsed.search}` };
+};
+
+// The whole paging protocol for one request, so a route states what it filters
+// by and nothing else. The canonical filter string is computed once here and
+// used by both halves: the cursor a request arrives with is decoded against it,
+// and the cursor `links.next` mints carries it. Threaded by hand, those two
+// could disagree — and every `next` would then mint a cursor its own next
+// request refuses.
+export const paginate = (
+  query: { 'page[size]'?: number; 'page[cursor]'?: string },
+  filters: Record<string, string | undefined>,
+) => {
+  const size = query['page[size]'] ?? PAGE_SIZE_DEFAULT;
+  const canonical = canonicalFilters(filters);
+  const cursor = query['page[cursor]'];
+
+  return {
+    // What the service asks the database for. One row longer than the answer.
+    seek: {
+      limit: size + 1,
+      ...(cursor !== undefined && { after: decodeCursor(cursor, canonical) }),
+    },
+    // What its rows become: the page, and the links that carry the same filters
+    // forward.
+    page: <T extends Cursor>(rows: T[], url: string) => {
+      const { rows: page, next } = takePage(rows, size, canonical);
+
+      return { rows: page, links: collectionLinks(url, next) };
+    },
+  };
 };

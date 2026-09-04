@@ -1,9 +1,12 @@
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryKey,
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import type {
-  AccountCollectionDocument,
   AccountDocument,
   HotelBody,
-  HotelCollectionDocument,
   HotelDocument,
   UserCreateBody,
   UserUpdateBody,
@@ -16,6 +19,7 @@ import {
   hotelFrom,
   hotelPageFrom,
   hotelUpdateDocument,
+  type Page,
   userCreateDocument,
   userUpdateDocument,
 } from '@/lib/jsonapi';
@@ -23,8 +27,7 @@ import {
 const hotelsKey = ['admin', 'hotels'] as const;
 const usersKey = ['admin', 'users'] as const;
 
-// What each table's filter boxes resolve to. Undefined means "no filter on that
-// column", which is what an empty box is.
+// What the hotels table's name box resolves to. Undefined is an empty box.
 export type HotelFilters = { name?: string };
 
 // One search over every column the table shows, matched by the server against
@@ -53,26 +56,37 @@ const withFilters = (path: string, filters: Record<string, string | undefined>) 
 // include a hotel response names one only by linkage.
 // The filters are part of the key, so changing one starts a new query rather
 // than appending to the pages already loaded under the old one.
-export function useHotels(filters: HotelFilters = {}) {
+// How this app reads a paged collection: the first page from a path it builds,
+// and every page after it from the link the one before carried. `pageParam` is
+// a whole path either way, so one call serves both.
+// oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- `Document` is used in the body, which the rule does not count: it is what makes api.get return what `toPage` reads
+function usePagedCollection<Document, Row>(
+  queryKey: QueryKey,
+  firstPage: string,
+  toPage: (document: Document) => Page<Row>,
+) {
   return useInfiniteQuery({
-    queryKey: [...hotelsKey, filters] as const,
-    // `pageParam` is the first page's path, then whatever `links.next` said —
-    // a whole path either way, so one call serves both.
-    queryFn: async ({ pageParam }) =>
-      hotelPageFrom(await api.get<HotelCollectionDocument>(pageParam)),
-    initialPageParam: withFilters('/v1/hotels?include=owner', filters),
-    getNextPageParam: (page: { next: string | null }) => page.next,
+    queryKey,
+    queryFn: async ({ pageParam }) => toPage(await api.get<Document>(pageParam)),
+    initialPageParam: firstPage,
+    getNextPageParam: (page: Page<Row>) => page.next,
   });
 }
 
+export function useHotels(filters: HotelFilters = {}) {
+  return usePagedCollection(
+    [...hotelsKey, filters],
+    withFilters('/v1/hotels?include=owner', filters),
+    hotelPageFrom,
+  );
+}
+
 export function useUsers(filters: AccountFilters = {}) {
-  return useInfiniteQuery({
-    queryKey: [...usersKey, filters] as const,
-    queryFn: async ({ pageParam }) =>
-      accountPageFrom(await api.get<AccountCollectionDocument>(pageParam)),
-    initialPageParam: withFilters('/v1/users', filters),
-    getNextPageParam: (page: { next: string | null }) => page.next,
-  });
+  return usePagedCollection(
+    [...usersKey, filters],
+    withFilters('/v1/users', filters),
+    accountPageFrom,
+  );
 }
 
 export function useCreateHotel(csrfToken: string) {

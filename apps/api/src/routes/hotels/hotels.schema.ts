@@ -96,12 +96,12 @@ const includedOwners = (hotels: HotelSummary[]): AccountResource[] => {
 
 // `included` is spread rather than set to undefined, which
 // exactOptionalPropertyTypes refuses — and an empty array would claim the
-// caller asked for an expansion it did not.
-export const toHotelDocument = (hotel: HotelSummary): HotelDocument => {
-  const included = includedOwners([hotel]);
-
-  return { data: toHotelResource(hotel), ...(included.length > 0 && { included }) };
-};
+// caller asked for an expansion it did not. One hotel has one owner, so there
+// is nothing here to deduplicate.
+export const toHotelDocument = (hotel: HotelSummary): HotelDocument => ({
+  data: toHotelResource(hotel),
+  ...(hotel.owner && { included: [toAccountResource(hotel.owner)] }),
+});
 
 export const toHotelCollectionDocument = (
   hotels: HotelSummary[],

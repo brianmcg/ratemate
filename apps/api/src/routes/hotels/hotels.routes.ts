@@ -20,14 +20,11 @@ import {
 } from './hotels.service.js';
 import { sessionAndCsrf } from '@api/openapi.js';
 import { hotelScopeParametersSchema, resolveHotelScope } from '@api/routes/scope.js';
-import { HOTEL_TYPE, PAGE_SIZE_DEFAULT } from 'schemas';
+import { HOTEL_TYPE } from 'schemas';
 import {
   assertCreateDocument,
   assertUpdateDocument,
   authenticate,
-  canonicalFilters,
-  collectionLinks,
-  decodeCursor,
   errorResponse,
   hasPermission,
   noQueryParametersSchema,
@@ -35,10 +32,10 @@ import {
   MANAGE_ANY_HOTEL,
   OwnerRequired,
   PermissionRequired,
+  paginate,
   requirePermission,
   requireCsrf,
   selfLink,
-  takePage,
 } from '@api/utils/index.js';
 
 // The scope hook is registered once here, so a route added beneath it inherits
@@ -184,24 +181,16 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const size = request.query['page[size]'] ?? PAGE_SIZE_DEFAULT;
-      const cursor = request.query['page[cursor]'];
       const name = request.query['filter[name]'];
-      // The cursor carries these, so one minted under different filters is
-      // refused rather than seeked into a different result set.
-      const filters = canonicalFilters({ name });
-      const rows = await findAllHotels(
-        request.db,
-        request.query.include,
-        {
-          limit: size + 1,
-          ...(cursor !== undefined && { after: decodeCursor(cursor, filters) }),
-        },
-        { ...(name !== undefined && { name }) },
-      );
-      const { rows: page, next } = takePage(rows, size, filters);
+      // The cursor carries the filters, so one minted under others is refused
+      // rather than seeked into a different result set.
+      const { seek, page } = paginate(request.query, { name });
+      const found = await findAllHotels(request.db, request.query.include, seek, {
+        ...(name !== undefined && { name }),
+      });
+      const { rows, links } = page(found, request.url);
 
-      return toHotelCollectionDocument(page, collectionLinks(request.url, next));
+      return toHotelCollectionDocument(rows, links);
     },
   );
 
