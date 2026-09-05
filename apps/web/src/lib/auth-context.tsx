@@ -1,10 +1,12 @@
 import { createContext, useContext, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { LoginBody, RegisterBody, Session } from 'schemas';
+import { API_VERSION, type LoginBody, type RegisterBody, type Session } from 'schemas';
 import { api } from '@/lib/api';
 
 export type { Session };
 export type Role = Session['role'];
+
+const AUTH_PATH = `/${API_VERSION}/auth`;
 
 const sessionKey = ['session'] as const;
 
@@ -30,7 +32,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
     // the ordinary logged-out case, not an error the user needs to see.
     queryFn: async (): Promise<Session | null> => {
       try {
-        return await api.get<Session>('/v1/auth/me');
+        return await api.get<Session>(`${AUTH_PATH}/me`);
       } catch {
         return null;
       }
@@ -41,17 +43,17 @@ function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const loginMutation = useMutation({
-    mutationFn: (credentials: LoginBody) => api.post<Session>('/v1/auth/login', credentials),
+    mutationFn: (credentials: LoginBody) => api.post<Session>(`${AUTH_PATH}/login`, credentials),
     onSuccess: (loggedIn) => queryClient.setQueryData(sessionKey, loggedIn),
   });
 
   const registerMutation = useMutation({
-    mutationFn: (payload: RegisterBody) => api.post<Session>('/v1/auth/register', payload),
+    mutationFn: (payload: RegisterBody) => api.post<Session>(`${AUTH_PATH}/register`, payload),
     onSuccess: (registered) => queryClient.setQueryData(sessionKey, registered),
   });
 
   const logoutMutation = useMutation({
-    mutationFn: (csrfToken: string) => api.post('/v1/auth/logout', undefined, csrfToken),
+    mutationFn: (csrfToken: string) => api.post(`${AUTH_PATH}/logout`, undefined, csrfToken),
   });
 
   const state: AuthState = isPending

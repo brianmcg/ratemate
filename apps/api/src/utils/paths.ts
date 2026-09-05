@@ -1,7 +1,8 @@
-// The one place the version prefix is spelled. `app.ts` mounts every versioned
-// route under it, and a resource's `self` link MUST name a path a client can GET
-// back — so the two cannot be allowed to drift.
-export const API_VERSION = 'v1';
+// `apps/web` builds its own request paths from the same value, so this is a
+// re-export rather than a second declaration — see `schemas`' own comment.
+import { API_VERSION } from 'schemas';
+
+export { API_VERSION };
 
 // Relative, which JSON:API resolves against the document's own base URL. The id
 // is always the resource's own uuid, never the alias a request addressed it by.
