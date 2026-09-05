@@ -6,8 +6,10 @@ Implements `docs/specs/0021-owner-assignment.md`. `/v1/users` gains `filter[unas
 form's owner `Select` becomes a server-searching combobox over eligible accounts, and an owner is
 rendered the same way wherever it appears.
 
-Branch: `feat/owner-assignment`, cut from `feat/json-api` — not from `main`, which does not yet
-carry 0020's cursor paging, `filter[q]` or document boundary.
+Branch: planned as `feat/owner-assignment`, cut from `feat/json-api` — not from `main`, which did
+not yet carry 0020's cursor paging, `filter[q]` or document boundary. It was in fact written on
+`feat/json-api` itself and landed on `main` with 0020 in one merge; `feat/owner-assignment` names an
+earlier commit of that same line. See the spec's status line.
 
 ## Architecture decisions
 

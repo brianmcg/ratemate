@@ -1,12 +1,14 @@
 # Spec: The resource API speaks JSON:API
 
-**Status:** implemented on `feat/json-api`, awaiting human review and merge. The media type is
-deliberately not part of it — see "What is adopted, and the one deliberate deviation" — and MUST
-follow as its own spec. **Amended by** `0021-owner-assignment.md`, which takes up the owner combobox
-this spec deferred: its claim below that the combobox needs "no further API change" was wrong, since
-eligibility is a predicate `/v1/users` does not have. `0021` also fixes two defects this spec
-shipped — the owner picker reading one page and never asking for more, and a fixture answering a
-collection larger than `PAGE_SIZE_MAX` in a single page.
+**Status:** implemented; landed on `main` 2026-09-05, merged from `feat/json-api`. That branch
+carried `0021-owner-assignment.md`'s implementation as well, so the two specs landed in one merge
+rather than two — see 0021's own status line for why. The media type is deliberately not part of
+it — see "What is adopted, and the one deliberate deviation" — and MUST follow as its own spec.
+**Amended by** `0021-owner-assignment.md`, which takes up the owner combobox this spec deferred:
+its claim below that the combobox needs "no further API change" was wrong, since eligibility is a
+predicate `/v1/users` does not have. `0021` also fixes two defects this spec shipped — the owner
+picker reading one page and never asking for more, and a fixture answering a collection larger than
+`PAGE_SIZE_MAX` in a single page.
 **Withdraws:** `0008-role-display-labels.md` — the users table and its role picker show the stored
 value, so a search matches what the reader sees.
 **Supersedes:** `0018-shared-error-contract.md` entirely — its error _vocabulary_ survives, its

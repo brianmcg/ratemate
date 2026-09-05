@@ -1,8 +1,13 @@
 # Spec: An admin assigns a hotel's owner by searching every account that can take it
 
-**Status:** implemented on `feat/owner-assignment`, awaiting human review and merge. The branch is
-cut from `feat/json-api` rather than `main` — the work sits entirely on 0020's cursor paging,
-`filter[q]` and document boundary — so it merges after that one.
+**Status:** implemented; landed on `main` 2026-09-05, merged from `feat/json-api` together with
+`0020-json-api.md`. This spec and its plan were committed to that branch rather than to `main`, and
+the implementation followed them there rather than onto a branch of its own — both against the
+workspace rule that a spec and its plan land on `main` while only the implementation waits. So the
+merge order this line used to promise, 0021 after 0020, was never available: `feat/owner-assignment`
+names an earlier commit of the same line and carries nothing `feat/json-api` did not. What the old
+line got right is why it happened — the work sits entirely on 0020's cursor paging, `filter[q]` and
+document boundary.
 **Amends:** `0020-json-api.md`. Its "Out of scope" deferred "making the owner dropdown on the hotel
 form a filtered, infinite-scrolling combobox" and claimed it would consume `filter[q]` plus
 `page[cursor]` "with no further API change". That claim does not hold: eligibility is a predicate
@@ -90,7 +95,7 @@ the current owner instead, below.
 **This is the second filter `/v1/users` carries**, and the first time two can be combined. A cursor
 carries the filters it was minted under, so `filter[q]=x` alone and `filter[q]=x&filter[unassigned]=true`
 MUST mint cursors that refuse each other. That already holds — the canonical filter string is
-injective as of `feat/json-api` — but it stops being theoretical here.
+injective as of `0020` — but it stops being theoretical here.
 
 ## The current owner
 
