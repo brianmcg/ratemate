@@ -53,16 +53,15 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     async (request) => {
       const q = request.query['filter[q]'];
       const unassigned = request.query['filter[unassigned]'];
-      // Both filters travel into the cursor, so one minted under a search alone
-      // is refused when replayed with the eligibility filter added.
-      const { seek, page } = paginate(request.query, {
-        q,
-        ...(unassigned !== undefined && { unassigned: String(unassigned) }),
-      });
-      const found = await findAllUsers(request.db, seek, {
+      // One object, read by both halves: the cursor is minted under exactly the
+      // filters the query applies. Built apart they could disagree, and a
+      // `links.next` would then carry a cursor its own next request refuses.
+      const filters = {
         ...(q !== undefined && { q }),
         ...(unassigned !== undefined && { unassigned }),
-      });
+      };
+      const { seek, page } = paginate(request.query, filters);
+      const found = await findAllUsers(request.db, seek, filters);
       const { rows, links } = page(found, request.url);
 
       return toAccountCollectionDocument(rows, links);

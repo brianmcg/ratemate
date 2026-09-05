@@ -183,12 +183,12 @@ export const hotelRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const name = request.query['filter[name]'];
-      // The cursor carries the filters, so one minted under others is refused
-      // rather than seeked into a different result set.
-      const { seek, page } = paginate(request.query, { name });
-      const found = await findAllHotels(request.db, request.query.include, seek, {
-        ...(name !== undefined && { name }),
-      });
+      // One object, read by both halves: the cursor is minted under exactly the
+      // filters the query applies. Built apart they could disagree, and a
+      // `links.next` would then carry a cursor its own next request refuses.
+      const filters = { ...(name !== undefined && { name }) };
+      const { seek, page } = paginate(request.query, filters);
+      const found = await findAllHotels(request.db, request.query.include, seek, filters);
       const { rows, links } = page(found, request.url);
 
       return toHotelCollectionDocument(rows, links);

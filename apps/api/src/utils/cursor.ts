@@ -20,7 +20,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 // this string exists to refuse. Each collection offers a single filter today,
 // which is the only reason that collision is out of reach; the second one
 // would put it back.
-const canonicalFilters = (filters: Record<string, string | undefined>): string =>
+const canonicalFilters = (filters: Record<string, string | boolean | undefined>): string =>
   JSON.stringify(
     Object.entries(filters)
       .filter(([, value]) => value !== undefined)
@@ -118,7 +118,7 @@ const collectionLinks = (url: string, next: string | null) => {
 // request refuses.
 export const paginate = (
   query: { 'page[size]'?: number; 'page[cursor]'?: string },
-  filters: Record<string, string | undefined>,
+  filters: Record<string, string | boolean | undefined>,
 ) => {
   const size = query['page[size]'] ?? PAGE_SIZE_DEFAULT;
   const canonical = canonicalFilters(filters);
