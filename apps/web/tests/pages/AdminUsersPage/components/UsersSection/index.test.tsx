@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import UsersSection from '@/pages/AdminUsersPage/components/UsersSection';
+import { collectionDocument } from '@tests/msw/handlers';
 import { server } from '@tests/msw/server';
 
 const apiUrl = 'http://localhost:8080/v1';
@@ -30,7 +31,7 @@ function document(data: object | object[]) {
 
 // A collection additionally carries its own links. `next: null` is one page.
 function collection(data: object[], next: string | null = null) {
-  return { data, links: { self: '/v1/users', next } };
+  return collectionDocument(data, { self: '/v1/users', next });
 }
 
 // What a write sends: the primary data of the document the client built.

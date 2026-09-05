@@ -2,10 +2,10 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { PointerEventsCheckLevel, type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
-import { ERROR_CODES } from 'schemas';
+import { ERROR_CODES, PAGE_SIZE_DEFAULT } from 'schemas';
 import { describe, expect, it } from 'vitest';
 import HotelsSection from '@/pages/AdminHotelsPage/components/HotelsSection';
-import { mockErrorResponse } from '@tests/msw/handlers';
+import { collectionDocument, mockErrorResponse } from '@tests/msw/handlers';
 import { server } from '@tests/msw/server';
 
 const apiUrl = 'http://localhost:8080/v1';
@@ -82,7 +82,7 @@ function document(data: object | object[], included: object[] = []) {
 // A collection additionally carries its own links. `next: null` is one page,
 // which is what these tests are about; paging itself is covered in lib tests.
 function collection(data: object[], included: object[] = [], next: string | null = null) {
-  return { ...document(data, included), links: { self: '/v1/hotels', next } };
+  return collectionDocument(data, { self: '/v1/hotels', included, next });
 }
 
 // The owner column is rendered from the hotel's own response, so the request
@@ -98,7 +98,7 @@ let usersRequestUrls: string[] = [];
 // PAGE_SIZE rows per page with a `links.next` for the rest. A fixture that
 // answered a whole collection at once would pass while the real client saw one
 // page — the defect spec 0021 was written for.
-const PAGE_SIZE = 25;
+const PAGE_SIZE = PAGE_SIZE_DEFAULT;
 
 function pageOfAccounts(url: URL, all: AccountFixture[]) {
   const term = url.searchParams.get('filter[q]');
@@ -122,7 +122,7 @@ function pageOfAccounts(url: URL, all: AccountFixture[]) {
         }).toString()}`
       : null;
 
-  return { data: rows, links: { self: url.pathname, next } };
+  return collectionDocument(rows, { self: url.pathname, next });
 }
 
 function mockLists(

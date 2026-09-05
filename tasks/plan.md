@@ -94,7 +94,7 @@ carry 0020's cursor paging, `filter[q]` or document boundary.
 
 ### Phase 4: Fixtures cannot lie
 
-- [ ] Task 4: a mocked collection pages like a real one
+- [x] Task 4: a mocked collection pages like a real one
   - `apps/web/tests/msw/handlers.ts`: a `mockCollection` helper that slices rows into pages of at
     most `PAGE_SIZE_MAX` and mints a `links.next`, throwing if asked to answer more in one page
   - Remaining fixtures across `apps/web/tests` moved onto it
