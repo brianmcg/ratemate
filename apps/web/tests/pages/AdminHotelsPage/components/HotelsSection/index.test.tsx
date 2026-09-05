@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 import { ERROR_CODES, PAGE_SIZE_DEFAULT } from 'schemas';
 import { describe, expect, it } from 'vitest';
 import HotelsSection from '@/pages/AdminHotelsPage/components/HotelsSection';
+import { pinListsToTop } from '@tests/intersection';
 import { collectionDocument, mockErrorResponse } from '@tests/msw/handlers';
 import { server } from '@tests/msw/server';
 
@@ -197,11 +198,16 @@ describe('HotelsSection', () => {
   // asking the server. The predecessor of this test mocked 120 rows in one
   // page — a response `apps/api` cannot send, since PAGE_SIZE_MAX is 100 — and
   // so passed while the picker only ever read one page. See spec 0021.
+  //
+  // The list is pinned to its top, which is what makes this a test of the
+  // search: left free to page, the picker walks all five pages on its own and
+  // account119 renders with nothing typed at all.
   it('reaches an account far past the first page by typing', async () => {
     const accounts = Array.from({ length: 120 }, (_, index) =>
       account({ id: `u${index}`, name: `Account ${index}`, email: `account${index}@example.com` }),
     );
     mockLists([], accounts);
+    pinListsToTop();
     const user = userEvent.setup();
     renderSection();
 
@@ -216,10 +222,15 @@ describe('HotelsSection', () => {
         true,
       );
     });
+    // No request carried a cursor, so the row came back from the filter rather
+    // than from the fifth page of an unfiltered read.
+    expect(usersRequestUrls.every((url) => !url.includes('page%5Bcursor%5D'))).toBe(true);
   });
 
-  // The other way past the first page: the list is scrolled rather than typed
-  // into. The observer stub reports the sentinel visible as soon as it mounts.
+  // The other way past the first page, and the complement of the test above:
+  // nothing is typed, and the list is scrolled instead. Every list is scrolled
+  // to its end unless a test pins it, so the sentinel reports visible as soon
+  // as it mounts and the picker follows `links.next` to the last page.
   it('follows links.next until every eligible account is loaded', async () => {
     const accounts = Array.from({ length: 60 }, (_, index) =>
       account({ id: `u${index}`, name: `Account ${index}`, email: `account${index}@example.com` }),
