@@ -1,14 +1,18 @@
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type {
-  Account,
-  AccountCollectionDocument,
-  AccountDocument,
-  HotelBody,
-  HotelCollectionDocument,
-  HotelDocument,
-  HotelWithOwner,
-  UserCreateBody,
-  UserUpdateBody,
+import {
+  API_VERSION,
+  HOTEL_INCLUDES,
+  type Account,
+  type AccountCollectionDocument,
+  type accountFilterQueryProperties,
+  type AccountDocument,
+  type HotelBody,
+  type HotelCollectionDocument,
+  type HotelDocument,
+  type hotelFilterQueryProperties,
+  type HotelWithOwner,
+  type UserCreateBody,
+  type UserUpdateBody,
 } from 'schemas';
 import { api } from '@/lib/api';
 import {
@@ -23,16 +27,32 @@ import {
   userUpdateDocument,
 } from '@/lib/jsonapi';
 
+const HOTELS_PATH = `/${API_VERSION}/hotels`;
+const USERS_PATH = `/${API_VERSION}/users`;
+
 const hotelsKey = ['admin', 'hotels'] as const;
 const usersKey = ['admin', 'users'] as const;
 
+// The bare name inside one of `apps/api`'s own `'filter[name]'`-shaped query
+// keys. Deriving it from the schema's own property names, rather than typing
+// `name`/`q`/`unassigned` by hand a second time, means a filter renamed on the
+// server becomes a compile error here — not a `filter[...]` this app keeps
+// sending after nobody reads it anymore.
+type FilterKey<T extends string> = T extends `filter[${infer K}]` ? K : never;
+
 // What the hotels table's name box resolves to. Undefined is an empty box.
-export type HotelFilters = { name?: string };
+export type HotelFilters = Partial<
+  Record<FilterKey<keyof typeof hotelFilterQueryProperties>, string>
+>;
 
 // One search over every column the table shows, matched by the server against
 // name, email and role alike. `unassigned` is not a search: it restricts the
 // collection to accounts a hotel may still be assigned to — see spec 0021.
-export type AccountFilters = { q?: string; unassigned?: true };
+export type AccountFilters = {
+  [K in FilterKey<keyof typeof accountFilterQueryProperties>]?: K extends 'unassigned'
+    ? true
+    : string;
+};
 
 // The query the first page is asked for. Every later page follows `links.next`,
 // which carries these forward on its own.
@@ -66,7 +86,7 @@ export function useHotels(filters: HotelFilters = {}) {
     queryKey: [...hotelsKey, filters] as const,
     queryFn: async ({ pageParam }) =>
       hotelPageFrom(await api.get<HotelCollectionDocument>(pageParam)),
-    initialPageParam: withFilters('/v1/hotels?include=owner', filters),
+    initialPageParam: withFilters(`${HOTELS_PATH}?include=${HOTEL_INCLUDES[0]}`, filters),
     getNextPageParam: (page: Page<HotelWithOwner>) => page.next,
   });
 }
@@ -76,7 +96,7 @@ export function useUsers(filters: AccountFilters = {}) {
     queryKey: [...usersKey, filters] as const,
     queryFn: async ({ pageParam }) =>
       accountPageFrom(await api.get<AccountCollectionDocument>(pageParam)),
-    initialPageParam: withFilters('/v1/users', filters),
+    initialPageParam: withFilters(USERS_PATH, filters),
     getNextPageParam: (page: Page<Account>) => page.next,
   });
 }
@@ -86,7 +106,7 @@ export function useCreateHotel(csrfToken: string) {
 
   return useMutation({
     mutationFn: async (body: HotelBody) =>
-      hotelFrom(await api.post<HotelDocument>('/v1/hotels', hotelCreateDocument(body), csrfToken)),
+      hotelFrom(await api.post<HotelDocument>(HOTELS_PATH, hotelCreateDocument(body), csrfToken)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: hotelsKey }),
   });
 }
@@ -98,7 +118,7 @@ export function useUpdateHotel(csrfToken: string) {
     mutationFn: async ({ id, body }: { id: string; body: HotelBody }) =>
       hotelFrom(
         await api.patch<HotelDocument>(
-          `/v1/hotels/${id}`,
+          `${HOTELS_PATH}/${id}`,
           hotelUpdateDocument(id, body),
           csrfToken,
         ),
@@ -111,7 +131,7 @@ export function useDeleteHotel(csrfToken: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/v1/hotels/${id}`, csrfToken),
+    mutationFn: (id: string) => api.delete(`${HOTELS_PATH}/${id}`, csrfToken),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: hotelsKey }),
   });
 }
@@ -121,9 +141,7 @@ export function useCreateUser(csrfToken: string) {
 
   return useMutation({
     mutationFn: async (body: UserCreateBody) =>
-      accountFrom(
-        await api.post<AccountDocument>('/v1/users', userCreateDocument(body), csrfToken),
-      ),
+      accountFrom(await api.post<AccountDocument>(USERS_PATH, userCreateDocument(body), csrfToken)),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: usersKey }),
   });
 }
@@ -135,7 +153,7 @@ export function useUpdateUser(csrfToken: string) {
     mutationFn: async ({ id, body }: { id: string; body: UserUpdateBody }) =>
       accountFrom(
         await api.patch<AccountDocument>(
-          `/v1/users/${id}`,
+          `${USERS_PATH}/${id}`,
           userUpdateDocument(id, body),
           csrfToken,
         ),
@@ -153,7 +171,7 @@ export function useDeleteUser(csrfToken: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => api.delete(`/v1/users/${id}`, csrfToken),
+    mutationFn: (id: string) => api.delete(`${USERS_PATH}/${id}`, csrfToken),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: usersKey });
       // Deleting an account cascades to any hotel it owned.
