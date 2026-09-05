@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useOnVisible } from '@/lib/use-on-visible';
 import { Button } from '@/components/ui/button';
 
 type LoadMoreProps = {
@@ -9,30 +10,12 @@ type LoadMoreProps = {
 };
 
 // A real button, not a bare sentinel div: scrolling to it loads the next page,
-// and a keyboard user who never scrolls can still reach it. An
-// IntersectionObserver rather than a scroll handler, which fires once per
-// crossing instead of on every frame.
+// and a keyboard user who never scrolls can still reach it.
 function LoadMore({ hasMore, isLoading, onLoadMore }: LoadMoreProps) {
   const { t } = useTranslation();
   const ref = useRef<HTMLButtonElement>(null);
 
-  useEffect(() => {
-    const node = ref.current;
-
-    if (!node || !hasMore || isLoading) {
-      return undefined;
-    }
-
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        onLoadMore();
-      }
-    });
-
-    observer.observe(node);
-
-    return () => observer.disconnect();
-  }, [hasMore, isLoading, onLoadMore]);
+  useOnVisible(ref, hasMore && !isLoading, onLoadMore);
 
   if (!hasMore) {
     return null;

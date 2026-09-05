@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Account } from 'schemas';
 import { useUsers } from '@/lib/admin-api';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
+import { useOnVisible } from '@/lib/use-on-visible';
 import OwnerIdentity from '@/components/common/OwnerIdentity';
 import {
   Combobox,
@@ -123,23 +124,7 @@ function LoadMoreOptions({
   const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const node = ref.current;
-
-    if (!node || !hasMore || isLoading) {
-      return undefined;
-    }
-
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) {
-        onLoadMore();
-      }
-    });
-
-    observer.observe(node);
-
-    return () => observer.disconnect();
-  }, [hasMore, isLoading, onLoadMore]);
+  useOnVisible(ref, hasMore && !isLoading, onLoadMore);
 
   if (!hasMore) {
     return null;
