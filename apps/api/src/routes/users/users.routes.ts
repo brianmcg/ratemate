@@ -52,8 +52,17 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     },
     async (request) => {
       const q = request.query['filter[q]'];
-      const { seek, page } = paginate(request.query, { q });
-      const found = await findAllUsers(request.db, seek, { ...(q !== undefined && { q }) });
+      const unassigned = request.query['filter[unassigned]'];
+      // Both filters travel into the cursor, so one minted under a search alone
+      // is refused when replayed with the eligibility filter added.
+      const { seek, page } = paginate(request.query, {
+        q,
+        ...(unassigned !== undefined && { unassigned: String(unassigned) }),
+      });
+      const found = await findAllUsers(request.db, seek, {
+        ...(q !== undefined && { q }),
+        ...(unassigned !== undefined && { unassigned }),
+      });
       const { rows, links } = page(found, request.url);
 
       return toAccountCollectionDocument(rows, links);

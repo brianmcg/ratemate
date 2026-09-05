@@ -51,6 +51,16 @@ export const accountCollectionDocumentSchema = Type.Object(
 // would be validating an arbitrary field list for no gain. See spec 0020.
 export const accountFilterQueryProperties = {
   'filter[q]': textFilterSchema('name, email address or role'),
+  // A predicate over the relationship, not over an attribute: the resource
+  // carries no such field. JSON:API leaves the `filter` family entirely to the
+  // server, so this is ours to define. Unset means unrestricted, which is what
+  // the users table asks for. See spec 0021.
+  'filter[unassigned]': Type.Optional(
+    Type.Boolean({
+      description:
+        'Restrict to accounts that own no hotel — the ones a hotel may still be assigned to.',
+    }),
+  ),
 };
 
 // `sort` is deliberately absent, so `?sort=` is a 400 rather than a parameter

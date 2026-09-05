@@ -37,7 +37,7 @@ carry 0020's cursor paging, `filter[q]` or document boundary.
 
 ### Phase 1: The eligible set exists on the API
 
-- [ ] Task 1: `/v1/users` takes `filter[unassigned]`
+- [x] Task 1: `/v1/users` takes `filter[unassigned]`
   - `packages/schemas/src/account.ts`: `accountFilterQueryProperties` gains
     `'filter[unassigned]': Type.Optional(Type.Boolean({ description: … }))`
   - `apps/api/src/routes/users/users.service.ts`: `AccountFilters` gains `unassigned?: boolean`;

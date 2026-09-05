@@ -1,7 +1,7 @@
-import { and, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike, notExists, or, sql, type SQL } from 'drizzle-orm';
 import type { AccountSummary, UserCreateBody, UserUpdateBody } from './users.schema.js';
 import type { Database } from '@api/db/index.js';
-import { users } from '@api/db/schema/index.js';
+import { hotels, users } from '@api/db/schema/index.js';
 import {
   containsPattern,
   type Cursor,
@@ -42,7 +42,20 @@ const before = (cursor: Cursor): SQL =>
 
 // `limit` is the page size plus one: the extra row is what says whether another
 // page exists.
-export type AccountFilters = { q?: string };
+export type AccountFilters = { q?: string; unassigned?: boolean };
+
+// The accounts a hotel may still be assigned to. `NOT EXISTS`, not a left join
+// with a null test: it states the question directly and cannot multiply a row,
+// so it stays correct without a `DISTINCT` even if a second hotel per owner
+// ever became legal. The correlation is on `users.id`, so the subquery is not
+// a standalone read of every hotel. See spec 0021.
+const ownsNoHotel = (database: Database): SQL =>
+  notExists(
+    database
+      .select({ one: sql`1` })
+      .from(hotels)
+      .where(eq(hotels.ownerId, users.id)),
+  );
 
 // ORed, not ANDed: one box over the table finds a row that matches on any
 // column, so a name, an address and a role are three ways for one search to
@@ -66,6 +79,7 @@ export const findAllUsers = async (
     .where(
       and(
         filters.q === undefined ? undefined : matchesSearch(filters.q),
+        filters.unassigned ? ownsNoHotel(database) : undefined,
         page.after ? before(page.after) : undefined,
       ),
     )

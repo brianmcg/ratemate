@@ -743,6 +743,84 @@ describe('searching the account listing', () => {
 
   // Seeking with it would answer a confidently wrong list: a valid position in
   // one searched ordering, read as a position in another.
+  // A hotel's owner can never own a second: `hotels.owner_id` is NOT NULL
+  // UNIQUE, so an account holding one is not a choice a hotel form may offer.
+  test('restricts to accounts that own no hotel', async () => {
+    const admin = await loginAsAdmin(app);
+    const owner = await loginAs(app, 'owner@example.com');
+    await createHotel(app, owner, 'Seaview');
+    await seed([{ name: 'Free', email: 'free@example.com' }]);
+
+    const eligible = await names(admin, 'filter%5Bunassigned%5D=true');
+
+    assert.ok(eligible.includes('Free'), 'an account with no hotel MUST be offered');
+    assert.ok(!eligible.includes('Owner'), 'an account holding a hotel MUST NOT be');
+    assert.ok(eligible.includes('Admin'), 'the operator owns no hotel, so it is eligible');
+  });
+
+  // ANDed, unlike the three columns inside `q` — two filters narrow. The hotel
+  // owner's address matches the search, so only eligibility can exclude it.
+  test('an eligibility filter and a search narrow together', async () => {
+    const admin = await loginAsAdmin(app);
+    const owner = await loginAs(app, 'adele@example.com');
+    await createHotel(app, owner, 'Seaview');
+    await seed([
+      { name: 'Adam', email: 'adam@example.com' },
+      { name: 'Someone', email: 'someone@example.com' },
+    ]);
+
+    assert.deepEqual(await names(admin, 'filter%5Bq%5D=ad&filter%5Bunassigned%5D=true'), [
+      'Adam',
+      'Admin',
+    ]);
+  });
+
+  test('false restricts nothing, exactly as omitting it does', async () => {
+    const admin = await loginAsAdmin(app);
+    const owner = await loginAs(app, 'owner@example.com');
+    await createHotel(app, owner, 'Seaview');
+
+    assert.deepEqual(await names(admin, 'filter%5Bunassigned%5D=false'), await names(admin, ''));
+  });
+
+  test('a value that is not a boolean is refused, not read as false', async () => {
+    const admin = await loginAsAdmin(app);
+
+    const response = await app.inject({
+      url: '/v1/users?filter%5Bunassigned%5D=maybe',
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(response.statusCode, 400);
+  });
+
+  // The first collection to carry two filters, so the first where a cursor can
+  // be replayed under a genuinely different set rather than a different value.
+  test('a cursor minted under a search alone is refused once eligibility is added', async () => {
+    const admin = await loginAsAdmin(app);
+    await seed([
+      { name: 'Adam', email: 'adam@example.com' },
+      { name: 'Adele', email: 'adele@example.com' },
+      { name: 'Adrian', email: 'adrian@example.com' },
+    ]);
+
+    const first = await app.inject({
+      url: '/v1/users?filter%5Bq%5D=ad&page%5Bsize%5D=1',
+      headers: { cookie: admin.cookie },
+    });
+    const next = first.json<AccountListResponse>().links.next;
+
+    assert.ok(next, 'a page with rows to spare MUST mint a cursor');
+
+    const replayed = await app.inject({
+      url: `${next}&filter%5Bunassigned%5D=true`,
+      headers: { cookie: admin.cookie },
+    });
+
+    assert.equal(replayed.statusCode, 400);
+    assert.equal(replayed.json<ErrorResponse>().errors[0]?.code, 'ERR_CURSOR_STALE');
+  });
+
   test('a cursor replayed under a different search is refused', async () => {
     const admin = await loginAsAdmin(app);
     await seed([
