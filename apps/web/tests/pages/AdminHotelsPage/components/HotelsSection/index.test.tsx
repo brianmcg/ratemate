@@ -10,9 +10,25 @@ import { server } from '@tests/msw/server';
 
 const apiUrl = 'http://localhost:8080/v1';
 
+type AccountFixture = {
+  type: 'users';
+  id: string;
+  attributes: {
+    email: string;
+    name: string;
+    role: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+  links: { self: string };
+};
+
 // Overrides are written flat, as a reader thinks of an account, and land in
 // `attributes` — so a test says what it means without spelling the envelope.
-const account = ({ id = 'u1', ...attributes }: Partial<Record<string, unknown>> = {}) => ({
+const account = ({
+  id = 'u1',
+  ...attributes
+}: Partial<AccountFixture['attributes']> & { id?: string } = {}): AccountFixture => ({
   type: 'users',
   id,
   attributes: {
@@ -23,7 +39,7 @@ const account = ({ id = 'u1', ...attributes }: Partial<Record<string, unknown>> 
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...attributes,
   },
-  links: { self: `/v1/users/${String(id)}` },
+  links: { self: `/v1/users/${id}` },
 });
 
 const hotel = ({
@@ -73,19 +89,58 @@ function collection(data: object[], included: object[] = [], next: string | null
 // MUST ask for it. Captured here rather than asserted per test.
 let hotelsRequestUrl: string | undefined;
 
+// Every query the picker sent, so a test can assert what it asked for rather
+// than only what it rendered.
+let usersRequestUrls: string[] = [];
+
+// The accounts handler answers the way `apps/api` answers: `filter[q]` matched
+// against email, name and role, `filter[unassigned]` honoured, and at most
+// PAGE_SIZE rows per page with a `links.next` for the rest. A fixture that
+// answered a whole collection at once would pass while the real client saw one
+// page — the defect spec 0021 was written for.
+const PAGE_SIZE = 25;
+
+function pageOfAccounts(url: URL, all: AccountFixture[]) {
+  const term = url.searchParams.get('filter[q]');
+  const matched =
+    term === null
+      ? all
+      : all.filter((row) =>
+          [row.attributes.email, row.attributes.name, row.attributes.role].some((field) =>
+            field.toLowerCase().includes(term.toLowerCase()),
+          ),
+        );
+  const start = Number(url.searchParams.get('page[cursor]') ?? '0');
+  const rows = matched.slice(start, start + PAGE_SIZE);
+  const after = start + PAGE_SIZE;
+  const next =
+    after < matched.length
+      ? `/v1/users?${new URLSearchParams({
+          ...(term !== null && { 'filter[q]': term }),
+          'filter[unassigned]': 'true',
+          'page[cursor]': String(after),
+        }).toString()}`
+      : null;
+
+  return { data: rows, links: { self: url.pathname, next } };
+}
+
 function mockLists(
   hotels: object[],
-  users: object[],
+  users: AccountFixture[],
   owners = hotels.length > 0 ? [account()] : [],
-  usersNext: string | null = null,
 ) {
   hotelsRequestUrl = undefined;
+  usersRequestUrls = [];
   server.use(
     http.get(`${apiUrl}/hotels`, ({ request }) => {
       hotelsRequestUrl = request.url;
       return HttpResponse.json(collection(hotels, owners));
     }),
-    http.get(`${apiUrl}/users`, () => HttpResponse.json(collection(users, [], usersNext))),
+    http.get(`${apiUrl}/users`, ({ request }) => {
+      usersRequestUrls.push(request.url);
+      return HttpResponse.json(pageOfAccounts(new URL(request.url), users));
+    }),
   );
 }
 
@@ -105,8 +160,8 @@ function renderSection() {
 async function fillAndSubmitNewHotelForm(user: UserEvent) {
   await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
   await user.type(await screen.findByLabelText('Name'), 'Hillside');
-  await user.click(screen.getByRole('combobox'));
-  await user.click(await screen.findByText('New Owner (new@example.com)'));
+  await user.type(screen.getByLabelText('Owner'), 'new@example.com');
+  await user.click(await screen.findByRole('option', { name: /new@example\.com/ }));
   await user.click(screen.getByRole('button', { name: 'Save' }));
 }
 
@@ -134,10 +189,11 @@ describe('HotelsSection', () => {
     expect(await screen.findByText('Owner One · user')).toBeInTheDocument();
   });
 
-  // 100 was the old page size the client asked for. An account past it used
-  // to be unreachable in this picker; a choice absent from it now means the
-  // account does not exist, not that the list stopped short of it.
-  it('offers an owner well past what the old page size would have held', async () => {
+  // The account is on page 5 of a paging mock, so it is unreachable without
+  // asking the server. The predecessor of this test mocked 120 rows in one
+  // page — a response `apps/api` cannot send, since PAGE_SIZE_MAX is 100 — and
+  // so passed while the picker only ever read one page. See spec 0021.
+  it('reaches an account far past the first page by typing', async () => {
     const accounts = Array.from({ length: 120 }, (_, index) =>
       account({ id: `u${index}`, name: `Account ${index}`, email: `account${index}@example.com` }),
     );
@@ -146,9 +202,108 @@ describe('HotelsSection', () => {
     renderSection();
 
     await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
-    await user.click(screen.getByRole('combobox'));
+    await user.type(screen.getByLabelText('Owner'), 'account119@');
 
-    expect(await screen.findByText('Account 119 (account119@example.com)')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('option', { name: /account119@example\.com/ }),
+    ).toBeInTheDocument();
+    await waitFor(() => {
+      expect(usersRequestUrls.some((url) => url.includes('filter%5Bq%5D=account119%40'))).toBe(
+        true,
+      );
+    });
+  });
+
+  // The other way past the first page: the list is scrolled rather than typed
+  // into. The observer stub reports the sentinel visible as soon as it mounts.
+  it('follows links.next until every eligible account is loaded', async () => {
+    const accounts = Array.from({ length: 60 }, (_, index) =>
+      account({ id: `u${index}`, name: `Account ${index}`, email: `account${index}@example.com` }),
+    );
+    mockLists([], accounts);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
+    await user.click(screen.getByLabelText('Owner'));
+
+    // Page 3 of 3, reached with nothing typed.
+    expect(
+      await screen.findByRole('option', { name: /account59@example\.com/ }),
+    ).toBeInTheDocument();
+  });
+
+  // The server matches name, email and role; an option is labelled by email
+  // alone. So a row matched on its name carries a label that does not contain
+  // the term — and the combobox's own filtering, left on, would drop it. This
+  // is what `filter={null}` protects.
+  it('keeps a row the server matched on a column the option label does not show', async () => {
+    mockLists([], [account({ id: 'u9', name: 'Zara Quinn', email: 'zq@example.com' })]);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
+    await user.type(screen.getByLabelText('Owner'), 'Zara');
+
+    expect(await screen.findByRole('option', { name: /zq@example\.com/ })).toBeInTheDocument();
+  });
+
+  // The eligibility filter is the server's job, but the picker MUST ask for it
+  // — without it the list offers accounts that can only answer 409.
+  it('asks only for accounts that own no hotel', async () => {
+    mockLists([], [account({ id: 'u2', name: 'New Owner', email: 'new@example.com' })]);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
+    await user.click(screen.getByLabelText('Owner'));
+
+    await waitFor(() => {
+      expect(usersRequestUrls.length).toBeGreaterThan(0);
+    });
+    expect(usersRequestUrls.every((url) => url.includes('filter%5Bunassigned%5D=true'))).toBe(true);
+  });
+
+  // The current owner owns this hotel, so `filter[unassigned]=true` never
+  // answers with it. The form holds it from ?include=owner and merges it in.
+  it('finds the current owner by typing their name, though the server excludes them', async () => {
+    mockLists([hotel()], []);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    await user.type(screen.getByLabelText('Owner'), 'Owner One');
+
+    // Asserted as an option, not as text: the owner's email is also in the
+    // table's Owner column, so a bare text query passes without the picker.
+    expect(await screen.findByRole('option', { name: /owner@example\.com/ })).toBeInTheDocument();
+  });
+
+  // Merged, not pinned: showing it for a term it does not match would be the
+  // same lie in the other direction.
+  it('does not offer the current owner for a term they do not match', async () => {
+    mockLists([hotel()], []);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    await user.type(screen.getByLabelText('Owner'), 'zzz');
+
+    expect(await screen.findByText('No rows match those filters.')).toBeInTheDocument();
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
+  });
+
+  it('states why the list is empty when no account is eligible', async () => {
+    mockLists([], []);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await screen.findByRole('button', { name: 'Add hotel' }));
+    await user.click(screen.getByLabelText('Owner'));
+
+    expect(
+      await screen.findByText('No accounts without a hotel — create one first.'),
+    ).toBeInTheDocument();
   });
 
   // Reaching the end of the table is what asks for the next page. The observer

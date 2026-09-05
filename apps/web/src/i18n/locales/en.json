@@ -88,7 +88,7 @@
         "editTitle": "Edit hotel",
         "nameLabel": "Name",
         "ownerLabel": "Owner",
-        "ownerPlaceholder": "Select an owner",
+        "ownerPlaceholder": "Search by email, name or role…",
         "validation": {
           "nameRequired": "Name is required",
           "ownerRequired": "Owner is required"
@@ -96,7 +96,9 @@
         "errors": {
           "ownerNotFound": "That owner no longer exists.",
           "alreadyOwned": "That account already owns a hotel."
-        }
+        },
+        "ownerEmpty": "No accounts without a hotel — create one first.",
+        "ownerOpen": "Show accounts"
       }
     },
     "users": {

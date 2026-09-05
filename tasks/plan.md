@@ -68,7 +68,7 @@ carry 0020's cursor paging, `filter[q]` or document boundary.
 
 ### Phase 3: The picker searches
 
-- [ ] Task 3: a combobox over eligible accounts
+- [x] Task 3: a combobox over eligible accounts
   - `apps/web/src/components/ui/combobox.tsx`: wraps `@base-ui/react`'s `Combobox`, following the
     existing `select.tsx` wrapper's shape; `filter={null}`; exposes `Empty` for the no-results case
   - `apps/web/src/lib/admin-api.ts`: `useUsers` accepts `unassigned`, carried in the query key and

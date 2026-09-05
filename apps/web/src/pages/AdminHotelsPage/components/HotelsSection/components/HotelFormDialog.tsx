@@ -4,11 +4,11 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { ERROR_CODES, type Account, type Hotel, type HotelBody } from 'schemas';
+import { ERROR_CODES, type Hotel, type HotelBody } from 'schemas';
 import { ApiError } from '@/lib/api';
 import { useCreateHotel, useUpdateHotel } from '@/lib/admin-api';
-import { ownerLabel } from '@/lib/admin-format';
 import Translate from '@/components/common/Translate';
+import OwnerPicker from './OwnerPicker';
 import AuthFormField from '@/components/common/AuthFormField';
 import {
   Dialog,
@@ -20,13 +20,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 
 function makeHotelSchema(t: TFunction) {
   return z.object({
@@ -50,7 +43,6 @@ function errorMessageFor(error: unknown, t: TFunction): string {
 
 type HotelFormProps = {
   hotel: Hotel | null;
-  users: Account[];
   csrfToken: string;
   onDone: () => void;
 };
@@ -58,7 +50,7 @@ type HotelFormProps = {
 // Remounted (via `key`, in HotelFormDialog below) each time it opens, so its
 // state — form values and formError alike — starts fresh with no effect
 // needed to reset it.
-function HotelForm({ hotel, users, csrfToken, onDone }: HotelFormProps) {
+function HotelForm({ hotel, csrfToken, onDone }: HotelFormProps) {
   const { t } = useTranslation();
   const [formError, setFormError] = useState<string | null>(null);
   const hotelSchema = useMemo(() => makeHotelSchema(t), [t]);
@@ -119,30 +111,13 @@ function HotelForm({ hotel, users, csrfToken, onDone }: HotelFormProps) {
           control={control}
           name="ownerId"
           render={({ field }) => (
-            <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger
-                id="hotel-owner"
-                className="w-full"
-                aria-invalid={errors.ownerId !== undefined}
-              >
-                {/* base-ui's Select.Value renders the raw value unless told how to
-                    format it — it has no way to read a SelectItem's own children.
-                    A `children` function also overrides the placeholder outright,
-                    so an empty value has to fall back to it here explicitly. */}
-                <SelectValue placeholder={t('admin.hotels.form.ownerPlaceholder')}>
-                  {(value: string) =>
-                    value ? ownerLabel(value, users) : t('admin.hotels.form.ownerPlaceholder')
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {users.map((user) => (
-                  <SelectItem key={user.id} value={user.id}>
-                    {user.name} ({user.email})
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <OwnerPicker
+              id="hotel-owner"
+              value={field.value}
+              onChange={field.onChange}
+              currentOwner={hotel?.owner ?? null}
+              invalid={errors.ownerId !== undefined}
+            />
           )}
         />
         {errors.ownerId && <p className="text-sm text-destructive">{errors.ownerId.message}</p>}
@@ -163,12 +138,11 @@ type HotelFormDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   hotel: Hotel | null;
-  users: Account[];
   csrfToken: string;
 };
 
 // One dialog for both create and edit: `hotel === null` is create.
-function HotelFormDialog({ open, onOpenChange, hotel, users, csrfToken }: HotelFormDialogProps) {
+function HotelFormDialog({ open, onOpenChange, hotel, csrfToken }: HotelFormDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -183,7 +157,6 @@ function HotelFormDialog({ open, onOpenChange, hotel, users, csrfToken }: HotelF
           <HotelForm
             key={hotel?.id ?? 'new'}
             hotel={hotel}
-            users={users}
             csrfToken={csrfToken}
             onDone={() => onOpenChange(false)}
           />

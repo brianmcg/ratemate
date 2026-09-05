@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HotelWithOwner } from 'schemas';
-import { useDeleteHotel, useHotels, useUsers } from '@/lib/admin-api';
+import { useDeleteHotel, useHotels } from '@/lib/admin-api';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import FilterableHead from '@/components/common/FilterableHead';
 import OwnerIdentity from '@/components/common/OwnerIdentity';
@@ -26,12 +26,8 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
   const name = useDebouncedValue(nameFilter);
   const filtered = name.trim() !== '';
   const hotels = useHotels(filtered ? { name: name.trim() } : {});
-  // The owner picker reads its own list, unfiltered: it offers every account,
-  // not only the ones a hotel filter happens to match.
-  const users = useUsers();
   // The pages, flattened: a table renders rows, not the pages they arrived in.
   const rows = hotels.data?.pages.flatMap((page) => page.rows) ?? [];
-  const owners = users.data?.pages.flatMap((page) => page.rows) ?? [];
   const deleteHotel = useDeleteHotel(csrfToken);
   const [editing, setEditing] = useState<HotelWithOwner | null | 'new'>(null);
   const [deleting, setDeleting] = useState<HotelWithOwner | null>(null);
@@ -117,7 +113,6 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
           if (!open) setEditing(null);
         }}
         hotel={editing === 'new' ? null : editing}
-        users={owners}
         csrfToken={csrfToken}
       />
 

@@ -30,17 +30,18 @@ const usersKey = ['admin', 'users'] as const;
 export type HotelFilters = { name?: string };
 
 // One search over every column the table shows, matched by the server against
-// name, email and role alike.
-export type AccountFilters = { q?: string };
+// name, email and role alike. `unassigned` is not a search: it restricts the
+// collection to accounts a hotel may still be assigned to — see spec 0021.
+export type AccountFilters = { q?: string; unassigned?: true };
 
 // The query the first page is asked for. Every later page follows `links.next`,
 // which carries these forward on its own.
-const withFilters = (path: string, filters: Record<string, string | undefined>) => {
+const withFilters = (path: string, filters: Record<string, string | boolean | undefined>) => {
   const query = new URLSearchParams();
 
   for (const [key, value] of Object.entries(filters)) {
     if (value !== undefined && value !== '') {
-      query.set(`filter[${key}]`, value);
+      query.set(`filter[${key}]`, String(value));
     }
   }
 
