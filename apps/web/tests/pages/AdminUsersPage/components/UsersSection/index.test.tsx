@@ -4,30 +4,55 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import UsersSection from '@/pages/AdminUsersPage/components/UsersSection';
+import { collectionDocument } from '@tests/msw/handlers';
 import { server } from '@tests/msw/server';
 
 const apiUrl = 'http://localhost:8080/v1';
 
-const account = (overrides: Partial<Record<string, unknown>> = {}) => ({
-  id: 'u1',
-  email: 'owner@example.com',
-  name: 'Owner One',
-  role: 'user',
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-  ...overrides,
+// Overrides are written flat, as a reader thinks of an account, and land in
+// `attributes` — so a test says what it means without spelling the envelope.
+const account = ({ id = 'u1', ...attributes }: Partial<Record<string, unknown>> = {}) => ({
+  type: 'users',
+  id,
+  attributes: {
+    email: 'owner@example.com',
+    name: 'Owner One',
+    role: 'user',
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+    ...attributes,
+  },
+  links: { self: `/v1/users/${String(id)}` },
 });
 
-// The wire shape: every row, and nothing else.
-function list<T>(items: T[]) {
-  return { items };
+function document(data: object | object[]) {
+  return { data };
 }
+
+// A collection additionally carries its own links. `next: null` is one page.
+function collection(data: object[], next: string | null = null) {
+  return collectionDocument(data, { self: '/v1/users', next });
+}
+
+// What a write sends: the primary data of the document the client built.
+type SentDocument = { data: { type: string; id?: string; attributes: Record<string, unknown> } };
 
 // No /hotels handler is registered anywhere in this file. tests/setup.ts runs
 // MSW with onUnhandledRequest: 'error', so this page requesting hotels at all
 // fails the suite on its own, rather than needing its own assertion for it.
+// The filter boxes are the point of these tests, so every list request records
+// what it was asked for.
+let usersRequestUrls: string[] = [];
+
 function mockLists(users: object[]) {
-  server.use(http.get(`${apiUrl}/users`, () => HttpResponse.json(list(users))));
+  usersRequestUrls = [];
+  server.use(
+    http.get(`${apiUrl}/users`, ({ request }) => {
+      usersRequestUrls.push(request.url);
+
+      return HttpResponse.json(collection(users));
+    }),
+  );
 }
 
 function renderSection() {
@@ -46,26 +71,20 @@ describe('UsersSection', () => {
 
     expect(await screen.findByText('Owner One')).toBeInTheDocument();
     expect(await screen.findByText('owner@example.com')).toBeInTheDocument();
-    expect(await screen.findByText('User')).toBeInTheDocument();
+    // The role reads as it is stored, so a search for it matches what is shown.
+    expect(await screen.findByText('user')).toBeInTheDocument();
     expect(screen.queryByText('Hotel')).not.toBeInTheDocument();
   });
 
   it('creates a user with the selected role', async () => {
     mockLists([]);
-    let receivedBody: Record<string, unknown> | undefined;
+    let sent: SentDocument | undefined;
     server.use(
       http.post(`${apiUrl}/users`, async ({ request }) => {
-        receivedBody = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json(
-          {
-            ...account(),
-            id: 'u2',
-            email: receivedBody.email,
-            name: receivedBody.name,
-            role: receivedBody.role,
-          },
-          { status: 201 },
-        );
+        sent = (await request.json()) as SentDocument;
+        return HttpResponse.json(document(account({ id: 'u2', ...sent.data.attributes })), {
+          status: 201,
+        });
       }),
     );
     const user = userEvent.setup();
@@ -78,22 +97,29 @@ describe('UsersSection', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
-      expect(receivedBody).toMatchObject({
-        email: 'new@example.com',
-        name: 'New Person',
-        password: 'a good password',
-        role: 'user',
+      expect(sent).toMatchObject({
+        data: {
+          type: 'users',
+          attributes: {
+            email: 'new@example.com',
+            name: 'New Person',
+            password: 'a good password',
+            role: 'user',
+          },
+        },
       });
     });
+    // The server assigns ids, so a create MUST NOT name one.
+    expect(sent?.data).not.toHaveProperty('id');
   });
 
   it('edits a user without sending a password when left blank', async () => {
     mockLists([account()]);
-    let receivedBody: Record<string, unknown> | undefined;
+    let sent: SentDocument | undefined;
     server.use(
       http.patch(`${apiUrl}/users/u1`, async ({ request }) => {
-        receivedBody = (await request.json()) as Record<string, unknown>;
-        return HttpResponse.json({ ...account(), name: receivedBody.name });
+        sent = (await request.json()) as SentDocument;
+        return HttpResponse.json(document(account(sent.data.attributes)));
       }),
     );
     const user = userEvent.setup();
@@ -106,9 +132,12 @@ describe('UsersSection', () => {
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => {
-      expect(receivedBody).toMatchObject({ name: 'Renamed Owner' });
-      expect(receivedBody).not.toHaveProperty('password');
+      // An update names the account it addresses, as the specification requires.
+      expect(sent).toMatchObject({
+        data: { type: 'users', id: 'u1', attributes: { name: 'Renamed Owner' } },
+      });
     });
+    expect(sent?.data.attributes).not.toHaveProperty('password');
   });
 
   it('deletes a user only after the confirmation dialog is accepted', async () => {
@@ -139,5 +168,47 @@ describe('UsersSection', () => {
 
     expect(await screen.findByText('No users yet.')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+  });
+});
+
+describe('searching the users table', () => {
+  it('asks the server for the text typed into the search box', async () => {
+    mockLists([account()]);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.type(await screen.findByLabelText('Search all columns'), 'Ada');
+
+    await waitFor(() => {
+      expect(usersRequestUrls.at(-1)).toContain('filter%5Bq%5D=Ada');
+    });
+  });
+
+  // One term over every column: the server decides which, so this app sends no
+  // field list and holds no per-column state.
+  it('sends one term and no per-column parameters', async () => {
+    mockLists([account()]);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.type(await screen.findByLabelText('Search all columns'), 'admin');
+
+    await waitFor(() => {
+      expect(usersRequestUrls.at(-1)).toContain('filter%5Bq%5D=admin');
+    });
+    expect(usersRequestUrls.at(-1)).not.toContain('filter%5Bname%5D');
+    expect(usersRequestUrls.at(-1)).not.toContain('filter%5Brole%5D');
+  });
+
+  // The box is the only way to clear a search, so it outlives the rows.
+  it('keeps the search box when nothing matches', async () => {
+    server.use(http.get(`${apiUrl}/users`, () => HttpResponse.json(collection([]))));
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.type(await screen.findByLabelText('Search all columns'), 'zzz');
+
+    expect(await screen.findByText('No rows match those filters.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Search all columns')).toBeInTheDocument();
   });
 });

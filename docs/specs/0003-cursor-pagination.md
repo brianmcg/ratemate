@@ -1,9 +1,12 @@
 # Spec: Cursor pagination
 
-**Status:** superseded for `/v1/hotels` and `/v1/users` by `0017-complete-admin-lists.md`, which
-removed their pagination: the collections this was measured for — `rooms` and `bookings` — were
-dropped and never built. The cursor design below stands for `bookings` when it arrives, and the
-implementation is in git. Landed on `main` 2026-08-30; no plan was archived for it.
+**Status:** revived. `0017-complete-admin-lists.md` removed pagination from `/v1/hotels` and
+`/v1/users`; `0020-json-api.md` brings it back for both, in JSON:API's spelling — `page[cursor]`
+and `page[size]`, ordered newest first. The design below stands, and the measurements are why.
+Two things changed with it: the ordering reversed to `(created_at DESC, id DESC)`, and the cursor
+additionally carries the filters it was minted under. `?includeTotal` was dropped rather than
+carried forward — see 0020's "Out of scope". Landed on `main` 2026-08-30; no plan was archived for
+it.
 **Supersedes:** the pagination decisions in `0001-auth-and-tenancy.md`, which specified
 `limit`/`offset` and a `total` on every list. Everything else in 0001 and 0002 stands.
 

@@ -12,16 +12,15 @@ import {
   userRoutes,
 } from '@api/routes/index.js';
 import {
+  API_VERSION,
   env,
+  errorDocumentSchema,
   errorHandler,
-  errorResponseSchema,
   logger,
   notFoundHandler,
   rateLimitPlugin,
   redisPlugin,
 } from '@api/utils/index.js';
-
-const API_VERSION = 'v1';
 
 // MUST NOT listen, install signal handlers, or run anything on import;
 // src/index.ts owns that. Tests build and close an instance without a port.
@@ -63,7 +62,7 @@ export const buildApp = async () => {
 
   // MUST precede every route plugin: a route resolves Type.Ref against the
   // schemas registered when it was registered, not when it is served.
-  server.addSchema(errorResponseSchema);
+  server.addSchema(errorDocumentSchema);
 
   // MUST precede every route plugin: the generator inside collects a route as
   // that route registers. MUST follow helmet, so its UI carries the same policy.

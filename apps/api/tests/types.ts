@@ -1,21 +1,37 @@
-// Every row there is: these collections do not paginate. See spec 0017.
-type List<T> = {
-  items: T[];
-};
-
 // Declared, not inferred: json() defaults to `any`, so an untyped read of a
 // dropped field silently compares undefined.
-export type HotelResponse = {
+export type HotelResource = {
+  type: 'hotels';
   id: string;
-  ownerId: string;
-  // Present only under ?include=owner.
-  owner?: AccountResponse;
-  name: string;
-  createdAt: string;
-  updatedAt: string;
+  attributes: {
+    name: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+  relationships: {
+    owner: { data: { type: 'users'; id: string }; links: { related: string } };
+  };
+  links: { self: string };
 };
 
-export type HotelListResponse = List<HotelResponse>;
+// `included` is present only under ?include=owner, and holds each distinct
+// owner exactly once.
+export type HotelResponse = {
+  data: HotelResource;
+  included?: AccountResource[];
+};
+
+// A collection carries its own links; `next` is null on the last page.
+export type CollectionLinks = {
+  self: string;
+  next: string | null;
+};
+
+export type HotelListResponse = {
+  data: HotelResource[];
+  included?: AccountResource[];
+  links: CollectionLinks;
+};
 
 export type SessionResponse = {
   id: string;
@@ -27,23 +43,39 @@ export type SessionResponse = {
   csrfToken: string;
 };
 
-export type AccountResponse = {
+export type AccountResource = {
+  type: 'users';
   id: string;
-  email: string;
-  name: string;
-  role: string;
-  createdAt: string;
-  updatedAt: string;
+  attributes: {
+    email: string;
+    name: string;
+    role: string;
+    createdAt: string;
+    updatedAt: string;
+  };
+  links: { self: string };
 };
 
-export type AccountListResponse = List<AccountResponse>;
+export type AccountResponse = {
+  data: AccountResource;
+};
+
+export type AccountListResponse = {
+  data: AccountResource[];
+  links: CollectionLinks;
+};
+
+export type ErrorObjectResponse = {
+  id: string;
+  status: string;
+  code: string;
+  title: string;
+  detail: string;
+  source?: { pointer?: string; parameter?: string; header?: string };
+};
 
 export type ErrorResponse = {
-  statusCode: number;
-  code: string;
-  error: string;
-  message: string;
-  requestId: string;
+  errors: ErrorObjectResponse[];
 };
 
 export type ReadyResponse = {

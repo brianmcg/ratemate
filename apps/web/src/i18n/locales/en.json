@@ -2,6 +2,7 @@
   "common": {
     "appName": "RateMate",
     "loading": "Loading…",
+    "loadMore": "Load more",
     "logOut": "Log out"
   },
   "login": {
@@ -60,6 +61,9 @@
       "edit": "Edit",
       "delete": "Delete",
       "deleting": "Deleting…",
+      "filterBy": "Filter by {{column}}",
+      "searchPlaceholder": "Search…",
+      "noMatches": "No rows match those filters.",
       "columns": {
         "actions": "Actions"
       },
@@ -84,7 +88,7 @@
         "editTitle": "Edit hotel",
         "nameLabel": "Name",
         "ownerLabel": "Owner",
-        "ownerPlaceholder": "Select an owner",
+        "ownerPlaceholder": "Search by email, name or role…",
         "validation": {
           "nameRequired": "Name is required",
           "ownerRequired": "Owner is required"
@@ -92,19 +96,18 @@
         "errors": {
           "ownerNotFound": "That owner no longer exists.",
           "alreadyOwned": "That account already owns a hotel."
-        }
+        },
+        "ownerEmpty": "No accounts without a hotel — create one first.",
+        "ownerOpen": "Show accounts"
       }
     },
     "users": {
       "title": "Users",
       "create": "Add user",
+      "searchAll": "Search all columns",
       "deleteTitle": "Delete user",
       "deleteDescription": "Delete \"{{name}}\"? This cannot be undone, and any hotel they own is deleted with them.",
       "empty": "No users yet.",
-      "roles": {
-        "admin": "Admin",
-        "user": "User"
-      },
       "columns": {
         "name": "Name",
         "email": "Email",

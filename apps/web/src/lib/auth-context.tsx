@@ -30,7 +30,7 @@ function AuthProvider({ children }: { children: ReactNode }) {
     // the ordinary logged-out case, not an error the user needs to see.
     queryFn: async (): Promise<Session | null> => {
       try {
-        return await api.get<Session>('/auth/me');
+        return await api.get<Session>('/v1/auth/me');
       } catch {
         return null;
       }
@@ -41,17 +41,17 @@ function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const loginMutation = useMutation({
-    mutationFn: (credentials: LoginBody) => api.post<Session>('/auth/login', credentials),
+    mutationFn: (credentials: LoginBody) => api.post<Session>('/v1/auth/login', credentials),
     onSuccess: (loggedIn) => queryClient.setQueryData(sessionKey, loggedIn),
   });
 
   const registerMutation = useMutation({
-    mutationFn: (payload: RegisterBody) => api.post<Session>('/auth/register', payload),
+    mutationFn: (payload: RegisterBody) => api.post<Session>('/v1/auth/register', payload),
     onSuccess: (registered) => queryClient.setQueryData(sessionKey, registered),
   });
 
   const logoutMutation = useMutation({
-    mutationFn: (csrfToken: string) => api.post('/auth/logout', undefined, csrfToken),
+    mutationFn: (csrfToken: string) => api.post('/v1/auth/logout', undefined, csrfToken),
   });
 
   const state: AuthState = isPending

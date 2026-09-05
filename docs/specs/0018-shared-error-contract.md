@@ -1,6 +1,11 @@
 # Spec: The error contract moves to `packages/schemas`
 
-**Status:** implemented on `feat/shared-error-contract`, awaiting human review and merge.
+**Status:** implemented; landed on `main` 2026-09-03. **Superseded by** `0020-json-api.md`: the
+envelope described below is replaced by JSON:API's `{ "errors": [ ... ] }`. The part worth keeping
+survived intact — `ERROR_CODES` in `packages/schemas` is still the whole vocabulary, still thrown
+by name and branched on by name, and a client still MUST NOT branch on prose. The fields were
+renamed rather than rethought: `statusCode` to `status` (a string), `error` to `title`, `message`
+to `detail`, `requestId` to `id`.
 **Source:** design discussion, 2026-09-03, on whether everything crossing the wire is shared.
 
 ## Objective
@@ -30,8 +35,10 @@ wire shape in `apps/web`.
 The client does not import that list. `HotelFormDialog.tsx:42-43` compares bare string literals:
 
 ```ts
-if (error.code === 'ERR_USER_NOT_FOUND') return t('admin.hotels.form.errors.ownerNotFound');
-if (error.code === 'ERR_HOTEL_ALREADY_OWNED') return t('admin.hotels.form.errors.alreadyOwned');
+if (error.code === "ERR_USER_NOT_FOUND")
+  return t("admin.hotels.form.errors.ownerNotFound");
+if (error.code === "ERR_HOTEL_ALREADY_OWNED")
+  return t("admin.hotels.form.errors.alreadyOwned");
 ```
 
 Rename either code and the web still typechecks, still builds, still renders. It falls through to

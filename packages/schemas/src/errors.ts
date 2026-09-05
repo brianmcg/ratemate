@@ -17,6 +17,20 @@ export const ERROR_CODES = {
   EMAIL_TAKEN: 'ERR_EMAIL_TAKEN',
   HOTEL_ALREADY_OWNED: 'ERR_HOTEL_ALREADY_OWNED',
   RATE_LIMIT_EXCEEDED: 'ERR_RATE_LIMIT_EXCEEDED',
+  // A write whose document names a type the collection is not made of, or an
+  // id that is not the resource the path addresses.
+  RESOURCE_TYPE_MISMATCH: 'ERR_RESOURCE_TYPE_MISMATCH',
+  RESOURCE_ID_MISMATCH: 'ERR_RESOURCE_ID_MISMATCH',
+  // A cursor that did not come from this API's own `links.next`. It is client
+  // input, so it MUST NOT reach a query.
+  INVALID_CURSOR: 'ERR_INVALID_CURSOR',
+  // A cursor replayed under filters other than the ones it was minted with. It
+  // would seek validly into a different result set, which is a confidently
+  // wrong list rather than an error.
+  CURSOR_STALE: 'ERR_CURSOR_STALE',
+  // The server assigns ids. A create naming its own is refused rather than
+  // honoured or quietly ignored.
+  CLIENT_ID_UNSUPPORTED: 'ERR_CLIENT_ID_UNSUPPORTED',
   // Substituted for a 5xx's own code and message alike: apps/api's own rule is
   // that a driver failure's message is the failing SQL, so its code is withheld
   // with it.
@@ -36,23 +50,50 @@ export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
 // every Type.Ref in its per-route response map resolves against. Read from
 // here rather than restated, so the schema and its own reference never
 // disagree on what to call it.
-export const ERROR_SCHEMA_ID = 'Error';
+export const ERROR_SCHEMA_ID = 'ErrorDocument';
 
-// Matches what Fastify already returns for validation and not-found errors.
-// `code` is deliberately `Type.String()`, not the ErrorCode union: Fastify and
-// its plugins set their own codes (FST_ERR_VALIDATION, a rate-limiter's own
-// error) that this registry does not own, and a narrower schema would reject
-// a response the API legitimately sends.
-export const errorResponseSchema = Type.Object(
-  {
-    statusCode: Type.Integer(),
-    // The stable identifier. A client branches on this, never on `message`.
-    code: Type.String(),
-    error: Type.String(),
-    message: Type.String(),
-    requestId: Type.String(),
-  },
+// One failure, in JSON:API's terms. A client branches on `code`, never on
+// `title` or `detail` — 0018's rule, in the shape 0020 adopted.
+export const errorObjectSchema = Type.Object({
+  // The specification defines `id` as "a unique identifier for this particular
+  // occurrence of the problem", which is exactly what the request id is. It
+  // needs no `meta` of its own.
+  id: Type.String(),
+  // A string, not an integer. The specification says so.
+  status: Type.String(),
+  // The stable identifier, and deliberately `Type.String()` rather than the
+  // ErrorCode union: Fastify and its plugins set their own codes
+  // (FST_ERR_VALIDATION, a rate-limiter's own error) that this registry does
+  // not own, and a narrower schema would reject a response the API
+  // legitimately sends.
+  code: Type.String(),
+  // MUST NOT change from occurrence to occurrence, so it is the status phrase
+  // rather than the thrown message. `code` already carries the specific
+  // identity and `detail` the specific prose; a per-code title would be a
+  // third vocabulary saying the same thing, free to drift from both.
+  title: Type.String(),
+  // The per-occurrence explanation. Today's `message`, renamed.
+  detail: Type.String(),
+  // Where the failure is, in the terms the caller used. Absent unless the
+  // failure has a location, which a 5xx never does.
+  source: Type.Optional(
+    Type.Object({
+      // A JSON Pointer into the request document.
+      pointer: Type.Optional(Type.String()),
+      parameter: Type.Optional(Type.String()),
+      header: Type.Optional(Type.String()),
+    }),
+  ),
+});
+
+// `data` and `errors` MUST NOT both appear in one document, so a failure is
+// this and only this. `minItems` because a document claiming errors and
+// listing none tells a client nothing it can act on.
+export const errorDocumentSchema = Type.Object(
+  { errors: Type.Array(errorObjectSchema, { minItems: 1 }) },
   { $id: ERROR_SCHEMA_ID },
 );
 
-export type ErrorResponse = Static<typeof errorResponseSchema>;
+export type ErrorObject = Static<typeof errorObjectSchema>;
+
+export type ErrorDocument = Static<typeof errorDocumentSchema>;

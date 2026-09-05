@@ -1,8 +1,15 @@
-import { asc, eq } from 'drizzle-orm';
+import { and, desc, eq, ilike, notExists, or, sql, type SQL } from 'drizzle-orm';
 import type { AccountSummary, UserCreateBody, UserUpdateBody } from './users.schema.js';
 import type { Database } from '@api/db/index.js';
-import { users } from '@api/db/schema/index.js';
-import { EmailAlreadyRegistered, hashPassword, isConstraintViolation } from '@api/utils/index.js';
+import { hotels, users } from '@api/db/schema/index.js';
+import {
+  containsPattern,
+  type Cursor,
+  EmailAlreadyRegistered,
+  hashPassword,
+  isConstraintViolation,
+  seekBefore,
+} from '@api/utils/index.js';
 
 // Matched by name, so another constraint on users is not reported as a
 // duplicate address. Mirrors auth.service.ts's own copy of this string.
@@ -30,8 +37,51 @@ const accountColumns = {
   updatedAt: users.updatedAt,
 };
 
-export const findAllUsers = async (database: Database): Promise<AccountSummary[]> =>
-  database.select(accountColumns).from(users).orderBy(asc(users.createdAt), asc(users.id));
+export type AccountFilters = { q?: string; unassigned?: boolean };
+
+// The accounts a hotel may still be assigned to. `NOT EXISTS`, not a left join
+// with a null test: it states the question directly and cannot multiply a row,
+// so it stays correct without a `DISTINCT` even if a second hotel per owner
+// ever became legal. The correlation is on `users.id`, so the subquery is not
+// a standalone read of every hotel. See spec 0021.
+const ownsNoHotel = (database: Database): SQL =>
+  notExists(
+    database
+      .select({ one: sql`1` })
+      .from(hotels)
+      .where(eq(hotels.ownerId, users.id)),
+  );
+
+// ORed, not ANDed: one box over the table finds a row that matches on any
+// column, so a name, an address and a role are three ways for one search to
+// hit. `role` is matched as the value it is stored and displayed as — see
+// spec 0020 on why the table stopped translating it.
+const matchesSearch = (q: string): SQL | undefined =>
+  or(
+    ilike(users.name, containsPattern(q)),
+    ilike(users.email, containsPattern(q)),
+    ilike(users.role, containsPattern(q)),
+  );
+
+// `page.limit` is the page size plus one: the extra row is what says whether
+// another page exists.
+export const findAllUsers = async (
+  database: Database,
+  page: { limit: number; after?: Cursor },
+  filters: AccountFilters = {},
+): Promise<AccountSummary[]> =>
+  database
+    .select(accountColumns)
+    .from(users)
+    .where(
+      and(
+        filters.q === undefined ? undefined : matchesSearch(filters.q),
+        filters.unassigned ? ownsNoHotel(database) : undefined,
+        page.after ? seekBefore(users.createdAt, users.id, page.after) : undefined,
+      ),
+    )
+    .orderBy(desc(users.createdAt), desc(users.id))
+    .limit(page.limit);
 
 export const findUserById = async (
   database: Database,

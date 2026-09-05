@@ -2,13 +2,19 @@ import { STATUS_CODES } from 'node:http';
 import createError from '@fastify/error';
 import type { FastifyError, FastifyReply, FastifyRequest } from 'fastify';
 import { Type } from 'typebox';
-import { ERROR_CODES, ERROR_SCHEMA_ID, errorResponseSchema } from 'schemas';
+import {
+  ERROR_CODES,
+  ERROR_SCHEMA_ID,
+  type ErrorDocument,
+  type ErrorObject,
+  errorDocumentSchema,
+} from 'schemas';
 
-// The envelope and its registration id are shared — apps/web reads the same
+// The document and its registration id are shared — apps/web reads the same
 // shape rather than a hand-copied one. Re-exported so a route file continues
 // to import it from here rather than reaching into `schemas` for wiring that
 // is only ever used inside this app.
-export { errorResponseSchema };
+export { errorDocumentSchema };
 
 // Written out at each route rather than spread in by a helper: a helper would
 // assert its own return type, and the response-code check would rest on that.
@@ -54,7 +60,7 @@ export const PermissionRequired = createError(
 
 export const OwnerRequired = createError(
   ERROR_CODES.OWNER_REQUIRED,
-  'ownerId is required when creating or reassigning a hotel as an administrator',
+  'An owner relationship is required when creating a hotel as an administrator',
   400,
 );
 
@@ -84,6 +90,46 @@ export const HotelAlreadyOwned = createError(
   409,
 );
 
+// A cursor is client input, so a malformed one is refused rather than seeked
+// with. 400: it is the request that is wrong, not the state it names.
+export const InvalidCursor = createError(
+  ERROR_CODES.INVALID_CURSOR,
+  'That page cursor is not one this API issued',
+  400,
+);
+
+// Its own code, not InvalidCursor's: the cursor is well-formed, and it is the
+// filters around it that changed. A client restarts paging rather than
+// re-reading the same one.
+export const CursorStale = createError(
+  ERROR_CODES.CURSOR_STALE,
+  'That page cursor belongs to a different set of filters',
+  400,
+);
+
+// The three identity rules a write document MUST satisfy. Each is a refusal the
+// specification names, and none is a validation failure: the schema accepts the
+// document, and the endpoint it was sent to is what makes it wrong.
+// Names the type the collection IS made of, never the one the caller sent: that
+// text is theirs, and the rule against echoing it holds here as anywhere.
+export const ResourceTypeMismatch = createError(
+  ERROR_CODES.RESOURCE_TYPE_MISMATCH,
+  'This collection is made of %s resources',
+  409,
+);
+
+export const ResourceIdMismatch = createError(
+  ERROR_CODES.RESOURCE_ID_MISMATCH,
+  'The document names a different resource than the path does',
+  409,
+);
+
+export const ClientIdUnsupported = createError(
+  ERROR_CODES.CLIENT_ID_UNSUPPORTED,
+  'The server assigns ids; a create MUST NOT carry one',
+  403,
+);
+
 // Raised by the rate-limit plugin, not by this codebase. Without a declared code
 // the handler falls back to ERR_INTERNAL, a 5xx code, on a 429.
 export const RateLimitExceeded = createError(
@@ -94,6 +140,58 @@ export const RateLimitExceeded = createError(
 
 const statusText = (statusCode: number) => STATUS_CODES[statusCode] ?? 'Error';
 
+// Where the failure is. A missing property is named because the schema's own
+// `required` list is what names it; a rejected extra key is not, because that
+// text is the caller's and would reach a frontend that may render it. An
+// unknown key therefore locates nothing.
+const sourceOf = (error: FastifyError): ErrorObject['source'] => {
+  const [failure] = error.validation ?? [];
+
+  if (failure === undefined) {
+    return undefined;
+  }
+
+  const missing = failure.params.missingProperty;
+  const path =
+    typeof missing === 'string' ? `${failure.instancePath}/${missing}` : failure.instancePath;
+
+  if (path === '') {
+    return undefined;
+  }
+
+  switch (error.validationContext) {
+    case 'body':
+      return { pointer: path };
+    case 'querystring':
+      return { parameter: path.slice(1) };
+    case 'headers':
+      return { header: path.slice(1) };
+    default:
+      return undefined;
+  }
+};
+
+// `status` is a string and `id` the request id, both as the specification
+// defines them. `title` is stable per status; `detail` carries the occurrence.
+const errorDocument = (
+  statusCode: number,
+  code: string,
+  detail: string,
+  requestId: string,
+  source?: ErrorObject['source'],
+): ErrorDocument => ({
+  errors: [
+    {
+      id: requestId,
+      status: String(statusCode),
+      code,
+      title: statusText(statusCode),
+      detail,
+      ...(source && { source }),
+    },
+  ],
+});
+
 export const errorHandler = (error: FastifyError, request: FastifyRequest, reply: FastifyReply) => {
   const statusCode = error.statusCode ?? 500;
 
@@ -102,26 +200,24 @@ export const errorHandler = (error: FastifyError, request: FastifyRequest, reply
     // SQL. This MUST NOT be relaxed in development.
     request.log.error({ err: error }, 'request failed');
 
-    return reply.code(statusCode).send({
-      statusCode,
-      code: ERROR_CODES.INTERNAL,
-      error: statusText(statusCode),
-      message: statusText(statusCode),
-      requestId: request.id,
-    });
+    return reply
+      .code(statusCode)
+      .send(errorDocument(statusCode, ERROR_CODES.INTERNAL, statusText(statusCode), request.id));
   }
 
   // A 4xx message describes what the caller sent, so it passes through.
   request.log.info({ err: error }, 'request rejected');
 
-  return reply.code(statusCode).send({
-    statusCode,
-    // Fastify sets its own code on validation failures.
-    code: error.code ?? ERROR_CODES.UNSPECIFIED,
-    error: statusText(statusCode),
-    message: error.message,
-    requestId: request.id,
-  });
+  return reply.code(statusCode).send(
+    errorDocument(
+      statusCode,
+      // Fastify sets its own code on validation failures.
+      error.code ?? ERROR_CODES.UNSPECIFIED,
+      error.message,
+      request.id,
+      sourceOf(error),
+    ),
+  );
 };
 
 // Routed through the handler above rather than sending its own body: an unrouted

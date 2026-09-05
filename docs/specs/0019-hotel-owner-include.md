@@ -1,6 +1,11 @@
 # Spec: The hotel owner is an opt-in include, and is the whole account
 
-**Status:** implemented on `feat/hotel-owner-include`, awaiting human review and merge.
+**Status:** implemented; landed on `main` 2026-09-03. **Amended by** `0020-json-api.md`:
+`?include=owner` survives with the same meaning and still governs the join, but the account now
+arrives in the document's top-level `included` rather than nested inside the hotel, and `ownerId`
+moves from an attribute to `relationships.owner.data` — JSON:API says a resource object's
+attributes SHOULD NOT carry a foreign key. The argument for keeping the id available without a
+join is unchanged; only where it sits is.
 **Amends:** `0017-complete-admin-lists.md`, Task 1, which made the owner an unconditional embed.
 Its completeness rule for `/v1/hotels` and `/v1/users` stands unchanged.
 **Source:** design discussion, 2026-09-03.

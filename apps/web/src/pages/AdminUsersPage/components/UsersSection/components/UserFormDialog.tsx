@@ -7,6 +7,7 @@ import type { TFunction } from 'i18next';
 import {
   EMAIL_MAX_LENGTH,
   EMAIL_PATTERN,
+  ROLES,
   type Account,
   type UserCreateBody,
   type UserUpdateBody,
@@ -153,15 +154,16 @@ function UserForm({ user, csrfToken, onDone }: UserFormProps) {
           render={({ field }) => (
             <Select value={field.value} onValueChange={field.onChange}>
               <SelectTrigger id="user-role" className="w-full">
-                {/* Same base-ui quirk as HotelFormDialog's owner picker: Select.Value
-                    renders the raw value unless told how to format it. */}
-                <SelectValue>
-                  {(value: 'user' | 'admin') => t(`admin.users.roles.${value}`)}
-                </SelectValue>
+                {/* The stored value, as the table shows it: a role read on one
+                    screen and picked on another MUST read the same. */}
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="user">{t('admin.users.roles.user')}</SelectItem>
-                <SelectItem value="admin">{t('admin.users.roles.admin')}</SelectItem>
+                {ROLES.map((role) => (
+                  <SelectItem key={role} value={role}>
+                    {role}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
           )}

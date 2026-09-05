@@ -1,7 +1,10 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { HotelWithOwner } from 'schemas';
-import { useDeleteHotel, useHotels, useUsers } from '@/lib/admin-api';
+import { useDeleteHotel, useHotels } from '@/lib/admin-api';
+import { useDebouncedValue } from '@/lib/use-debounced-value';
+import FilterableHead from '@/components/common/FilterableHead';
+import OwnerIdentity from '@/components/common/OwnerIdentity';
 import Translate from '@/components/common/Translate';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -15,11 +18,16 @@ import {
 } from '@/components/ui/table';
 import HotelFormDialog from './components/HotelFormDialog';
 import ConfirmDeleteDialog from '@/components/common/ConfirmDeleteDialog';
+import LoadMore from '@/components/common/LoadMore';
 
 function HotelsSection({ csrfToken }: { csrfToken: string }) {
   const { t } = useTranslation();
-  const hotels = useHotels();
-  const users = useUsers();
+  const [nameFilter, setNameFilter] = useState('');
+  const name = useDebouncedValue(nameFilter);
+  const filtered = name.trim() !== '';
+  const hotels = useHotels(filtered ? { name: name.trim() } : {});
+  // The pages, flattened: a table renders rows, not the pages they arrived in.
+  const rows = hotels.data?.pages.flatMap((page) => page.rows) ?? [];
   const deleteHotel = useDeleteHotel(csrfToken);
   const [editing, setEditing] = useState<HotelWithOwner | null | 'new'>(null);
   const [deleting, setDeleting] = useState<HotelWithOwner | null>(null);
@@ -39,31 +47,46 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
         {hotels.isError && (
           <p className="text-destructive">{t('admin.common.errors.loadFailed')}</p>
         )}
-        {hotels.data && hotels.data.items.length === 0 && (
+        {!filtered && hotels.data && rows.length === 0 && (
           <p className="text-muted-foreground">
             <Translate i18nKey="admin.hotels.empty" />
           </p>
         )}
-        {hotels.data && hotels.data.items.length > 0 && (
+        {/* The table survives a filter that matches nothing: its box is the only
+            way to clear one, so it MUST NOT disappear with the rows. */}
+        {(filtered || rows.length > 0) && (
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>
-                  <Translate i18nKey="admin.hotels.columns.name" />
-                </TableHead>
-                <TableHead>
+                <FilterableHead
+                  label={t('admin.hotels.columns.name')}
+                  value={nameFilter}
+                  onChange={setNameFilter}
+                />
+                {/* No filter: the owner is a relationship, not a column of this
+                    table, and /v1/hotels offers no filter for one. */}
+                <TableHead className="h-auto py-2 align-top">
                   <Translate i18nKey="admin.hotels.columns.owner" />
                 </TableHead>
-                <TableHead className="text-right">
+                <TableHead className="h-auto py-2 text-right align-top">
                   <Translate i18nKey="admin.common.columns.actions" />
                 </TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {hotels.data.items.map((hotel) => (
+              {rows.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={3} className="text-muted-foreground">
+                    <Translate i18nKey="admin.common.noMatches" />
+                  </TableCell>
+                </TableRow>
+              )}
+              {rows.map((hotel) => (
                 <TableRow key={hotel.id}>
                   <TableCell>{hotel.name}</TableCell>
-                  <TableCell>{hotel.owner.name}</TableCell>
+                  <TableCell>
+                    <OwnerIdentity owner={hotel.owner} />
+                  </TableCell>
                   <TableCell className="flex justify-end gap-2 text-right">
                     <Button variant="outline" size="sm" onClick={() => setEditing(hotel)}>
                       <Translate i18nKey="admin.common.edit" />
@@ -77,6 +100,11 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
             </TableBody>
           </Table>
         )}
+        <LoadMore
+          hasMore={hotels.hasNextPage}
+          isLoading={hotels.isFetchingNextPage}
+          onLoadMore={() => void hotels.fetchNextPage()}
+        />
       </CardContent>
 
       <HotelFormDialog
@@ -85,7 +113,6 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
           if (!open) setEditing(null);
         }}
         hotel={editing === 'new' ? null : editing}
-        users={users.data?.items ?? []}
         csrfToken={csrfToken}
       />
 

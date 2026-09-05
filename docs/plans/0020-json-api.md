@@ -39,7 +39,7 @@ Branch: `feat/json-api`, cut from `fc0961c` — the commit that adds spec 0020 t
 
 ### Phase 1: Errors
 
-- [ ] Task 1: every failure answers `errors[]`
+- [x] Task 1: every failure answers `errors[]`
   - `packages/schemas/src/errors.ts`: `errorObjectSchema` (`id`, `status`, `code`, `title`,
     `detail`, `source`) and `errorDocumentSchema` (`{ errors: [...] }`) replace
     `errorResponseSchema`. `ERROR_CODES` is unchanged — the vocabulary is the part of 0018 worth
@@ -63,7 +63,7 @@ Branch: `feat/json-api`, cut from `fc0961c` — the commit that adds spec 0020 t
 
 ### Phase 2: Response documents
 
-- [ ] Task 2: hotels and users answer resource documents
+- [x] Task 2: hotels and users answer resource documents
   - `packages/schemas`: resource-object, relationship, `links` and document schemas, each with an
     `$id`. `listResponseSchema`, `List` and `ListOf` are deleted. Flat `Hotel`, `Account`,
     `HotelWithOwner` stay.
@@ -86,7 +86,7 @@ Branch: `feat/json-api`, cut from `fc0961c` — the commit that adds spec 0020 t
 
 ### Phase 3: Request documents
 
-- [ ] Task 3: `POST` and `PATCH` take documents, with the identity rules
+- [x] Task 3: `POST` and `PATCH` take documents, with the identity rules
   - `packages/schemas`: the existing body schemas become the `data` of a request document, keeping
     their field rules — the non-blank `pattern`, the password length. `minProperties: 1` becomes
     "at least one attribute or relationship".
@@ -105,7 +105,7 @@ Branch: `feat/json-api`, cut from `fc0961c` — the commit that adds spec 0020 t
 
 ### Phase 4: Pagination
 
-- [ ] Task 4: cursor pagination, and the tables that scroll
+- [x] Task 4: cursor pagination, and the tables that scroll
   - `apps/api`: `page[cursor]` and `page[size]` (default 25, max 100 — over-cap is a 400, not a
     clamp) on `GET /v1/hotels` and `GET /v1/users`. Ordering flips to `(created_at DESC, id DESC)`;
     the seek is `(created_at, id) < ($t, $i)`; the query asks for `size + 1` so `links.next` costs
@@ -124,7 +124,7 @@ Branch: `feat/json-api`, cut from `fc0961c` — the commit that adds spec 0020 t
 
 ### Phase 5: Filtering
 
-- [ ] Task 5: a filter per column
+- [x] Task 5: a filter per column
   - `apps/api`: `filter[name]` on hotels; `filter[name]`, `filter[email]`, `filter[role]` on users.
     Text filters are case-insensitive contains; `filter[role]` is a comma-separated set of exact
     enum values. An unknown `filter[…]` key is a 400.
@@ -143,7 +143,7 @@ Branch: `feat/json-api`, cut from `fc0961c` — the commit that adds spec 0020 t
 
 ### Phase 6: Documentation
 
-- [ ] Task 6: the record catches up
+- [x] Task 6: the record catches up
   - `apps/api/CLAUDE.md`: the response-shape rules, the error contract, the query conventions.
   - `apps/web/CLAUDE.md`: "When calling the API" — the boundary converts, components hold flat types.
   - `docs/specs/0020-json-api.md`: `**Status:**` corrected on landing.

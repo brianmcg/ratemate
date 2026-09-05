@@ -1,4 +1,4 @@
-import { ERROR_CODES, type ErrorResponse } from 'schemas';
+import { ERROR_CODES, type ErrorDocument, type ErrorObject } from 'schemas';
 
 // Defaults to apps/api's own default PORT, so this runs with no .env at all —
 // matching apps/api's own "everything has a development default" convention.
@@ -12,16 +12,26 @@ const baseUrl = import.meta.env.VITE_API_URL || 'http://localhost:8080';
 export class ApiError extends Error {
   status: number;
   code: string;
-  // Absent when the body was not a well-formed envelope — nothing apps/api
+  // Absent when the body was not a well-formed document — nothing apps/api
   // itself ever sends unrequested.
   requestId?: string;
+  // Every error the document carried. `code`/`message` above are the first
+  // one's, which is the only one apps/api sends today.
+  errors: ErrorObject[];
 
-  constructor(status: number, code: string, message: string, requestId?: string) {
+  constructor(
+    status: number,
+    code: string,
+    message: string,
+    requestId?: string,
+    errors: ErrorObject[] = [],
+  ) {
     super(message);
     this.name = 'ApiError';
     this.status = status;
     this.code = code;
     this.requestId = requestId;
+    this.errors = errors;
   }
 }
 
@@ -31,14 +41,16 @@ type RequestOptions = {
   csrfToken?: string;
 };
 
-// Shape, not schema: `code`/`message` present as strings is enough to trust the
-// rest of the envelope. Running the full TypeBox schema here would validate a
-// response apps/api already validated on the way out, and would reject one
-// that gained a field.
-function isErrorResponse(value: unknown): value is ErrorResponse {
+// Shape, not schema: one error carrying `code`/`detail` as strings is enough to
+// trust the rest of the document. Running the full TypeBox schema here would
+// validate a response apps/api already validated on the way out, and would
+// reject one that gained a field.
+function isErrorDocument(value: unknown): value is ErrorDocument {
   if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Record<string, unknown>;
-  return typeof candidate.code === 'string' && typeof candidate.message === 'string';
+  const candidate = value as { errors?: { code?: unknown; detail?: unknown }[] };
+  if (!Array.isArray(candidate.errors)) return false;
+  const [first] = candidate.errors;
+  return typeof first?.code === 'string' && typeof first.detail === 'string';
 }
 
 // JSON has no `undefined`, so a successful parse can never produce it — this
@@ -57,7 +69,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
   if (options.csrfToken !== undefined) headers['X-CSRF-Token'] = options.csrfToken;
 
-  const response = await fetch(`${baseUrl}/v1${path}`, {
+  const response = await fetch(`${baseUrl}${path}`, {
     method: options.method ?? 'GET',
     // The session cookie is httpOnly and cross-port in dev (3000 -> 8080), so it
     // is sent only when this is set explicitly.
@@ -73,12 +85,14 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   const data = await parseJsonBody(response);
 
   if (!response.ok) {
-    const error = isErrorResponse(data) ? data : undefined;
+    const errors = isErrorDocument(data) ? data.errors : [];
+    const [first] = errors;
     throw new ApiError(
       response.status,
-      error?.code ?? ERROR_CODES.UNKNOWN,
-      error?.message ?? 'Request failed',
-      error?.requestId,
+      first?.code ?? ERROR_CODES.UNKNOWN,
+      first?.detail ?? 'Request failed',
+      first?.id,
+      errors,
     );
   }
 
@@ -96,6 +110,10 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
 // hand-declared. The path string is not checked against apps/api's routes:
 // unlike the shape, nothing shares that, so a typo'd or removed path 404s at
 // call time rather than failing to compile.
+//
+// A path is whole — `/v1/hotels`, not `/hotels`. The version is not added here,
+// so a link the API issued (`links.next`) is passed straight back with nothing
+// stripped off it, and following one needs no separate entry point.
 export const api = {
   get: <T>(path: string): Promise<T> => request<T>(path),
   post: <T>(path: string, body?: unknown, csrfToken?: string): Promise<T> =>

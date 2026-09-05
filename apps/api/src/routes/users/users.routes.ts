@@ -1,24 +1,31 @@
 import type { FastifyPluginAsyncTypebox } from '@fastify/type-provider-typebox';
 import { Type } from 'typebox';
 import {
-  accountListResponseSchema,
-  accountSchema,
-  toAccountResponse,
-  userCreateBodySchema,
+  accountCollectionDocumentSchema,
+  accountCollectionQuerySchema,
+  accountDocumentSchema,
+  toAccountCollectionDocument,
+  toAccountDocument,
+  userCreateDocumentSchema,
   userParametersSchema,
-  userUpdateBodySchema,
+  userUpdateDocumentSchema,
 } from './users.schema.js';
 import { createUser, deleteUser, findAllUsers, findUserById, updateUser } from './users.service.js';
 import { sessionAndCsrf } from '@api/openapi.js';
 import {
+  assertCreateDocument,
+  assertUpdateDocument,
   authenticate,
   errorResponse,
   MANAGE_ANY_USER,
   noQueryParametersSchema,
   requireCsrf,
   requirePermission,
+  paginate,
+  selfLink,
   UserNotFound,
 } from '@api/utils/index.js';
+import { ACCOUNT_TYPE } from 'schemas';
 
 // Not hotel-scoped, so it sits outside the hotels tree with its own guard.
 export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
@@ -31,10 +38,10 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
     {
       schema: {
         tags: ['Users'],
-        summary: 'List every account',
-        querystring: noQueryParametersSchema,
+        summary: 'List accounts, newest first',
+        querystring: accountCollectionQuerySchema,
         response: {
-          200: accountListResponseSchema,
+          200: accountCollectionDocumentSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -44,9 +51,20 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const rows = await findAllUsers(request.db);
+      const q = request.query['filter[q]'];
+      const unassigned = request.query['filter[unassigned]'];
+      // One object, read by both halves: the cursor is minted under exactly the
+      // filters the query applies. Built apart they could disagree, and a
+      // `links.next` would then carry a cursor its own next request refuses.
+      const filters = {
+        ...(q !== undefined && { q }),
+        ...(unassigned !== undefined && { unassigned }),
+      };
+      const { seek, page } = paginate(request.query, filters);
+      const found = await findAllUsers(request.db, seek, filters);
+      const { rows, links } = page(found, request.url);
 
-      return { items: rows.map((account) => toAccountResponse(account)) };
+      return toAccountCollectionDocument(rows, links);
     },
   );
 
@@ -57,9 +75,10 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         tags: ['Users'],
         summary: 'Create an account',
         security: sessionAndCsrf,
-        body: userCreateBodySchema,
+        querystring: noQueryParametersSchema,
+        body: userCreateDocumentSchema,
         response: {
-          201: accountSchema,
+          201: accountDocumentSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -70,9 +89,14 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request, reply) => {
-      const user = await createUser(request.db, request.body);
+      assertCreateDocument(request.body.data, ACCOUNT_TYPE);
 
-      return reply.code(201).send(toAccountResponse(user));
+      const user = await createUser(request.db, request.body.data.attributes);
+
+      return reply
+        .code(201)
+        .header('location', selfLink(ACCOUNT_TYPE, user.id))
+        .send(toAccountDocument(user));
     },
   );
 
@@ -83,8 +107,9 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         tags: ['Users'],
         summary: 'Read an account',
         params: userParametersSchema,
+        querystring: noQueryParametersSchema,
         response: {
-          200: accountSchema,
+          200: accountDocumentSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -101,7 +126,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         throw new UserNotFound();
       }
 
-      return toAccountResponse(user);
+      return toAccountDocument(user);
     },
   );
 
@@ -113,9 +138,10 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: 'Edit an account',
         security: sessionAndCsrf,
         params: userParametersSchema,
-        body: userUpdateBodySchema,
+        querystring: noQueryParametersSchema,
+        body: userUpdateDocumentSchema,
         response: {
-          200: accountSchema,
+          200: accountDocumentSchema,
           400: errorResponse[400],
           401: errorResponse[401],
           403: errorResponse[403],
@@ -127,13 +153,19 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
       },
     },
     async (request) => {
-      const user = await updateUser(request.db, request.params.userId, request.body);
+      assertUpdateDocument(request.body.data, ACCOUNT_TYPE, request.params.userId);
+
+      const user = await updateUser(
+        request.db,
+        request.params.userId,
+        request.body.data.attributes,
+      );
 
       if (!user) {
         throw new UserNotFound();
       }
 
-      return toAccountResponse(user);
+      return toAccountDocument(user);
     },
   );
 
@@ -145,6 +177,7 @@ export const userRoutes: FastifyPluginAsyncTypebox = async (fastify) => {
         summary: 'Delete an account',
         security: sessionAndCsrf,
         params: userParametersSchema,
+        querystring: noQueryParametersSchema,
         response: {
           // Fastify sends no body for a 204 whatever this says. The type provider
           // derives the codes reply.code() accepts here, so omitting it is an error.

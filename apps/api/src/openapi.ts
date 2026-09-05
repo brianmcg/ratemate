@@ -24,7 +24,12 @@ export const openapiOptions: SwaggerOptions = {
     openapi: '3.1.0',
     info: {
       title: 'Hotel API',
-      description: 'Sessions and hotels.',
+      description:
+        'Sessions and hotels. `/v1/hotels` and `/v1/users` answer JSON:API documents; `/v1/auth/*`' +
+        ' and `/health` do not, and answer the shapes described here. Every failure answers a JSON:API' +
+        ' errors document. The API serves and accepts `application/json`, not the JSON:API media type' +
+        ' `application/vnd.api+json` that the specification requires — a deliberate deviation, recorded' +
+        ' in spec 0020 and deferred to its own follow-up.',
       version: '1.0.0',
     },
     // The base URL a client generated from this document will call.

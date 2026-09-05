@@ -8,7 +8,7 @@ import { createDbClient } from '@api/db/client.js';
 import { seedUser } from '@api/db/seed.js';
 import { hotels, users } from '@api/db/schema/index.js';
 import { env, logger } from '@api/utils/index.js';
-import type { HotelResponse } from '@tests/types.js';
+import type { HotelResource, HotelResponse } from '@tests/types.js';
 
 // Resolved from this file. Tests never reach dist, so no build-relative form.
 const migrationsFolder = path.join(import.meta.dirname, '..', 'src', 'db', 'migrations');
@@ -167,6 +167,30 @@ export const jsonHeaders = (auth: TestAuth) => ({
   'content-type': 'application/json',
 });
 
+// A write sends a document. Suites keep naming the flat body they mean, and
+// this is where it becomes one — so a test about behaviour does not spell the
+// envelope, and one about the envelope builds it itself.
+// A PATCH may carry a relationship and no attributes at all, so an empty set
+// is omitted rather than sent as `{}` — which the schema refuses, since a
+// present `attributes` MUST carry the name.
+export const hotelDocument = (
+  { ownerId, ...attributes }: Record<string, unknown>,
+  id?: string,
+) => ({
+  data: {
+    type: 'hotels',
+    ...(id !== undefined && { id }),
+    ...(Object.keys(attributes).length > 0 && { attributes }),
+    ...(ownerId !== undefined && {
+      relationships: { owner: { data: { type: 'users', id: ownerId } } },
+    }),
+  },
+});
+
+export const accountDocument = (attributes: Record<string, unknown>, id?: string) => ({
+  data: { type: 'users', ...(id !== undefined && { id }), attributes },
+});
+
 // The only place the hotel-creation URL appears, so a change to it is one edit.
 export const postHotel = async (
   app: AppInstance,
@@ -177,21 +201,21 @@ export const postHotel = async (
     method: 'POST',
     url: '/v1/hotels',
     headers: jsonHeaders(auth),
-    payload: payload ?? { name: 'Seaview' },
+    payload: hotelDocument(payload ?? { name: 'Seaview' }),
   });
 
 export const createHotel = async (
   app: AppInstance,
   auth: TestAuth,
   name = 'Seaview',
-): Promise<HotelResponse> => {
+): Promise<HotelResource> => {
   const response = await postHotel(app, auth, { name });
 
   if (response.statusCode !== 201) {
     throw new Error(`createHotel failed: ${response.statusCode} ${response.payload}`);
   }
 
-  return response.json<HotelResponse>();
+  return response.json<HotelResponse>().data;
 };
 
 export const readOwnHotel = async (app: AppInstance, auth: TestAuth) =>
