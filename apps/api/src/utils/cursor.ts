@@ -1,3 +1,5 @@
+import { sql, type SQL } from 'drizzle-orm';
+import type { PgColumn } from 'drizzle-orm/pg-core';
 import { PAGE_SIZE_DEFAULT } from 'schemas';
 import { CursorStale, InvalidCursor } from './errors.js';
 
@@ -77,6 +79,16 @@ const decodeCursor = (value: string, filters: string): Cursor => {
 
   return { createdAt, id: i };
 };
+
+// The seek itself, written once for every collection that pages. A row-value
+// comparison, which Postgres satisfies from the composite `(created_at, id)`
+// index in one descent — not the OR-of-ANDs a hand-expanded version would be.
+// Newest first, so it runs backwards through that same index.
+//
+// The casts are load-bearing: the values arrive as bound parameters, which
+// Postgres will not compare against a row value without being told their types.
+export const seekBefore = (createdAt: PgColumn, id: PgColumn, cursor: Cursor): SQL =>
+  sql`(${createdAt}, ${id}) < (${cursor.createdAt.toISOString()}::timestamptz, ${cursor.id}::uuid)`;
 
 // A page is read one row longer than it answers with, so whether another page
 // exists costs no second statement. The extra row is dropped here, and the

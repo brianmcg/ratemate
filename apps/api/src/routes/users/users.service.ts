@@ -8,6 +8,7 @@ import {
   EmailAlreadyRegistered,
   hashPassword,
   isConstraintViolation,
+  seekBefore,
 } from '@api/utils/index.js';
 
 // Matched by name, so another constraint on users is not reported as a
@@ -36,12 +37,6 @@ const accountColumns = {
   updatedAt: users.updatedAt,
 };
 
-// The same seek as hotels, against this table's own `(created_at, id)` index.
-const before = (cursor: Cursor): SQL =>
-  sql`(${users.createdAt}, ${users.id}) < (${cursor.createdAt.toISOString()}::timestamptz, ${cursor.id}::uuid)`;
-
-// `limit` is the page size plus one: the extra row is what says whether another
-// page exists.
 export type AccountFilters = { q?: string; unassigned?: boolean };
 
 // The accounts a hotel may still be assigned to. `NOT EXISTS`, not a left join
@@ -68,6 +63,8 @@ const matchesSearch = (q: string): SQL | undefined =>
     ilike(users.role, containsPattern(q)),
   );
 
+// `page.limit` is the page size plus one: the extra row is what says whether
+// another page exists.
 export const findAllUsers = async (
   database: Database,
   page: { limit: number; after?: Cursor },
@@ -80,7 +77,7 @@ export const findAllUsers = async (
       and(
         filters.q === undefined ? undefined : matchesSearch(filters.q),
         filters.unassigned ? ownsNoHotel(database) : undefined,
-        page.after ? before(page.after) : undefined,
+        page.after ? seekBefore(users.createdAt, users.id, page.after) : undefined,
       ),
     )
     .orderBy(desc(users.createdAt), desc(users.id))

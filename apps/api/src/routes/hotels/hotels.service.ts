@@ -1,4 +1,4 @@
-import { and, desc, eq, ilike, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, ilike } from 'drizzle-orm';
 import type { HotelBody, HotelInclude, HotelPatch, HotelSummary } from './hotels.schema.js';
 import type { Database } from '@api/db/index.js';
 import { type Hotel, hotels, users } from '@api/db/schema/index.js';
@@ -7,6 +7,7 @@ import {
   type Cursor,
   HotelAlreadyOwned,
   isConstraintViolation,
+  seekBefore,
   UserNotFound,
 } from '@api/utils/index.js';
 
@@ -147,17 +148,11 @@ export const deleteOwnHotel = async (database: Database, hotelId: string): Promi
   await database.delete(hotels).where(eq(hotels.id, hotelId));
 };
 
-// A row-value comparison, which Postgres satisfies from the composite index in
-// one descent — not the OR-of-ANDs a hand-expanded version would be. Newest
-// first, so the seek runs backwards through the same index.
-const before = (cursor: Cursor): SQL =>
-  sql`(${hotels.createdAt}, ${hotels.id}) < (${cursor.createdAt.toISOString()}::timestamptz, ${cursor.id}::uuid)`;
-
-// Unscoped, and the only query here that is. Reachable only by the operator.
-// `limit` is the page size plus one: the extra row is what says whether another
-// page exists, at no cost of a second statement.
 export type HotelFilters = { name?: string };
 
+// Unscoped, and the only query here that is. Reachable only by the operator.
+// `page.limit` is the page size plus one: the extra row is what says whether
+// another page exists, at no cost of a second statement.
 export const findAllHotels = async (
   database: Database,
   include: HotelInclude,
@@ -168,7 +163,7 @@ export const findAllHotels = async (
     .where(
       and(
         filters.name === undefined ? undefined : ilike(hotels.name, containsPattern(filters.name)),
-        page.after ? before(page.after) : undefined,
+        page.after ? seekBefore(hotels.createdAt, hotels.id, page.after) : undefined,
       ),
     )
     .orderBy(desc(hotels.createdAt), desc(hotels.id))
