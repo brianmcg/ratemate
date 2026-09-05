@@ -2,7 +2,7 @@ import { timingSafeEqual } from 'node:crypto';
 import { Buffer } from 'node:buffer';
 import { eq } from 'drizzle-orm';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { Role } from 'schemas';
+import { CSRF_HEADER_NAME, type Role } from 'schemas';
 import { AuthenticationRequired, CsrfTokenInvalid, PermissionRequired } from './errors.js';
 import { env } from './env.js';
 import { readSession } from './session.js';
@@ -38,7 +38,7 @@ export const requireCsrf = async (request: FastifyRequest): Promise<void> => {
     return;
   }
 
-  const provided = request.headers['x-csrf-token'];
+  const provided = request.headers[CSRF_HEADER_NAME.toLowerCase()];
 
   if (typeof provided !== 'string' || !tokensMatch(provided, request.session.csrfToken)) {
     throw new CsrfTokenInvalid();

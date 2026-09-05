@@ -1,4 +1,5 @@
 import type { SwaggerOptions } from '@fastify/swagger';
+import { CSRF_HEADER_NAME } from 'schemas';
 import { env } from '@api/utils/index.js';
 
 // The document is generated from the schemas the routes already declare. No
@@ -40,7 +41,7 @@ export const openapiOptions: SwaggerOptions = {
         // Neither is readable by script, and neither can be set cross-site
         // without a preflight the allowlist refuses.
         sessionCookie: { type: 'apiKey', in: 'cookie', name: 'sid' },
-        csrfToken: { type: 'apiKey', in: 'header', name: 'X-CSRF-Token' },
+        csrfToken: { type: 'apiKey', in: 'header', name: CSRF_HEADER_NAME },
       },
     },
     // The default every route inherits. A route that needs less says so with

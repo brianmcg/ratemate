@@ -4,6 +4,14 @@ import { nameSchema } from './name.js';
 import { passwordSchema, PASSWORD_MAX_LENGTH } from './password.js';
 import { roleSchema } from './roles.js';
 
+// The one place this name is spelled: apps/web sets it on every mutating
+// fetch, apps/api reads it (lowercased — Fastify normalizes every incoming
+// header key) in requireCsrf, and openapi.ts names it as the apiKey header's
+// `name`. Canonical casing, since that's what a client sends and what the
+// OpenAPI document describes; the read side lowercases its own copy rather
+// than this one carrying two cases.
+export const CSRF_HEADER_NAME = 'X-CSRF-Token';
+
 // Its own shape, not the stored row plus a field: apps/api's `authenticate`
 // loads only what authorisation needs, and fabricating the rest would put
 // invented data on the wire.
@@ -17,8 +25,7 @@ export const sessionResponseSchema = Type.Object(
     csrfToken: Type.String(),
   },
   {
-    description:
-      'The session. Every mutating request MUST echo `csrfToken` in `X-CSRF-Token`. The cookie is set separately and is not readable by script.',
+    description: `The session. Every mutating request MUST echo \`csrfToken\` in \`${CSRF_HEADER_NAME}\`. The cookie is set separately and is not readable by script.`,
   },
 );
 

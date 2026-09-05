@@ -1,4 +1,4 @@
-import { ERROR_CODES, type ErrorDocument, type ErrorObject } from 'schemas';
+import { CSRF_HEADER_NAME, ERROR_CODES, type ErrorDocument, type ErrorObject } from 'schemas';
 
 // Defaults to apps/api's own default PORT, so this runs with no .env at all —
 // matching apps/api's own "everything has a development default" convention.
@@ -67,7 +67,7 @@ async function parseJsonBody(response: Response): Promise<unknown> {
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const headers: Record<string, string> = {};
   if (options.body !== undefined) headers['Content-Type'] = 'application/json';
-  if (options.csrfToken !== undefined) headers['X-CSRF-Token'] = options.csrfToken;
+  if (options.csrfToken !== undefined) headers[CSRF_HEADER_NAME] = options.csrfToken;
 
   const response = await fetch(`${baseUrl}${path}`, {
     method: options.method ?? 'GET',
