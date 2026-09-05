@@ -1,5 +1,7 @@
 import { type Static, Type } from 'typebox';
-import { emailSchema } from './email.js';
+import { emailSchema, EMAIL_MAX_LENGTH } from './email.js';
+import { nameSchema } from './name.js';
+import { passwordSchema, PASSWORD_MAX_LENGTH } from './password.js';
 import { roleSchema } from './roles.js';
 
 // Its own shape, not the stored row plus a field: apps/api's `authenticate`
@@ -26,22 +28,20 @@ export type Session = Static<typeof sessionResponseSchema>;
 export const registerBodySchema = Type.Object(
   {
     email: emailSchema,
-    // `pattern` refuses an all-whitespace name, which is all a schema can do;
-    // the service trims. Mirrors hotels.name's own non-blank rule.
-    name: Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` }),
-    // Length is the whole policy: composition rules buy predictable substitutions
-    // rather than entropy.
-    password: Type.String({ minLength: 8, maxLength: 200 }),
+    name: nameSchema,
+    password: passwordSchema,
   },
   { additionalProperties: false },
 );
 
 // Looser than registration on purpose: an existing account MUST NOT be locked
-// out by a policy that tightens later. Deliberately not `emailSchema`.
+// out by a policy that tightens later. Deliberately not `emailSchema`/
+// `passwordSchema` — only the max length is shared, since a login MUST NOT
+// refuse a credential that register would have accepted.
 export const loginBodySchema = Type.Object(
   {
-    email: Type.String({ maxLength: 256 }),
-    password: Type.String({ maxLength: 200 }),
+    email: Type.String({ maxLength: EMAIL_MAX_LENGTH }),
+    password: Type.String({ maxLength: PASSWORD_MAX_LENGTH }),
   },
   { additionalProperties: false },
 );

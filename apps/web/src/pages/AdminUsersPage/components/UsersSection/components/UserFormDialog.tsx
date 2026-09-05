@@ -7,6 +7,9 @@ import type { TFunction } from 'i18next';
 import {
   EMAIL_MAX_LENGTH,
   EMAIL_PATTERN,
+  NAME_MAX_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
   ROLES,
   type Account,
   type UserCreateBody,
@@ -37,7 +40,9 @@ import {
 // A blank password on edit means "leave it unchanged" — only create requires
 // one outright, matching apps/api's own PATCH-is-partial contract.
 function makeUserSchema(t: TFunction, mode: 'create' | 'edit') {
-  const passwordRule = z.string().max(200, t('admin.users.form.validation.passwordTooShort'));
+  const passwordRule = z
+    .string()
+    .max(PASSWORD_MAX_LENGTH, t('admin.users.form.validation.passwordTooShort'));
 
   return z.object({
     // apps/api's own pattern, so the dialog refuses exactly what the route would
@@ -48,14 +53,19 @@ function makeUserSchema(t: TFunction, mode: 'create' | 'edit') {
       .min(1, t('admin.users.form.validation.emailRequired'))
       .max(EMAIL_MAX_LENGTH)
       .regex(EMAIL_PATTERN, t('admin.users.form.validation.emailInvalid')),
-    name: z.string().trim().min(1, t('admin.users.form.validation.nameRequired')).max(256),
+    name: z
+      .string()
+      .trim()
+      .min(1, t('admin.users.form.validation.nameRequired'))
+      .max(NAME_MAX_LENGTH),
     role: z.enum(ROLES),
     password:
       mode === 'create'
-        ? passwordRule.min(8, t('admin.users.form.validation.passwordTooShort'))
-        : passwordRule.refine((value) => value.length === 0 || value.length >= 8, {
-            message: t('admin.users.form.validation.passwordTooShort'),
-          }),
+        ? passwordRule.min(PASSWORD_MIN_LENGTH, t('admin.users.form.validation.passwordTooShort'))
+        : passwordRule.refine(
+            (value) => value.length === 0 || value.length >= PASSWORD_MIN_LENGTH,
+            { message: t('admin.users.form.validation.passwordTooShort') },
+          ),
   });
 }
 

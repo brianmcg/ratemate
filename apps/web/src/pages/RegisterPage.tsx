@@ -2,7 +2,13 @@ import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { EMAIL_MAX_LENGTH, EMAIL_PATTERN } from 'schemas';
+import {
+  EMAIL_MAX_LENGTH,
+  EMAIL_PATTERN,
+  NAME_MAX_LENGTH,
+  PASSWORD_MAX_LENGTH,
+  PASSWORD_MIN_LENGTH,
+} from 'schemas';
 import { Navigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -19,7 +25,7 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 function makeRegisterSchema(t: TFunction) {
   return z
     .object({
-      name: z.string().trim().min(1, t('register.validation.nameRequired')).max(256),
+      name: z.string().trim().min(1, t('register.validation.nameRequired')).max(NAME_MAX_LENGTH),
       // apps/api's own pattern, not zod's opinion of a rule: `.email()` accepted
       // addresses the API answers 400 to. noValidate below leaves type="email"
       // a keyboard hint, so this is the only thing catching one before it posts.
@@ -29,7 +35,10 @@ function makeRegisterSchema(t: TFunction) {
         .min(1, t('register.validation.emailRequired'))
         .max(EMAIL_MAX_LENGTH)
         .regex(EMAIL_PATTERN, t('register.validation.emailInvalid')),
-      password: z.string().min(8, t('register.validation.passwordTooShort')).max(200),
+      password: z
+        .string()
+        .min(PASSWORD_MIN_LENGTH, t('register.validation.passwordTooShort'))
+        .max(PASSWORD_MAX_LENGTH),
       confirmPassword: z.string().min(1, t('register.validation.confirmPasswordRequired')),
     })
     .refine((values) => values.password === values.confirmPassword, {

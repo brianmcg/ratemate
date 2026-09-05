@@ -1,5 +1,7 @@
 export * from './roles.js';
 export * from './email.js';
+export * from './name.js';
+export * from './password.js';
 export * from './document.js';
 export * from './session.js';
 export * from './hotel.js';

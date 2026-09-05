@@ -8,6 +8,8 @@ import {
   selfLinkSchema,
 } from './document.js';
 import { emailSchema } from './email.js';
+import { nameSchema } from './name.js';
+import { passwordSchema } from './password.js';
 import { roleSchema } from './roles.js';
 
 // The `type` every account resource carries, and what a hotel's owner
@@ -86,8 +88,8 @@ export type Account = { id: string } & Static<typeof accountAttributesSchema>;
 export const userCreateAttributesSchema = Type.Object(
   {
     email: emailSchema,
-    name: Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` }),
-    password: Type.String({ minLength: 8, maxLength: 200 }),
+    name: nameSchema,
+    password: passwordSchema,
     role: roleSchema,
   },
   { additionalProperties: false },
@@ -99,8 +101,8 @@ export const userCreateAttributesSchema = Type.Object(
 export const userUpdateAttributesSchema = Type.Object(
   {
     email: Type.Optional(emailSchema),
-    name: Type.Optional(Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` })),
-    password: Type.Optional(Type.String({ minLength: 8, maxLength: 200 })),
+    name: Type.Optional(nameSchema),
+    password: Type.Optional(passwordSchema),
     role: Type.Optional(roleSchema),
   },
   { additionalProperties: false, minProperties: 1 },

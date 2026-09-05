@@ -10,6 +10,7 @@ import {
   requestTypeSchema,
   selfLinkSchema,
 } from './document.js';
+import { nameSchema } from './name.js';
 
 export const HOTEL_TYPE = 'hotels';
 
@@ -111,7 +112,7 @@ export type HotelWithOwner = Hotel & { owner: Account };
 // not an attribute, so it is not here.
 export const hotelWriteAttributesSchema = Type.Object(
   {
-    name: Type.String({ minLength: 1, maxLength: 256, pattern: String.raw`\S` }),
+    name: nameSchema,
   },
   { additionalProperties: false },
 );

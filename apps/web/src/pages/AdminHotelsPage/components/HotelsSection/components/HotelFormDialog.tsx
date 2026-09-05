@@ -4,7 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
-import { ERROR_CODES, type Hotel, type HotelBody } from 'schemas';
+import { ERROR_CODES, NAME_MAX_LENGTH, type Hotel, type HotelBody } from 'schemas';
 import { ApiError } from '@/lib/api';
 import { useCreateHotel, useUpdateHotel } from '@/lib/admin-api';
 import Translate from '@/components/common/Translate';
@@ -23,7 +23,11 @@ import { Alert, AlertDescription } from '@/components/ui/alert';
 
 function makeHotelSchema(t: TFunction) {
   return z.object({
-    name: z.string().trim().min(1, t('admin.hotels.form.validation.nameRequired')).max(256),
+    name: z
+      .string()
+      .trim()
+      .min(1, t('admin.hotels.form.validation.nameRequired'))
+      .max(NAME_MAX_LENGTH),
     ownerId: z.string().min(1, t('admin.hotels.form.validation.ownerRequired')),
   });
 }

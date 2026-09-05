@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
+import { EMAIL_MAX_LENGTH, PASSWORD_MAX_LENGTH } from 'schemas';
 import { Link, Navigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
@@ -19,8 +20,8 @@ function makeLoginSchema(t: TFunction) {
   return z.object({
     // Matches apps/api's own loginBodySchema: maxLength only, no format check —
     // login MUST NOT reject a credential that register would have accepted.
-    email: z.string().trim().min(1, t('login.validation.emailRequired')).max(256),
-    password: z.string().min(1, t('login.validation.passwordRequired')).max(200),
+    email: z.string().trim().min(1, t('login.validation.emailRequired')).max(EMAIL_MAX_LENGTH),
+    password: z.string().min(1, t('login.validation.passwordRequired')).max(PASSWORD_MAX_LENGTH),
   });
 }
 
