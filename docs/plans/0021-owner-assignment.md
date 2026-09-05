@@ -104,7 +104,7 @@ carry 0020's cursor paging, `filter[q]` or document boundary.
 
 ### Phase 5: The record
 
-- [ ] Task 5: close the spec out
+- [x] Task 5: close the spec out
   - `docs/specs/0021-owner-assignment.md`: `**Status:**` corrected to implemented
   - `apps/api/CLAUDE.md`: `filter[unassigned]` in the filtering rules
   - `apps/web/CLAUDE.md`: the owner picker's client-side merge, and the fixture-paging rule

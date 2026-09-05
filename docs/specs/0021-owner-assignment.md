@@ -1,8 +1,8 @@
 # Spec: An admin assigns a hotel's owner by searching every account that can take it
 
-**Status:** draft, awaiting implementation on `feat/owner-assignment`, which branches from
-`feat/json-api` rather than `main` — the work sits entirely on 0020's cursor paging, `filter[q]`
-and document boundary, and that branch has not merged yet.
+**Status:** implemented on `feat/owner-assignment`, awaiting human review and merge. The branch is
+cut from `feat/json-api` rather than `main` — the work sits entirely on 0020's cursor paging,
+`filter[q]` and document boundary — so it merges after that one.
 **Amends:** `0020-json-api.md`. Its "Out of scope" deferred "making the owner dropdown on the hotel
 form a filtered, infinite-scrolling combobox" and claimed it would consume `filter[q]` plus
 `page[cursor]` "with no further API change". That claim does not hold: eligibility is a predicate
