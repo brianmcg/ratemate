@@ -54,7 +54,7 @@ carry 0020's cursor paging, `filter[q]` or document boundary.
 
 ### Phase 2: One way to display an owner
 
-- [ ] Task 2: `OwnerIdentity`, and the hotels table's Owner column
+- [x] Task 2: `OwnerIdentity`, and the hotels table's Owner column
   - `apps/web/src/components/common/OwnerIdentity.tsx`: email as the primary line, `name · role`
     beneath, from an `Account`
   - `apps/web/src/pages/AdminHotelsPage/components/HotelsSection/index.tsx`: the Owner cell renders

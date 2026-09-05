@@ -4,6 +4,7 @@ import type { HotelWithOwner } from 'schemas';
 import { useDeleteHotel, useHotels, useUsers } from '@/lib/admin-api';
 import { useDebouncedValue } from '@/lib/use-debounced-value';
 import FilterableHead from '@/components/common/FilterableHead';
+import OwnerIdentity from '@/components/common/OwnerIdentity';
 import Translate from '@/components/common/Translate';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -87,7 +88,9 @@ function HotelsSection({ csrfToken }: { csrfToken: string }) {
               {rows.map((hotel) => (
                 <TableRow key={hotel.id}>
                   <TableCell>{hotel.name}</TableCell>
-                  <TableCell>{hotel.owner.name}</TableCell>
+                  <TableCell>
+                    <OwnerIdentity owner={hotel.owner} />
+                  </TableCell>
                   <TableCell className="flex justify-end gap-2 text-right">
                     <Button variant="outline" size="sm" onClick={() => setEditing(hotel)}>
                       <Translate i18nKey="admin.common.edit" />

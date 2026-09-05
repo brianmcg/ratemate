@@ -114,14 +114,24 @@ describe('HotelsSection', () => {
   // The accounts list — which the form's owner picker loads — carries a
   // different name for the same id, so this fails if the table goes back to
   // merging that list in rather than reading the owner the hotel came with.
-  it("lists hotels with the owner name embedded in the hotel's own response", async () => {
+  it("lists hotels with the owner embedded in the hotel's own response", async () => {
     mockLists([hotel()], [account({ name: 'From The Accounts List' })]);
     renderSection();
 
     expect(await screen.findByText('Seaview')).toBeInTheDocument();
-    expect(await screen.findByText('Owner One')).toBeInTheDocument();
+    expect(await screen.findByText('owner@example.com')).toBeInTheDocument();
     expect(screen.queryByText('From The Accounts List')).not.toBeInTheDocument();
     expect(hotelsRequestUrl).toContain('include=owner');
+  });
+
+  // One presentation wherever an owner appears — the same three facts the
+  // picker's options show, so a row found by a role search explains itself.
+  it('shows the owner by email, name and stored role', async () => {
+    mockLists([hotel()], []);
+    renderSection();
+
+    expect(await screen.findByText('owner@example.com')).toBeInTheDocument();
+    expect(await screen.findByText('Owner One · user')).toBeInTheDocument();
   });
 
   // 100 was the old page size the client asked for. An account past it used
