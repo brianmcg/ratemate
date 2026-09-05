@@ -49,7 +49,7 @@ function makeUserSchema(t: TFunction, mode: 'create' | 'edit') {
       .max(EMAIL_MAX_LENGTH)
       .regex(EMAIL_PATTERN, t('admin.users.form.validation.emailInvalid')),
     name: z.string().trim().min(1, t('admin.users.form.validation.nameRequired')).max(256),
-    role: z.enum(['user', 'admin']),
+    role: z.enum(ROLES),
     password:
       mode === 'create'
         ? passwordRule.min(8, t('admin.users.form.validation.passwordTooShort'))
