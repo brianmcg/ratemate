@@ -28,8 +28,9 @@ export const openapiOptions: SwaggerOptions = {
         'Sessions and hotels. `/v1/hotels` and `/v1/users` answer JSON:API documents; `/v1/auth/*`' +
         ' and `/health` do not, and answer the shapes described here. Every failure answers a JSON:API' +
         ' errors document. The API serves and accepts `application/json`, not the JSON:API media type' +
-        ' `application/vnd.api+json` that the specification requires — a deliberate deviation, recorded' +
-        ' in spec 0020 and deferred to its own follow-up.',
+        ' `application/vnd.api+json` that the specification requires. That is a settled deviation, not' +
+        ' pending work: negotiating a media type buys nothing while every consumer is built from this' +
+        " repo's shared schemas. Recorded, with the condition that would reopen it, in spec 0020.",
       version: '1.0.0',
     },
     // The base URL a client generated from this document will call.
