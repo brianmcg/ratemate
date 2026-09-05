@@ -283,6 +283,27 @@ describe('HotelsSection', () => {
     expect(await screen.findByRole('option', { name: /owner@example\.com/ })).toBeInTheDocument();
   });
 
+  // The defect spec 0021 names: before it, the trigger fell back to the raw
+  // uuid whenever the owner was absent from the one page the picker held. The
+  // eligible set here is 60 other accounts, so the owner is on no page of it at
+  // all — the email can only have come from `?include=owner`. A fixture that
+  // put the owner in the eligible list too would pass either way.
+  it('shows the current owner by email when they are on no page of the eligible list', async () => {
+    const others = Array.from({ length: 60 }, (_, index) =>
+      account({ id: `x${index}`, name: `Other ${index}`, email: `other${index}@example.com` }),
+    );
+    mockLists([hotel()], others);
+    const user = userEvent.setup();
+    renderSection();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit' }));
+    const owner = await screen.findByLabelText('Owner');
+
+    await waitFor(() => {
+      expect(owner).toHaveValue('owner@example.com');
+    });
+  });
+
   // Merged, not pinned: showing it for a term it does not match would be the
   // same lie in the other direction.
   it('does not offer the current owner for a term they do not match', async () => {
