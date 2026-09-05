@@ -3,7 +3,8 @@
 **Status:** implemented; landed on `main` 2026-09-05, merged from `feat/json-api`. That branch
 carried `0021-owner-assignment.md`'s implementation as well, so the two specs landed in one merge
 rather than two — see 0021's own status line for why. The media type is deliberately not part of
-it — see "What is adopted, and the one deliberate deviation" — and MUST follow as its own spec.
+it — see "What is adopted, and the one deliberate deviation". Amended 2026-09-05: that deviation
+is permanent and recorded as such, not a pending follow-up spec.
 **Amended by** `0021-owner-assignment.md`, which takes up the owner combobox this spec deferred:
 its claim below that the combobox needs "no further API change" was wrong, since eligibility is a
 predicate `/v1/users` does not have. `0021` also fixes two defects this spec shipped — the owner
@@ -55,22 +56,63 @@ Adopted in full: document structure, resource objects, relationships and resourc
 compound documents, `errors`, `links`, `meta`, the `filter` and `page` query families, and the
 `409`/`403` rules for mismatched or client-generated identifiers.
 
-**Not adopted yet: the media type.** JSON:API requires `application/vnd.api+json` on both sides,
-with specific 415 and 406 rules keyed on media-type parameters. This spec serves and accepts
-JSON:API documents as `application/json`.
+**Not adopted, permanently: the media type.** JSON:API requires `application/vnd.api+json` on both
+sides, with specific 415 and 406 rules keyed on media-type parameters. This API serves and accepts
+JSON:API documents as `application/json`, and will keep doing so.
 
 That makes the API **knowingly non-conformant**, and this spec says so rather than letting the
-generated OpenAPI document imply otherwise. It is deferred because it is the one part of the
-specification with no coupling to anything else here: a content-type parser, an `onSend` hook, a
-negotiation hook that parses `Accept` for `ext`/`profile` parameters, one change to `openapi.ts`'s
-existing `transform`, two lines in `apps/web/src/lib/api.ts`, and the ~19 test sites that spell
-`'content-type': 'application/json'`. None of it touches a response body, so none of it gets
-harder for waiting. It MUST land as its own spec; "eventually" is not a plan.
+generated OpenAPI document imply otherwise.
 
-Nothing in this spec may be designed in a way that assumes `application/json` permanently. In
-particular the follow-up will need `/v1/auth/*` and `/health` to keep `application/json` while the
-resource routes move, so the hook that sets the type MUST be registered per route plugin rather
-than on the root instance.
+This spec originally deferred the media type to a follow-up and wrote that it MUST land as one.
+The grounds were that it is the one part of the specification with no coupling to anything else
+here: a content-type parser, an `onSend` hook, a negotiation hook that parses `Accept` for
+`ext`/`profile` parameters, one change to `openapi.ts`'s existing `transform`, a header in
+`apps/web/src/lib/api.ts`, and the test sites that spell `'content-type': 'application/json'`.
+None of it touches a response body, so none of it gets harder for waiting.
+
+That established the work is **cheap**. It never established what the work is **for**. Re-examined
+2026-09-05, it buys the running application nothing:
+
+- **No security.** Requiring a media type that is not CORS-safelisted stops a cross-origin form
+  post before it reaches a handler. That class is already closed twice: `utils/auth.ts` refuses a
+  write without a double-submit CSRF token checked against the session, and `apps/api` registers no
+  custom content-type parser, so Fastify's default already rejects a body that is not
+  `application/json`. A third name for the same content type closes it a third time.
+- **No refusals that can occur.** The 415 and 406 rules fire on unsupported media-type parameters,
+  and on an `Accept` whose every JSON:API instance carries an `ext`/`profile` this API does not
+  serve. Only a client that already speaks the media type can produce either, so they guard a
+  negotiation that cannot happen.
+- **Nothing for `apps/web`.** `lib/api.ts` classifies a failure by inspecting the body
+  (`isErrorDocument`), because a proxy's HTML 502 must not throw out of `request()`. A response
+  media type would let it classify rather than sniff. That is tidier and changes no outcome.
+- **Nothing for version skew.** `apps/web` is a static build on Pages and `apps/api` runs on Cloud
+  Run, so they do not deploy atomically and a loaded tab does run old JS against a new API. The
+  media type does not close that window. `profile`-based versioning would, and that is a larger
+  decision than this one, not a consequence of it.
+
+Every benefit the media type carries accrues at an interoperability boundary: a generic JSON:API
+client library, a third-party consumer, a published API. This API has one consumer, in this repo,
+typed from the same `packages/schemas` the API validates against.
+
+Note what this argument is **not**, because this repo bans that argument. "Nothing exercises that
+path yet" is not a reason and is not the reason here. The point is not that the negotiation has not
+happened yet — it is that the mechanism's entire function is agreement between parties built
+independently of each other, and this design has one party. The distinction is visible in the same
+spec: the document shape, adopted in full above, pays off for a single first-party client, because
+a reader already knows the shape and every endpoint reuses one error format and one pagination
+idiom. The media type has no such payoff to defer.
+
+**What reopens this.** The deviation is reconsidered when a consumer exists that is not built from
+`packages/schemas` — a third-party client, a published API, or a generic JSON:API library brought
+into `apps/web`. The cost then is the cost listed above, unchanged, since none of it touches a
+response body.
+
+Because the deviation is permanent, nothing here needs to keep room for it. The earlier rule that
+the hook setting the media type MUST be registered per route plugin rather than on the root
+instance is **withdrawn**: there is no such hook, and no route plugin owes its structure to one.
+The boundary that rule protected is still real and still stated — `/v1/auth/*` and `/health` do not
+answer JSON:API documents — but it is recorded in this spec and in the generated OpenAPI
+description, not carried by a content type.
 
 ## The document shape
 
@@ -374,7 +416,8 @@ Every route not listing a parameter keeps `noQueryParametersSchema`, so sending 
 
 ## Out of scope
 
-- **The media type.** Its own spec, as argued above. Named, not vague.
+- **The media type.** A permanent deviation, not a pending spec — argued above, together with the
+  one condition that would reopen it.
 - Relationship endpoints (`/v1/hotels/{id}/relationships/owner`). Nothing needs one; the linkage and
   `links.related` are enough.
 - Sparse fieldsets (`fields[hotels]`). Legal to omit — the specification makes support a MAY — and
