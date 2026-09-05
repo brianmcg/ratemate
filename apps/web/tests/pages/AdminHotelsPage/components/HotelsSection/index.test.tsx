@@ -94,10 +94,16 @@ let hotelsRequestUrl: string | undefined;
 let usersRequestUrls: string[] = [];
 
 // The accounts handler answers the way `apps/api` answers: `filter[q]` matched
-// against email, name and role, `filter[unassigned]` honoured, and at most
-// PAGE_SIZE rows per page with a `links.next` for the rest. A fixture that
-// answered a whole collection at once would pass while the real client saw one
-// page — the defect spec 0021 was written for.
+// against email, name and role, and at most PAGE_SIZE rows per page with a
+// `links.next` carrying the rest. A fixture that answered a whole collection at
+// once would pass while the real client saw one page — the defect spec 0021 was
+// written for.
+//
+// `filter[unassigned]` is deliberately NOT modelled: eligibility is a predicate
+// over the hotels table, which this fixture does not hold, so a caller passes
+// the already-eligible set and `apps/api`'s own tests are what pin the
+// anti-join. What the picker MUST do is ask for it, which is asserted from
+// `usersRequestUrls` rather than inferred from these rows.
 const PAGE_SIZE = PAGE_SIZE_DEFAULT;
 
 function pageOfAccounts(url: URL, all: AccountFixture[]) {
@@ -113,14 +119,12 @@ function pageOfAccounts(url: URL, all: AccountFixture[]) {
   const start = Number(url.searchParams.get('page[cursor]') ?? '0');
   const rows = matched.slice(start, start + PAGE_SIZE);
   const after = start + PAGE_SIZE;
-  const next =
-    after < matched.length
-      ? `/v1/users?${new URLSearchParams({
-          ...(term !== null && { 'filter[q]': term }),
-          'filter[unassigned]': 'true',
-          'page[cursor]': String(after),
-        }).toString()}`
-      : null;
+  // The request's own query with the cursor moved on, which is what
+  // `collectionLinks` does server-side. Spelling the parameters out instead
+  // would let a link claim a filter the request never carried.
+  const nextQuery = new URLSearchParams(url.search);
+  nextQuery.set('page[cursor]', String(after));
+  const next = after < matched.length ? `${url.pathname}?${nextQuery.toString()}` : null;
 
   return collectionDocument(rows, { self: url.pathname, next });
 }
