@@ -42,7 +42,7 @@ import {
 function makeUserSchema(t: TFunction, mode: 'create' | 'edit') {
   const passwordRule = z
     .string()
-    .max(PASSWORD_MAX_LENGTH, t('admin.users.form.validation.passwordTooShort'));
+    .max(PASSWORD_MAX_LENGTH, t('admin.users.form.validation.passwordTooLong'));
 
   return z.object({
     // apps/api's own pattern, so the dialog refuses exactly what the route would

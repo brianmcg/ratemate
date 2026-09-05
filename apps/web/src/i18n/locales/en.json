@@ -125,7 +125,8 @@
           "nameRequired": "Name is required",
           "emailRequired": "Email is required",
           "emailInvalid": "Enter a valid email address",
-          "passwordTooShort": "Password must be at least 8 characters"
+          "passwordTooShort": "Password must be at least 8 characters",
+          "passwordTooLong": "Password must be at most 200 characters"
         },
         "errors": {
           "emailTaken": "That email is already registered."
